@@ -1,0 +1,559 @@
+# reportgg — Proje Rehberi
+
+op.gg tarzı League of Legends istatistik platformu. Tasarım: **güncel handoff
+`../design_handoff_reportgg_last/`** (README.md tam spec, report.gg.dc.html
+pixel-perfect prototip, report.gg Console.dc.html admin; kullanıcı pixel-perfect
+sadakat bekler). Sürüm zinciri: riftline → design_handoff_reportgg →
+**_last (2026-07-08)**: şampiyonlar index'i (Weak against kolonu, arama
+fokusunda recent-champions çipleri, canlı "Last updated") + şampiyon detayı
+tamamen yenilendi (build workbench: Builds/Runes iç sekmeleri, 3 kolonlu yapı,
+tam rün ağaçları + rün-başına istatistik, top players, matchup-specific,
+situational items, copy build, prose bölümü, related champions). Yeni ekran
+taşırken HER ZAMAN _last prototipinin ilgili satırlarını oku, birebir taşı
+(şampiyon ekranları: 980-1506; mantık: ~2600-3040).
+
+## Mimari (karar verildi, değiştirme)
+
+```
+Next.js 16 (frontend :3000)
+  └─GraphQL→ Go backend
+              ├─ :8080 public  (oyun API + POST /events analitik + playground)
+              ├─ :8081 admin   (SADECE localhost bind; X-Admin-Token zorunlu;
+              │                 admin alanları public porttan ctx-kanal işaretiyle reddedilir)
+              ├─ Redis  (cache + kalıcı kuyruklar: jobs (interaktif) +
+              │          bölge başına jobs:cold:<cluster> (indirme: fetch_match/
+              │          fetch_timeline) ve jobs:seed:<cluster> (keşif:
+              │          backfill_player/fetch_account) +
+              │          kuyruk dedup işaretleri reportgg:queued:* (SETNX, 7g TTL) +
+              │          crawl cursor/status + canlı ziyaretçi ZSET)
+              ├─ MongoDB (gerçeğin kaynağı; Match-V5 payload'ları HAM saklanır;
+              │           ladder + crawl_log + error_logs koleksiyonları)
+              ├─ Crawler (League-EXP: 15 platform paralel, apex 15dk'da tam tur,
+              │           Diamond→Platinum sürekli sweep, cursor Redis'te;
+              │           her cycle sezon backfill besler: apex-önce, 2000/cycle)
+              ├─ Aggregate (yeni maçları champion_stats'a katlar: patch|queue|tier|
+              │             champ|rol; item/rün/spell sayaçları + matchup'lar;
+              │             agg:false partial index'iyle artımlı)
+              └─ Riot API (PROD key; rate limiter limitleri X-App/Method-Rate-Limit
+                           yanıt header'larından öğrenir — hardcode YOK.
+                           RATE_HEADROOM=0.95: limitin %95'i kullanılır, %5
+                           tampon 429'a hiç yaklaştırmaz — bugüne dek 0 adet
+                           429. Admin→Crawler'da canlı doluluk paneli var:
+                           host başına pencere doluluğu + bekleyen + backoff)
+```
+
+**Domain planı:** report.gg (public) + kontrol.report.gg (admin) — CORS/bind
+env'leri (PUBLIC_ORIGIN, ADMIN_ORIGIN, ADMIN_BIND) ve Caddy örneği:
+`docs/deployment.md`. Crawler env: CRAWL_ENABLED / CRAWL_PLATFORMS / CRAWL_MIN_TIER.
+Sezon backfill: SEASON_START (default 2026-01-08; "off" = kapalı) — backfill_player
+işleri sezon başından bugüne tüm ranked solo id sayfalarını (queue=420, 100'lük,
+oyuncu başına 1000 maç tavanı) cold kuyruğa döker. Maç upsert'ü insert-only
+(immutable; agg bayrağı sıfırlanmaz → çift sayım yok). Timeline'larda 30 gün TTL.
+
+**Veri saklama politikası:** agregatlar (champion_stats/champion_matchups) kalıcı.
+**Kompaksiyon AKTİF (2026-07-08):** `internal/compact` — agg:true + bitişi
+COMPACT_AFTER_DAYS'ten (default 28 ≈ 2 patch) eski maçların `data` alanı okuma
+yolunun kullandığı alanlara indirgenir (challenges/ping/perk-var blokları düşer;
+78KB→12.5KB, ~%84). `derived` yoksa kompaksiyondan ÖNCE tam payload'dan hesaplanıp
+gömülür. Whitelist `internal/compact/compact.go`'daki compactPayload — okuma yoluna
+YENİ alan eklersen oraya da ekle (compact edilmiş eski maçlarda geri gelmez!).
+GraphQL çıktısı birebir doğrulandı (baseline diff). Bayrak: `compact` (partial
+index agg+gameEndTs, filter compact:false).
+
+**Veri akışı:** istek → Redis cache (profil 5dk, canlı 30sn) → Mongo (<30dk tazeyse) →
+Riot → önce Mongo'ya yaz, sonra cache'le. Maç indirme asla istek yolunda değil:
+kuyruk + worker. Ekstra Riot çağrısı yasak refleksi koru. Profil yenileme yanıtı
+maç backfill'ini BEKLEMEZ: refreshSummoner kimliği dönince backfill goroutine'de
+interaktif kuyruğa atılır (ilk kez aranan oyuncu dahil).
+
+**Worker mimarisi (2026-07-08 revizyonu — kullanıcı kararı):**
+- **İnteraktif havuz** (WORKERS_INTERACTIVE=4): SADECE `jobs` kuyruğu. Kullanıcı
+  istekleri arka plan backlog'unun arkasında asla beklemez.
+- **Limiter'da kullanıcı önceliği (2026-07-08):** worker/crawler ctx'leri
+  `riot.Background()` işaretli — slot beklerken +120ms geç uyanırlar, boşalan
+  slotu her zaman kullanıcı isteği kapar (rezervasyon yok = bütçe israfı yok).
+  Soğuk profil SSR'ı tam yükte ~1.7s (leaderboard→profil gecikme olayı çözümü).
+  Frontend tarafı: tüm rotalarda loading.tsx + profil SSR fetch'inde 6s tavan.
+- **Bölgesel havuzlar** (WORKERS_PER_REGION=8 × 4 küme = 32): cluster başına
+  `jobs:cold:<r>` (indirme) + `jobs:seed:<r>` (keşif). Havuzda 1 worker seed'i
+  tercih eder (isim çözümü + maç keşfi hep akar), kalanlar cold'u; kendi kuyruğu
+  boşsa diğerine düşer. Neden iki kademe: backfill_player işleri fetch_match
+  ÜRETİR — tek FIFO'da milyonlarca keşif işi indirmeleri günlerce açlığa
+  bırakıyordu (ölçüldü: 2dk pencerede yalnız sea indirdi; split sonrası 4 bölge
+  birden 988 maç/dk).
+- **fetch_account** iş tipi: crawler taradığı her sayfada kimliği bilinmeyen
+  VEYA 7 günden bayat (`identityAt`) oyuncular için kuyruklar (dedup:
+  `reportgg:queued:acct:<puuid>`); worker Account-V1 by-puuid →
+  `UpsertPlayerIdentity` (mevcut profili EZMEZ, updatedAt sıfır kalır → ilk
+  ziyaret tam yenileme tetikler). Leaderboard isimleri buradan.
+- **Riot ID el değiştirmesi (Agurin olayı, 2026-07-08):** profil yenilemesi
+  ismin YENİ sahibini çözünce `ClearStaleNames` aynı isim+tag+bölgedeki diğer
+  puuid'lerin kimliğini boşaltır (bayat isim leaderboard'da yanlış oyuncuya
+  yazılmaz; maskeli görünür, crawler taraması gerçek adını yeniden çözer).
+  Kimlik tazeliği `identityAt` alanında; haftalık yeniden doğrulama crawler'da.
+- Eski tek `jobs:cold` FIFO'su açılışta otomatik taşınır (MigrateLegacyColdQueue,
+  arka plan) + tek seferlik cold/seed ayrıştırması (SplitColdQueues, Redis bayrağı
+  `reportgg:queues:v2`; worker'lardan ÖNCE senkron çalışmalı). 9.09M iş 47sn'de
+  taşındı, 1.17M keşif işi ayrıştırıldı, sıfır kayıp (dead-letter: jobs:cold:dead).
+
+**Kuyruk dedup (2026-07-07):** aynı maç id'si kuyruğa iki kez giremez — enqueue
+öncesi `MarkQueued` (SETNX `reportgg:queued:<id>`, 7 gün TTL), maç kaydedilince
+`UnmarkQueued`. Fetch hatasında işaret bilerek kalır (iş processing'de retry
+bekler, kopya girmesin); TTL kayıp işaretlerin sonsuza dek bloklamasını önler.
+Worker ayrıca fetch_match'i işlemeden önce `HasMatch` bakar — işaret öncesi
+kuyruklanmış eski kopyalar Riot çağrısı yakmadan düşer.
+
+**Recap + masaüstü veri planı (2026-07-09, kullanıcı kararları):**
+- **Masaüstü app** (gelecek faz) rün/eşya otomatik aktarımı `championDetail`'den
+  beslenir — import sözleşmesi: `runePages` (TAM sayfa kombosu, `pages.<style_
+  k_p2_p3_p4_sub_s1_s2>` sayacı) + `statShards` (`shards.<off_flex_def>`) +
+  spells + starterItems/buildOrders/itemSlots. Satır-bazlı değil sayfa-bazlı
+  istatistik (kullanıcı kararı).
+- **Ham timeline saklanmaz** (kullanıcı onayı): katla-ve-sil kalıcı; silmeden
+  önce maça `derivedTl.<puuid>` gömülür: {st: starter listesi, core: ilk
+  çekirdek item, coreSec, l4: seviye-4 sn, route: jungle rota kodu}. Maç-maç
+  timeline görünümleri + skor v2 bu bloktan okur. Pencere 28g ≈ son 2 patch.
+- **Jungle rotası YAKLAŞIK** (kullanıcı "tam kamp sırası" istedi; timeline'da
+  kamp olayı yok): dakika frame pozisyonlarından bölge dizisi (T/B/E/R —
+  kendi üst/alt orman, rakip yarı, nehir; kırmızı taraf aynalanır),
+  `jgr.<kod>` sayacı champion_stats (rota popülerliği) + player satırı.
+  `jl4.s/n` seviye-4 tempo ortalaması.
+- **Recap (sezon özeti, viral paylaşım):** player_champion_stats satırlarına
+  eklendi: `spells.<pair>/ks.<id>/st.<item>/jgr.<kod>` sayaçları + **rekorlar**
+  `rec.{kills,gold,cs,dmg,kda,dur}` = {v, m: maçId, t: bitiş} — pipeline
+  update ($cond, yalnız büyükse değişir; flushRecords). Maç id'si sayesinde
+  "en yüksek kill'in şu maçtaydı" kartı maçı yeniden okuyup detaylanabilir.
+  Sunucu-geneli üstünlükler ("en çok oynayan sensin") sezon sonunda toplu
+  sorgu + cache olarak ayrı faz. GraphQL recap alanları henüz açılmadı —
+  UI fazında eklenecek (veri şimdiden birikiyor).
+- 2026-07-09: tüm türevler drop + 926k maçın agg/pagg/tla/tlq bayrakları
+  sıfırlandı — üç motor da yeni sayaçlarla baştan sayıyor (4. timeline turu).
+
+**Oyuncu kariyer agregatları (2026-07-08 — kullanıcı kararı):** her ranked maç
+`pagg` bayrağıyla BİR kez `player_champion_stats` (puuid|queue|champ|role:
+W/L, K/D/A, cs/gold/dmg/vision, laning csDiff10, kp, MVP skoru, multikill
+sayaçları — float'lar ölçekli int olarak; okuma yolunda bölünür) ve
+`player_matchups`'a (puuid|queue|champ|opp — koridor rakibi, aynı stat bloğu)
+katlanır (`internal/aggregate/player.go`, RunPlayers döngüsü). Compact
+belgelerle de çalışır (derived gömülü). Doğrulama: 820 maçlık satır bağımsız
+yeniden hesapla 10 metrikte birebir tutdu. GraphQL: `player.championStats
+(queueId)` + `player.championMatchups(champion,queueId)` (queueId null =
+solo+flex birleşik). Frontend Şampiyonlar sekmesi artık BU agregattan
+(`components/profile/ChampionsTab.tsx`) — yüklü maçlardan değil. SONUÇ:
+kariyer analizi ham maçlardan bağımsız kalıcı; ham maçlar ileride tamamen
+silinebilir (maç listesi UI'si için compact belgeler yeter). **Sezon anahtarlı
+(2026-07-08):** anahtar puuid|queue|SEZON|champ|role; sezon tablosu
+`player.go`'daki `seasons` (S2026=2026-01-08) — sezon öncesi maçlar HİÇ
+katlanmaz (eski sezon analizi yapılmaz, kullanıcı kararı). Yeni sezonda
+tabloya satır ekle, pagg sıfırlama GEREKMEZ. GraphQL season parametresi
+default güncel sezon; `topOpponent` alanı en çok karşılaşılan rakibi verir.
+
+**Ingestion zenginleştirme (2026-07-07):** türetilmiş metrikler (kp, cspm, csDiff10,
+mvpScore) maç İNERKEN bir kez hesaplanır (`internal/enrich`) ve belgeye `derived`
+bloğu olarak gömülür; resolver eski belgeler için aynı pakete fallback yapar —
+formül İKİ YERDE DEĞİL, yalnızca enrich'te yaşar. **Maç başına LP** (`subject.lp`):
+`lp_snapshots` artık wins/losses taşır ve crawler her sayfada değişen ladder
+satırlarına snapshot atar (`SnapshotLadderChanges`, upsert'ten önce); maçı saran iki
+snapshot tam 1 oyun farkındaysa diff o maça atfedilir ve maç belgesine `lp.<puuid>`
+olarak gömülür (çözülemezse kalıcı `ambiguous`; "sonrası" yoksa sonraki okumada
+tekrar denenir). Karar mantığı `computeLpChange` — testli.
+
+## Dev modu: CHALLENGER-ONLY TAM GÜÇ (2026-07-08 akşamından beri)
+
+Tüm veri sıfırlandı (Mongo dropDatabase + Redis FLUSHALL, kullanıcı kararı) ve
+sistem temiz kurulumdan tam güçte koşuyor: `.env`'de `CRAWL_MIN_TIER=CHALLENGER`
+(crawler apex listesi de MinTier'a göre kesilir — yalnız Challenger taranır;
+sweep boşsa cycle erken döner), `SEASON_START=2026-01-08`,
+`WORKERS_PER_REGION=16`. Canlıda `CRAWL_MIN_TIER` satırı kaldırılır (default
+PLATINUM = tüm league-exp). Eski dev sessiz modu istenirse: CRAWL_ENABLED=false
++ COLD_DRAIN=off + SEASON_START=off.
+
+**Temiz kurulum testinin bulguları/düzeltmeleri (2026-07-08):**
+- Account-V1 `sea` kümesinde YOK (403) → `accountHost()` sea'yı asia'ya yönlendirir.
+- Geçici hatada iş processing'de restart'a dek kilitleniyordu → runJob artık
+  ack + Retries sayacıyla yeniden kuyruklar (5'te düşürür + queued-mark açar).
+- Default http.Transport host başına 2 idle bağlantı tutuyordu → 64 worker'da
+  TLS el sıkışma fırtınası/timeout'lar; MaxIdleConnsPerHost=64 + timeout 15s
+  yapıldı → **4.688 maç/dk, 5 dakikada 0 hata** (öncesi: 4.043/dk + 778 timeout).
+- Ölçülen throughput (laptop): 4 bölge paralel ~4.7k maç/dk ≈ 280k maç/saat;
+  ilk 25 dakikada 2.920 Challenger keşfi, ~85k maç, tüm isimler çözüldü,
+  agregatlar gerçek zamanlı yetişti.
+
+## Throughput ölçümü (2026-07-08 — sunucu/paralellik kararlarının dayanağı)
+
+Eski yapı (4 worker, tek FIFO): zirve 1.059 maç/dk ve zirvenin %100'ü tek küme —
+diğer 3 bütçe boşta. Darboğaz CPU/disk DEĞİL: worker × ~240ms RTT; limiter'a
+(50/sn/bölge) hiç çarpmıyorduk. **Yeni yapı (32 bölgesel worker + cold/seed
+ayrımı) doğrulandı: 2.5dk pencerede 4 bölge BİRDEN indirdi, 988 maç/dk**
+(limiter soğuk başlangıçlı, laptop'ta). Prod bütçe: 30k istek/10dk × 4 küme ≈
+120k maç/10dk teorik tavan. Sunucu seçiminde kritik: NVMe + RAM + network;
+AX52 planı doğru, CPU önemsiz. Not: limiter yeniden başlatmada seed limitlerle
+başlar, ilk yanıt header'larından gerçek limitleri saniyeler içinde öğrenir.
+
+## Komutlar
+
+```bash
+docker compose up -d                  # Redis + Mongo (reportgg/ kökünden)
+cd backend && go run ./cmd/server     # :8080 public + :8081 admin
+cd frontend && npm run dev            # :3000
+cd backend && go test ./...           # rate limiter testleri dahil
+cd backend && go run github.com/99designs/gqlgen generate   # şema değişince
+```
+
+⚠️ **gqlgen generate, `schema.resolvers.go`'yu YENİDEN YAZAR ve resolver-dışı
+fonksiyonları düşürebilir** (2026-07-07'de championStats/championDetail gövdeleri
+böyle kayboldu, transkriptten kurtarıldı). Yardımcı fonksiyonlar ve sorgu gövdeleri
+HER ZAMAN `resolver.go`'da yaşamalı; `schema.resolvers.go` içindeki resolver'lar
+ince sarmalayıcı kalmalı. Generate sonrası `go build ./...` + champion sorgularını
+curl'le doğrula.
+
+- `backend/.env`: RIOT_API_KEY (**prod key**), ADMIN_TOKEN (dev: reportgg-dev-admin), ADMIN_PORT=8081
+- ⚠️ Prod key şu an `.env.example`'da da duruyor — **ilk commit'ten önce placeholder'a çevir**
+  (kullanıcıya söylendi, onayı alınmadı henüz). Git deposu var ama hiç commit atılmadı.
+- Riot dev→prod key farkı yok kod tarafında; limiter header'lardan öğreniyor.
+
+## Dokümanlar (önce bunları oku)
+
+- `docs/graphql-api.md` — API referansı: her alanın veri kaynağı, tetiklenme, TTL
+- `docs/research/mobalytics-graphql.md` — mobalytics şema araştırması (Wayback
+  bundle'larından verbatim query'ler); şema tasarım kararlarının kaynağı
+
+## Kod düzeni
+
+```
+backend/
+  cmd/server/main.go        iki HTTP sunucu (public+admin), CORS, graceful shutdown
+  graph/                    gqlgen; schema.graphqls + schema.resolvers.go (elle) +
+                            resolver.go (DI + dönüştürücüler + türetilmiş metrik hesabı)
+  graph/custom/             elle yazılmış backing modeller (PlayerModel, AdminModel —
+                            import döngüsü nedeniyle ayrı paket)
+  internal/riot/            client (7 endpoint: account/summoner/league/league-exp/
+                            match/timeline/spectator) + header-öğrenen rate limiter (testli)
+  internal/service/         cache→mongo→riot orkestrasyon; worker havuzları:
+                            RunInteractiveWorker (jobs) + RunRegionalWorker
+                            (cluster başına cold/seed, preferSeed bayraklı;
+                            fetch_match/fetch_timeline/backfill_player/
+                            fetch_account; 404 → drop), 60sn update cooldown
+  internal/compact/         eski maç kompaksiyonu: compactPayload whitelist'i +
+                            Run döngüsü (batch 500, 10dk idle); yeni okuma alanı
+                            eklerken whitelist'i güncelle!
+  internal/crawler/         League-EXP ladder crawler: platform başına goroutine,
+                            apex (Chall/GM/Master) her 15dk tam, alt tier'lar
+                            cursor'lı sürekli sweep; keşifler → ladder + crawl_log,
+                            apex keşifleri → cold kuyruğa backfill_player
+  internal/errlog/          merkezi hata havuzu: fingerprint gruplaması + saatlik
+                            kova sayaçları (count1h/count24h — hata dinince 0'a
+                            düşer, kullanıcı isteği 2026-07-08; 7g sessiz grup
+                            otomatik silinir); admin errorGroups bunu okur
+  internal/storage/         mongo.go (players/matches/lp_snapshots/timelines/ladder/
+                            crawl_log; TopLadder leaderboard için hazır) +
+                            redis.go (cache, jobs + jobs:cold kuyrukları, cooldown,
+                            crawl cursor/status)
+  internal/analytics/       POST /events → Redis canlı ZSET + Mongo web_sessions/web_pageviews
+  internal/ads/             ad_slots CRUD (key: home_top, profile_sidebar, profile_inline)
+frontend/src/
+  app/                      **SSR kuralı (2026-07-08, kullanıcı kararı): admin
+                            HARİÇ her sayfa sunucu-öncelikli.** Desen: page.tsx
+                            sunucu bileşeni (serverGql.serverOp ile default
+                            filtrelerle ilk yükü çeker + generateMetadata/
+                            metadata) → XxxClient.tsx'e `initial` prop'u geçer;
+                            istemci ilk fetch'i atlar (first-ref), filtre/sekme
+                            değişimleri op() proxy'sinden. Sunucu fetch'i
+                            başarısızsa initial=null → istemci telafi eder.
+                            Rotalar: / (statik hero), summoners/[region]/[slug]
+                            (ProfileClient), champions (ChampionsClient),
+                            champions/[name] (ChampionDetailClient), tiers
+                            (TiersClient), leaderboard (LeaderboardClient),
+                            admin (İSTİSNA: tamamen client, token'lı).
+                            YENİ EKRAN AÇARKEN BU DESENİ UYGULA.
+  components/profile/       ProfileClient.tsx (profil etkileşimi; load-more
+                            hover'da prefetchNext ile önden indirir)
+  components/               Nav, MatchCard (objektifler+karşılaştırma barları),
+                            EmptyState, AnalyticsBeacon (fetch keepalive; sendBeacon
+                            JSON preflight yüzünden KULLANILMAZ)
+  lib/                      graphql.ts (op(): tek istemci sorgu yolu; gql()
+                            yalnız admin sayfası kullanıyor), gqlOps.server.ts
+                            (TÜM sorgu gövdeleri yalnız burada — istemci /api/gql'e
+                            op adı gönderir; network'te/bundle'da sorgu metni yok),
+                            serverGql.ts (sunucu bileşenlerinin serverOp() fetch'i),
+                            i18n.ts (EN/TR, prototipten verbatim), prefs.tsx
+                            (tema+dil), tooltip.tsx, champstats.ts (tip+puanlama;
+                            sorguları registry'ye taşındı), ddragon.ts
+                            (DD_PATCH=16.13.1), regions.ts. Prod'da DEV_TOOLS=off:
+                            introspection + her iki playground kapanır
+                            (2026-07-09; dev'de default açık).
+  app/api/gql/route.ts      GraphQL proxy (op kayıt defterinden gövde ekler;
+                            GRAPHQL_INTERNAL_URL env, default :8080)
+```
+
+## GraphQL özet (detay: docs/graphql-api.md)
+
+- **Kullan:** `player(gameName,tagLine,region)` → `{error{code}, player{profile,
+  ladderRank{position total}, matches(queueId,skip,top){items{subject{kp cspm csDiff10
+  mvpScore lp{diff promoted demoted ...}}...} hasNext}, lpHistory, activity(days),
+  championStats(queueId){...}, championMatchups(champion,queueId){...}}}`
+  (activity: heatmap için gün başına maç/galibiyet/süre; ladderRank: takip edilen
+  ladder'daki konum — 3 count sorgusu) · Participant artık `summonerLevel damageTaken
+  spell1Id spell2Id keystoneId subStyleId` de taşır (payload'dan) · `matchRanks(matchId)`
+  (skorbord: katılımcıların maç anı rank'i — lp_snapshots'tan çözülür, maça `ranks`
+  olarak gömülür; derecesiz kuyrukta boş) · `leaderboard(region,queue,limit)` (TopLadder
+  + players isim join'i; isimsizler puuid maskesiyle döner) · `matchTimeline(region,matchId)`
+  (ham JSON; on-demand Riot→Mongo) · `adSlots(keys)` · mutation `updateSummoner` (60sn cooldown)
+- **Şampiyon analitiği:** `championStats(queue,tier,patch,role,region)` (tier:
+  ALL | tekil tier adı [CHALLENGER..IRON — bucketMatch tam eşleşme] | GOLD+ |
+  PLATINUM+ | EMERALD+ | DIAMOND+ | MASTER+ [tierSets]; op.gg filtre paritesi
+  2026-07-09; region: GLOBAL veya platform id tr1/kr/...;
+  patch boş = en güncel; sayfa `updatedAt` + item başına `counters` [en kötü 3
+  eşleşme, tek matchup-taramasıyla — WorstMatchups] taşır) ·
+  `championDetail(champion,...,region,role)` (roller + item/rün/spell + matchup +
+  **perks** [rün-başına g/w] + **builds** [ilk 3 slot üçlüsü, id sıralı] +
+  **topPlayers** [player_champion_stats games desc + isim/tier join; isimsizler
+  atlanır]; `role` builds/runes/perks/spells/matchups/topPlayers'ı filtreler,
+  `roles` hep tam döner; matchup'lar bölgesiz/global tutulur — kardinalite) ·
+  `patches`. Agregat anahtarı: patch|queue|tier|region|champ|rol (region = maç
+  id önekinden). 2026-07-08: perks/builds sayaçları eklenince champion_stats/
+  champion_matchups drop + tüm agg bayrakları sıfırlanıp yeniden sayıldı
+  (kaynak: ham maçlar). Son agregasyon anı `agg_meta` koleksiyonunda.
+- **Timeline hattı (2026-07-09, kullanıcı kararı — champion analytics gerçek
+  veriye bağlandı):** `RunTimelineBackfill` (service) son TL_WINDOW_DAYS=28
+  günün ranked maçlarına `fetch_timeline` kuyruklar (maç `tlq` bayrağı +
+  redis `tl:<id>` dedup; maç başına +1 Riot isteği, cold kuyruğu paylaşır;
+  TL_INGEST=off kapatır). `aggregate.RunTimelines` inen timeline'ları
+  champion_stats'a katlar (`internal/aggregate/timeline.go`): `sk.<lvl>_<slot>`
+  (seviye başına basılan yetenek), `maxo.<a>_<b>_<c>` (Q/W/E max sırası),
+  `st.<item>` (ilk 90 sn alımları), `it.<item>.n/.ts` (ilk alım ort. saniyesi),
+  `bo.<a>_<b>_<c>` (alım-SIRALI çekirdek üçlü — final'da tutulan, starter
+  penceresi <90sn HARİÇ ilk 3 farklı alım [Doran's core slotu yemesin];
+  ITEM_UNDO işlenir), `tlg` (payda). Çift sayım koruması: maç dokümanının
+  `tla` bayrağı kalıcı. GraphQL: `championDetail.timelineGames/skillLevels/
+  maxOrders/starterItems/itemTimings/buildOrders`. Frontend: ability order
+  matrisi + Items "Time target" süreleri + build listesi buildOrders tercihli.
+  **⚠️ KATLA-VE-SİL (2026-07-09 disk olayı):** ham timeline ~400KB; ilk sürüm
+  30g TTL ile SAKLIYORDU — 1 saatte 54k timeline = 8.2GB birikti, Docker VM
+  diski (58GB) doldu, Mongo `FileStreamFailed` ile çöktü. Şimdi
+  ProcessTimelineBatch katladığı batch'i `DeleteTimelines` ile SİLER — depoda
+  yalnız ~2 dk'lık geçiş stoğu yaşar, davranış tla + champion_stats'ta kalıcı.
+  Maç detayı altın grafiği (backlog) timeline'ı on-demand yeniden fetch'ler.
+  Prod diski planlarken timeline'ı KALICI sanma. Dev notu: Docker Desktop VM
+  diski 58GB — matches büyüyor (12.6GB), sıkışırsa Docker Desktop disk
+  limitini büyüt; `docker builder prune -af` de VM'de yer açar (2026-07-09:
+  21GB kazandırdı). **Geri-basınç (2026-07-09 2. disk olayı):** katlama
+  (tek döngü, batch 150) indirmeye (~2.6k/dk) yetişemeyince 92k doc / 9.2GB
+  birikti, disk %94'e vurdu. RunTimelineBackfill artık her turda
+  `CountTimelines` bakar; stok TL_MAX_BACKLOG'u (default 5000) aşarsa
+  kuyruklamayı duraklatır (30sn'de bir yeniden dener) — indirme ortalamada
+  katlama hızına kilitlenir, disk sınırlı kalır. **Yeni timeline-türevi sayaç eklerken:** ham timeline'lar
+  silindiğinden alan geriye dönük dolamaz — tüm timeline türevlerini unset +
+  tla/tlq:false reset → yeniden indirme gerekir (3 kez yapıldı; Riot bütçesi
+  kaldırıyor ama ekleyeceklerini topluca ekle). `i4/i5/i6.<item>.g/w`
+  sayaçları (4./5./6. eşya seçenekleri, alım pozisyonundan; GraphQL
+  `itemSlots`) bu desenle eklendi.
+  Okuma yolu 60sn in-memory memoize edilir (resolver.memoized — soğuk ~200ms,
+  cache ~1.5ms); agregasyon istek yolunda DEĞİL: her maç arka planda BİR kez
+  katlanır (agg:false → 500'lük batch → $inc → agg:true), istekler yalnızca
+  hazır sayaçları okur. Frontend'te üç sayfada da Global default'lu bölge dropdown'ı.
+- **Admin (:8081):** `admin{liveVisitors, analytics(days), topPages, queueStats{pending
+  processing cold}, adSlots, players, crawlerStatus, errorGroups(days,limit),
+  registrationLog(limit), ladderSize}` + `adminUpsertAdSlot/adminDeleteAdSlot/
+  adminTriggerUpdate/adminRequeueStuck`
+- **Eski v1** (`summoner/matches/liveGame`): frontend artık `player` (v2) kullanıyor;
+  v1'den yalnızca `liveGame` + `updateSummoner` aktif kullanılıyor.
+
+## Frontend durumu
+
+Home + profil ekranı Riftline'a sadık ve gerçek veriyle çalışıyor (maç kartları,
+scoreboard, objektifler, tooltip'ler, EN/TR, light/dark). Profil v2 `player`
+sorgusunda: subject metrikleri (kp/cspm/csDiff10/mvpScore tipli, cspm kullanılıyor),
+sunucu taraflı sayfalama (10 göster + 10 tampon önden getir → load-more kartındaki
+W/L önizleme noktaları korunur), kuyruk filtresi sunucudan (queueId), This Week
+kartı (günlük CS/dk barları + 4 istatistik, önceki 7 güne delta). Test oyuncusu:
+`Hide on bush#KR1` (kr). Preview: `.claude/launch.json` → "frontend".
+
+**Overview sidebar** (`components/profile/InsightCards.tsx`, yeni handoff'tan):
+LP sparkline (son 50 dereceli maç; tier bantları + kesikli kademe çizgileri +
+tier-gradyan çizgi + maç başına hover tooltip; veri `subject.lp` atıflarından —
+atfedilemeyen maç nokta üretmez) + 120 gün GitHub-tarzı aktivite heatmap'i
+(renk=günün winrate'i, alfa=maç sayısı; `player.activity`). Skorbordda "Lv N"
+yerine mini-crest + tier adı, hover "Emerald II · 58 LP" (`matchRanks`, expand'de
+çekilir); kill/gold barları iki takım tablosunun ORTASINDA; hasar hücresinde
+alınan hasar için soluk tonlu ikinci ince bar.
+
+**Maç kartı (kapalı satır):** şampiyon portresinde rol rozeti (LANE_PATHS,
+ddragon.ts), 2×2 spell+rün kolonu (spellIcon/keystoneIcon/runeStyleIcon,
+tooltip'li), sonucun yanında ±LP rozeti. **Profil başlığı:** bölge satırında
+"Sıralama N · ilk %X · Son güncelleme Y önce" (ladderRank + updatedAt).
+
+**LP Gains sekmesi** (`components/profile/LpGainsTab.tsx`): 7/14/30 gün pilleri,
+4 stat kartı, tier bantlı ana LP grafiği (galibiyet noktaları tier renginde,
+kayıplar pas, terfiler altın halkalı), güne göre net LP barları, veri-tabanlı
+✦ LP içgörüleri. Veri yalnızca atfedilmiş maçlardan; azsa dürüst boş durum.
+
+**Leaderboard** (`app/leaderboard/page.tsx`): bölge pilleri + top 100 tablosu;
+isim çözülmüşler profile tıklanır, çözülmemişler maskeli puuid + tooltip.
+
+**Champions/Tier List** (`/champions`, `/champions/[name]`, `/tiers`): championStats/
+championDetail'e bağlı. Ortak kod `lib/champstats.ts` (skor: (wr-50)×2 +
+log10(pick+1)×10; mutlak bantlar S≥13 A≥8 B≥4 C≥0; recent-champs localStorage
+`reportgg-recent-champs`) + `components/champions/controls.tsx`. Rün/spell ikon
+haritaları `ddragon.ts`'te; ayrıca `loadRuneTrees` (runesReforged.json, tam ağaç)
+ve `loadChampionMeta` (champion.json: unvan+zorluk) locale-cache'li fetch'ler,
+`tooltip.tsx`'te `getItemData` (item.json adı/açıklaması). Default tier "ALL".
+**2026-07-08 _last revizyonu:** index'te Weak against kolonu (counters, native
+title tooltip "%X WR vs Y") + arama fokusunda recent çipleri + gerçek "Son
+güncelleme" (updatedAt→timeAgo). Detay sayfası build workbench olarak yeniden
+yazıldı (`ChampionDetailClient.tsx`): header skill kareleri (statik P/Q/W/E/R) +
+4 stat + veri-tabanlı intro/✦ tips (i18n `tpl()` şablonları), filtre barı
+sekmelerin hemen üstünde (lane segmented + Region/Rank/Patch), Build/Counters
+sekmeleri, workbench (Builds: sol ray önerilen buildler [bMostPop/bHighWr/bAlt/
+bOffMeta etiketleri] + top players + matchup-specific [seçim = banner]; orta
+rün ağaçları [seçili = satırın en oynananı, keystone ksSel'den]; sağ ray
+spells + core/full items + situational [detay: item.json adı/plaintext]);
+Runes görünümü: keystone opsiyonları + rün-başına WR/PR/maç; copy build
+(panoya metin, 1.8s ✓); koç "neden bu build" + maç özeti kartı; prose bölümü;
+Counters sekmesi (2 genel kart + barlı listeler); related champions (aynı
+rolün skor lideri 4'lüsü + DD unvan/zorluk noktası). **2026-07-09 timeline
+eki:** ability order matrisi (rün ağaçlarının altında; seviye başına kazanan
+slot + "Max: Q → W → E", timelineGames≥5'te görünür), Items rayında gerçek
+"Time target" süreleri (Starter <90sn alımları oyun-başına adetle, Early =
+300-1600 altın arası ara eşyalar [fiyat item.json'dan], Core = seçili üçlünün
+en geç ilk-alım ortalaması), build listesi `buildOrders` (alım sıralı)
+tercihli — boşsa final-slot `builds`'e düşer; prose'a max-order cümlesi.
+"Personal record" kartı kullanıcı kimliği olmadığından maç özetiyle
+değiştirildi. **op.gg filtre paritesi (2026-07-09):** tier dropdown'ı tam
+liste (All + Challenger..Iron + "+"'lı kümeler); lane `?lane=` URL parametresi
+(SSR'da searchParams'tan okunur, istemcide history.replaceState — RSC turu
+yok); payı %5/10-maç altı roller segmentte gizli ama URL'den açılır +
+`lowSampleNote` bandosu (<50 maç); workbench altında "4./5./6. eşya
+seçenekleri" kartı (`itemSlots`). "vs. Karşıt" build varyantı hâlâ backlog
+(madde 9 — kardinalite tasarımı ister).
+
+**SEO altyapısı (2026-07-09):** `app/robots.ts` (herkese açık; /admin + /api/
+engelli; Mediapartners-Google [AdSense] açıkça serbest) + `app/sitemap.ts`
+(tek sitemap, saatlik revalidate: 4 statik sayfa + DDragon'dan TÜM şampiyon
+build sayfaları [priority 0.9 — para sayfaları] + bölge başına top-50
+çözülmüş-isimli profil; 50k URL'yi aşınca generateSitemaps ile bölünür —
+Next 16'da id `Promise<string>` gelir). `lib/site.ts` SITE_URL
+(NEXT_PUBLIC_SITE_URL, default https://report.gg) — layout `metadataBase` +
+WebSite JSON-LD; şampiyon detayında dinamik title/description (gerçek patch +
+WR + örneklem; fetchDetail cache'i paylaşır, ekstra sorgu yok) + canonical +
+OG/twitter + BreadcrumbList JSON-LD; champions/tiers/leaderboard'da canonical.
+**AdSense lansman notu:** pub id alınınca `public/ads.txt` + layout'a
+`google-adsense-account` meta eklenecek (robots hazır).
+
+**Admin konsolu** (`/admin`, Riftline Console): token login (localStorage `rlc_token`),
+5 bölüm (Overview/Crawler/Errors/Ads/Players), 10sn polling, offline banner, hata
+rozeti, lastMeta expand + grubu-JSON-kopyala. `lib/adminApi.ts` (:8081 + X-Admin-Token).
+Nav ve AnalyticsBeacon `/admin`'de devre dışı. Console token'ları globals.css'te `--rlc-*`.
+
+## Oturum durumu (2026-07-09 akşam — yeni oturuma devir)
+
+**Son eklenen ve CANLI doğrulanan özellikler:**
+- `playerChampionBuild(puuid,champion)` — top-players satırı artık SEÇİLİR
+  (profil linki satır sonundaki ↗): seçilince workbench o oyuncunun kendi
+  rün sayfası/spell/eşyalarını gösterir (son 80 kayıtlı maçından derlenir,
+  60sn memo) + banner. Yetenek sırası da oyuncuya özel: `derivedTl.sk`
+  (18 haneli slot dizisi) → playerChampionBuild.skillLevels; pb yoksa genel.
+- Ability matrisi kural-kısıtlı: temel yetenek ≤5, R ≤3 ve ≥6. seviye —
+  bağımsız seviye-çoğunluğu 6×Q gibi imkânsız dizi üretiyordu (kullanıcı buldu).
+- Eşya rayı düzeltmeleri (kullanıcı bulguları): starter yalnız ≥%40 alışkanlık
+  seti; Tam build fiyat filtreli (≥1100 altın — Doran's elendi, botlar kaldı);
+  situational = SEÇİLİ build'in çekirdek+tam dışında kalanlar (seçime tepkili).
+- `MigrateFlags` run-once damgası (`migrations` koleksiyonu, flags-v4-tlq-tagg):
+  $exists:false taramaları artık yalnız yeni sürümde koşar — açılış saniyelere
+  indi (926k maçta ~3dk idi; canlı kullanıcı kaybı riski — kullanıcı kararı).
+  Yeni bayrak migrasyonunda sürüm sabitini artır.
+- `DEV_TOOLS=off`: introspection + iki playground kapanır (prod zorunlu).
+
+**DEVAM EDEN (yeni oturum ilk kontrol):** tüm türevler 2026-07-09 akşamı
+sıfırlandı (sk+i4/i5/i6+jgr topluca) — 926k maç agg/pagg yeniden sayımda,
+timeline'lar 5. tur iniyor (tlq/tla reset). Doğrulanacak: Frijolitoo seçince
+yetenek matrisi ONUN dizisine dönüyor mu (derivedTl'li maç ≥5k olunca).
+**2026-07-09 gece müdahalesi:** 5. tur sırasında katlama (~300/dk, tek
+goroutine) indirmeye yetişemedi → 92k ham timeline birikti, disk %94
+(builder prune ile %59'a çekildi). İki düzeltme girdi: (1) backfill
+geri-basıncı (TL_MAX_BACKLOG=5000), (2) ProcessTimelineBatch decode+fold
+paralel (GOMAXPROCS/2, ≤8 worker; worker-yerel map + merge). 92k stok
+eriyor — bitince timeline'lar kaldığı yerden iner; `timelines` koleksiyonunun
+storageSize'ı (9.2GB) drain sonrası `db.runCommand({compact:'timelines'})`
+ile geri alınabilir (acil değil, WiredTiger boş alanı yeniden kullanır).
+
+**Faz-1 canlı blokerleri (kod hazır, operasyon bekliyor):** (1) prod key
+placeholder + git İLK commit [kullanıcı onayı bekliyor], (2) sunucu kararı:
+CX23 kısıtlı demo vs AX52 dedicated, (3) prod env seti (DEV_TOOLS=off,
+NEXT_PUBLIC_SITE_URL, PUBLIC_ORIGIN..., CRAWL_MIN_TIER kaldır),
+(4) Storage Box yedek cron'u. AdSense: canlıya çıkınca başvuru + ads.txt.
+
+## Sıradaki işler (öncelik sırasıyla)
+
+~~1. Eski maç kompaksiyonu~~ ✅ 2026-07-08: `internal/compact`, 310k maç işlendi,
+   GraphQL çıktısı birebir doğrulandı, 78KB→12.5KB/belge.
+~~2. Worker paralelleştirme + bölgesel kuyruklar~~ ✅ 2026-07-08: interaktif havuz
+   + bölge başına cold/seed kuyruk ve havuz; 4 bölge paralel 988 maç/dk doğrulandı.
+~~3. Leaderboard isim çözümü~~ ✅ 2026-07-08: fetch_account iş tipi — crawler
+   taradığı her kimliksiz oyuncuyu kuyruklar (yalnız top-100 değil, tüm ladder
+   zamanla çözülür); E2E doğrulandı (kr #1 "Calix"). Dolum, crawler+drain açık
+   olduğunda doğal olarak ilerler.
+4. **Skor v2 — timeline-faz tabanlı puanlama (rakip farkının merkezi; kullanıcı
+   vizyonu: op.gg/mobalytics'ten İYİ olmak, kopyalamak değil).** Mevcut skor
+   maç-sonu istatistik karışımı (KDA %35 + hasar payı %30 + KP %20 + görüş %15,
+   1-10). v2 planı: ingestion'da timeline'dan oyuncu başına kompakt özellik
+   bloğu çıkar (`derivedTl`): goldDiff@10/@15, xpDiff@10/@15, erken ölümler,
+   koridor-dışı kill/asist (roam), objektif anı katkısı, geri dönüş ağırlığı.
+   Skor = faz ağırlıklı (laning 0-14 / mid 14-25 / late) × rol matrisi (destek:
+   vision+KP↑ dmg↓; orman: objektif↑). ŞEFFAFLIK farkı: UI'da faz kırılımı
+   göster ("Laning 7.2 · Mid 5.8 · Late 8.1") — rakiplerin yapmadığı şey.
+   Maliyet: timeline maç başına +1 istek (bütçe yarıya iner) → kademeli: önce
+   ziyaret edilen profillerin maçlarına, prod'da bütçe doluluğuna göre cold
+   pipeline'a. Ham timeline TTL'le uçar, derivedTl kalır (kompaksiyon
+   whitelist'ine de eklenmeli!). Formül tek yerde (enrich) yaşamaya devam eder.
+5. Profil okuma yolu stale-while-revalidate: 30dk'dan bayat profilde eskiyi hemen
+   dön, Riot tazelemesini arka plana at. (Maç backfill'i artık her profil
+   yenilemesinde otomatik + asenkron kuyruklanıyor — 2026-07-08.)
+6. kontrol.report.gg host-rewrite middleware'i (Host header → /admin rewrite)
+7. Maç detayına timeline'lı altın grafiği (matchTimeline hazır) + maç detay
+   Build/Team Analysis sekmeleri (handoff'ta var)
+8. Canlı oyun ekranı (liveGame query hazır, UI bağlanmadı)
+9. Handoff kalanları: arama önerileri/favoriler/bölge seçici (home + nav);
+   matchup-specific build varyantları (eşleşme seçince rün/item değişimi —
+   kardinalite tasarımı ister). (~~Weak against~~ ✅ + workbench ✅ 2026-07-08;
+   ~~ability order + item stage süreleri~~ ✅ 2026-07-09 timeline hattıyla.)
+   Skor v2 (madde 4) artık aynı timeline ingest'ini paylaşabilir — derivedTl
+   çıkarımı RunTimelines'a eklenebilir.
+10. `lp_snapshots` hacim takibi: crawler ladder değişimlerine snapshot atıyor —
+   büyüme hızını admin'den izle, gerekirse TTL/downsample kararı ver
+   (maça gömülen atıflar snapshot'a bağımlı değil).
+11. **Sürekli maç ingesti (sezon backfill bitince kritik):** backfill_player her
+    oyuncuya BİR kez atılıyor; sonrasında yeni maçlar yalnızca profil ziyaretiyle
+    iniyor. Crawler'ın "wins+losses değişti" sinyali (SnapshotLadderChanges) doğal
+    tetikleyici: değişen oyuncunun son maç sayfasını kuyruğa at. Dikkat: cold
+    kuyruk FIFO — taze maçlar için ayrı öncelik kademesi (jobs:fresh) şart.
+12. Git ilk commit + prod key'i `.env.example`'dan placeholder'a çevir
+    (kullanıcı onayı bekleniyor; gqlgen veri kaybı olayı aciliyeti gösterdi).
+13. **Recap UI + sezon sonu toplu işi:** player satırlarındaki rec/spells/ks/
+    st/jgr verisinden paylaşılabilir "sezon özeti" kartları (Instagram formatı,
+    og-image üretimi) + bölge-geneli üstünlük hesaplayan batch (viral büyüme
+    stratejisi — kullanıcı vizyonu 2026-07-09). GraphQL recap alanlarını da
+    o fazda aç.
+14. **Masaüstü app** (web sonrası): Riot client'a en popüler rün sayfası/item
+    seti aktarımı — veri sözleşmesi hazır (championDetail.runePages/statShards/
+    buildOrders/itemSlots/starterItems).
+
+## Hosting planı (2026-07-07 kararı)
+
+Ölçümler: maç ham 78KB, diskte ~39KB (WiredTiger 2x); Plat+ kapsamda ~1M tekil
+maç/gün → kompaksiyonsuz ~15TB/yıl, kompaksiyonlu ~2-2.5TB/yıl. Yol haritası:
+şu anki CX23 (2vCPU/4GB/40GB) yalnızca kısıtlı demo taşır (CRAWL_PLATFORMS=tr1,
+CRAWL_MIN_TIER=MASTER, SEASON_START=off) → lansmanda Hetzner **dedicated**
+(cloud paneli değil, hetzner.com/dedicated-rootserver veya /sb auction):
+AX52/AX42 + **2×1.92TB NVMe konfigürasyonu şart**, Falkenstein, önünde Cloudflare
+(EU+TR pazarı; veri toplama her zaman 15 bölge/tam kapasite) → büyüyünce Mongo
+ayrı makineye → ABD/KR/MENA pazarına edge cache/replica. GCP/AWS aynı iş için
+6-8x pahalı (disk+egress). Yedek: yalnızca yeri doldurulamazlar (agregat, ladder,
+lp_snapshots, analytics) Storage Box'a — ham maç Riot'tan geri gelir.
+
+## Çalışma tarzı notları
+
+- Kullanıcıyla Türkçe konuşulur; UI metinleri EN/TR çift dilli (i18n.ts)
+- Riftline token'ları globals.css'te CSS değişkeni; inline style + var(--token) deseni
+- Prototipten ekran taşırken Riftline.dc.html'in ilgili satırlarını oku, birebir taşı
+- Her önemli değişiklikte: build + gerçek veriyle curl/preview doğrulaması yap

@@ -1,0 +1,19 @@
+# env & secrets
+.env
+*.env.local
+.env.production
+
+# Go
+backend/bin/
+
+# Node / Next.js
+node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+
+# logs
+*.log
+
+# macOS
+.DS_Store

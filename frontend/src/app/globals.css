@@ -1,0 +1,351 @@
+@import "tailwindcss";
+
+/*
+ * Riftline design tokens — source of truth: design_handoff_riftline/README.md
+ * Light (default) and dark theme, toggled with [data-theme="dark"] on <html>.
+ */
+:root {
+  /* surfaces */
+  --bg: #f2efe7;
+  --nav: rgba(242, 239, 231, 0.94);
+  --card: #fbf9f4;
+
+  /* text */
+  --ink: #211e18;
+  --sub: #5c564a;
+  --mut: #7a7466;
+  --faint: #9a937f;
+  --faint2: #b7b0a0;
+  --faint3: #c9c2b2;
+
+  /* semantic */
+  --win: #4e7a62;
+  --loss: #b0604f;
+  --accent: #bc5a3c;
+  --accent-dark: #a84f33;
+  --accent-text: #bc5a3c;
+
+  /* special */
+  --coach-bg: #f6e9e2;
+  --win-pill: #eef2ea;
+  --bar: #d8cdb9;
+
+  /* ink-alpha ramp: hairlines, hovers, wells */
+  --t017: rgba(33, 30, 24, 0.017);
+  --t025: rgba(33, 30, 24, 0.025);
+  --t03: rgba(33, 30, 24, 0.03);
+  --t04: rgba(33, 30, 24, 0.04);
+  --t05: rgba(33, 30, 24, 0.05);
+  --t06: rgba(33, 30, 24, 0.06);
+  --t07: rgba(33, 30, 24, 0.07);
+  --t08: rgba(33, 30, 24, 0.08);
+  --t10: rgba(33, 30, 24, 0.1);
+  --t12: rgba(33, 30, 24, 0.12);
+  --t13: rgba(33, 30, 24, 0.13);
+  --t14: rgba(33, 30, 24, 0.14);
+  --t22: rgba(33, 30, 24, 0.22);
+}
+
+[data-theme="dark"] {
+  --bg: #161410;
+  --nav: rgba(22, 20, 16, 0.94);
+  --card: #221f1a;
+
+  --ink: #ede8dd;
+  --sub: #c6bfb0;
+  --mut: #a29a8a;
+  --faint: #857d6e;
+  --faint2: #6e675a;
+  --faint3: #57513f;
+
+  --win: #8fbf9f;
+  --loss: #d9917f;
+  --accent: #bc5a3c;
+  --accent-dark: #a84f33;
+  --accent-text: #e09b7f;
+
+  --coach-bg: #2b241e;
+  --win-pill: #24302a;
+  --bar: #4a4436;
+
+  /* alpha ramp inverted onto light ink */
+  --t017: rgba(237, 232, 221, 0.017);
+  --t025: rgba(237, 232, 221, 0.025);
+  --t03: rgba(237, 232, 221, 0.03);
+  --t04: rgba(237, 232, 221, 0.04);
+  --t05: rgba(237, 232, 221, 0.05);
+  --t06: rgba(237, 232, 221, 0.06);
+  --t07: rgba(237, 232, 221, 0.07);
+  --t08: rgba(237, 232, 221, 0.08);
+  --t10: rgba(237, 232, 221, 0.1);
+  --t12: rgba(237, 232, 221, 0.12);
+  --t13: rgba(237, 232, 221, 0.13);
+  --t14: rgba(237, 232, 221, 0.14);
+  --t22: rgba(237, 232, 221, 0.22);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-sub: var(--sub);
+  --color-mut: var(--mut);
+  --color-faint: var(--faint);
+  --color-win: var(--win);
+  --color-loss: var(--loss);
+  --color-accent: var(--accent);
+  --font-serif: var(--font-lora);
+  --font-sans: var(--font-karla);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-karla), sans-serif;
+  font-size: 14px;
+}
+
+/* Serif display: page titles, big numbers (rank, WR%, KDA) */
+.serif {
+  font-family: var(--font-lora), serif;
+  font-weight: 600;
+}
+
+/* Section labels: 11–12px, 700–800, uppercase, tracked */
+.section-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mut);
+}
+
+/* Flat card: 16px radius, hairline border, no shadow */
+.card {
+  background: var(--card);
+  border: 1px solid var(--t08);
+  border-radius: 16px;
+}
+
+/* Hover helpers mirroring the prototype's style-hover attributes */
+.hover-t03:hover {
+  background: var(--t03);
+}
+.hover-t04:hover {
+  background: var(--t04);
+}
+.hover-t05:hover {
+  background: var(--t05);
+}
+.hover-t06:hover {
+  background: var(--t06);
+}
+.hover-t025:hover {
+  background: var(--t025);
+}
+.hover-accent-dark:hover {
+  background: var(--accent-dark) !important;
+}
+.hover-loss:hover {
+  color: var(--loss) !important;
+}
+.hover-brightness:hover {
+  filter: brightness(0.96);
+}
+.navlink:hover,
+.navbtn:hover {
+  background: var(--t06);
+}
+.navbtn:hover {
+  background: var(--t12);
+}
+
+/* Spinner (update button busy state) */
+@keyframes rlspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Item tooltip: Data Dragon description HTML uses custom tags (from the prototype) */
+#rl-item-tip attention,
+#rl-item-tip goldGain {
+  color: #e8b34b;
+  font-weight: 700;
+}
+#rl-item-tip stats {
+  display: block;
+  margin: 2px 0 6px;
+  color: #afc3d6;
+}
+#rl-item-tip passive,
+#rl-item-tip active,
+#rl-item-tip rarityLegendary {
+  color: #f0ebdf;
+  font-weight: 700;
+}
+#rl-item-tip magicDamage {
+  color: #7fb0d8;
+}
+#rl-item-tip physicalDamage {
+  color: #d89467;
+}
+#rl-item-tip trueDamage {
+  color: #e6e1d6;
+}
+#rl-item-tip healing,
+#rl-item-tip shield {
+  color: #8fbf9f;
+}
+#rl-item-tip li {
+  display: block;
+  margin-top: 2px;
+}
+#rl-item-tip rules {
+  display: block;
+  margin-top: 6px;
+  color: #8b8578;
+  font-style: italic;
+}
+#rl-item-tip mainText {
+  display: block;
+}
+
+/* Load-more button hover (dashed card turns terracotta) */
+.load-more:hover {
+  border-color: #bc5a3c !important;
+  background: rgba(188, 90, 60, 0.04) !important;
+}
+.hover-accent-pill:hover {
+  background: rgba(188, 90, 60, 0.08);
+}
+/* Champions index "Weak against" counter avatars (prototype style-hover) */
+.counter-avatar {
+  transition: transform 0.12s;
+}
+.counter-avatar:hover {
+  transform: scale(1.25);
+  z-index: 5;
+}
+/* Recent-champion chips + workbench selectable rows */
+.hover-accent-border:hover {
+  border-color: rgba(188, 90, 60, 0.35) !important;
+}
+.hover-accent-chip:hover {
+  border-color: #bc5a3c !important;
+  color: #bc5a3c !important;
+}
+/* Workbench rune cells: hover restores dimmed runes */
+.rune-dim {
+  transition: opacity 0.12s, filter 0.12s;
+}
+.rune-dim:hover {
+  opacity: 1 !important;
+  filter: none !important;
+}
+.rune-stat-cell {
+  transition: opacity 0.12s;
+}
+.rune-stat-cell:hover {
+  opacity: 1 !important;
+}
+
+/* Live pulse (from the prototype) */
+@keyframes livepulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/*
+ * Riftline Console (admin) tokens — source of truth:
+ * design_handoff_riftline_console/Riftline Console.dc.html → theme().
+ * The console's dark alpha ramp is offset from the public site's (--t*),
+ * so it gets its own rlc-* variables instead of reusing them.
+ */
+:root {
+  --rlc-t03: rgba(33, 30, 24, 0.03);
+  --rlc-t04: rgba(33, 30, 24, 0.04);
+  --rlc-t05: rgba(33, 30, 24, 0.05);
+  --rlc-t06: rgba(33, 30, 24, 0.06);
+  --rlc-t08: rgba(33, 30, 24, 0.08);
+  --rlc-t12: rgba(33, 30, 24, 0.12);
+  --rlc-t18: rgba(33, 30, 24, 0.18);
+  --rlc-faint2: #b7b0a0;
+  --rlc-warn: #9a7a4f;
+  --rlc-meta-bg: #211e18;
+  --rlc-meta-fg: #d8cdb9;
+  --rlc-nav-active-bg: rgba(188, 90, 60, 0.1);
+  --rlc-nav-active-fg: #a84f33;
+  --rlc-done-bg: #eef2ea;
+  --rlc-err-row-bg: rgba(176, 96, 79, 0.05);
+  --rlc-img-preview-bg: #f6e9e2;
+}
+
+[data-theme="dark"] {
+  --rlc-t03: rgba(237, 232, 221, 0.04);
+  --rlc-t04: rgba(237, 232, 221, 0.05);
+  --rlc-t05: rgba(237, 232, 221, 0.06);
+  --rlc-t06: rgba(237, 232, 221, 0.07);
+  --rlc-t08: rgba(237, 232, 221, 0.09);
+  --rlc-t12: rgba(237, 232, 221, 0.14);
+  --rlc-t18: rgba(237, 232, 221, 0.22);
+  --rlc-faint2: #6b6456;
+  --rlc-warn: #d9b36b;
+  --rlc-meta-bg: #14120e;
+  --rlc-meta-fg: #c6bfb0;
+  --rlc-nav-active-bg: rgba(188, 90, 60, 0.22);
+  --rlc-nav-active-fg: #e09b7f;
+  --rlc-done-bg: rgba(143, 191, 159, 0.15);
+  --rlc-err-row-bg: rgba(217, 145, 127, 0.07);
+  --rlc-img-preview-bg: rgba(188, 90, 60, 0.14);
+}
+
+/* Console animations (from the prototype) */
+@keyframes rlcpulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(78, 122, 98, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(78, 122, 98, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(78, 122, 98, 0);
+  }
+}
+@keyframes rlcskel {
+  0% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.45;
+  }
+}
+
+/* Console hover helpers mirroring the prototype's style-hover attributes */
+.rlc-hover-t03:hover {
+  background: var(--rlc-t03) !important;
+}
+.rlc-hover-t04:hover {
+  background: var(--rlc-t04) !important;
+}
+.rlc-hover-bc18:hover {
+  border-color: var(--rlc-t18) !important;
+}
+.rlc-hover-accent:hover {
+  color: #bc5a3c !important;
+}
+.rlc-hover-loss-border:hover {
+  border-color: var(--loss) !important;
+}
+.rlc-hover-logout:hover {
+  color: var(--loss) !important;
+  border-color: var(--loss) !important;
+}

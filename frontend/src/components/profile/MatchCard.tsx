@@ -1,0 +1,849 @@
+"use client";
+
+import { Fragment, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { op, type Match, type Participant, type ParticipantRank } from "@/lib/graphql";
+import { usePrefs } from "@/lib/prefs";
+import {
+  championIcon,
+  fmtDuration,
+  itemIcon,
+  keystoneIcon,
+  keystoneName,
+  LANE_PATHS,
+  laneLabel,
+  miniCrest,
+  nameColor,
+  queueName,
+  runeStyleIcon,
+  runeStyleName,
+  spellIcon,
+  spellName,
+  tierLabel,
+  timeAgo,
+} from "@/lib/ddragon";
+import { riotIdToSlug } from "@/lib/riotid";
+import { hideTips, itemTipProps, showTextTip } from "@/lib/tooltip";
+import type { TeamObjectives } from "@/lib/graphql";
+
+function kdaRatio(p: Participant): string {
+  const r = (p.kills + p.assists) / Math.max(1, p.deaths);
+  return p.deaths === 0 ? "Perfect" : r.toFixed(2);
+}
+
+// Objective glyphs from the prototype (stroke paths, 16x16 viewBox).
+const OBJ_ICONS = {
+  kills: "M2.5 13.5L13.5 2.5M2.5 2.5L13.5 13.5",
+  gold: "M8 2a6 6 0 1 0 0 12a6 6 0 1 0 0-12M8 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5",
+  tower: "M4 14h8M6 14V6M10 14V6M4 6h8M5 6V3h2v1.5h2V3h2v3",
+  inhib: "M8 2.5l5.5 5.5L8 13.5L2.5 8zM8 5.5L10.5 8L8 10.5L5.5 8z",
+  baron: "M3 12.5l1.5-6L8 9.5l3.5-3l1.5 6zM5 12.5h6",
+  dragon: "M8 2c2.8 3.2 4.5 5 4.5 7.5a4.5 4.5 0 0 1-9 0C3.5 7 5.2 5.2 8 2z",
+  herald:
+    "M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3",
+} as const;
+
+function ObjIcon({ path, size = 13 }: { path: string; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
+function tipHandlers(text: string) {
+  return {
+    onMouseEnter: (e: React.MouseEvent<HTMLElement>) =>
+      showTextTip(e.currentTarget, text),
+    onMouseLeave: hideTips,
+  };
+}
+
+function ChampPortrait({
+  name,
+  size,
+  ring,
+}: {
+  name: string;
+  size: number;
+  ring?: string;
+}) {
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        borderRadius: "50%",
+        background: `${nameColor(name)} url('${championIcon(name)}') center/cover`,
+        border: ring ? `2px solid ${ring}` : undefined,
+        flex: "none",
+        overflow: "hidden",
+      }}
+    />
+  );
+}
+
+export default function MatchCard({
+  match,
+  puuid,
+  platform,
+}: {
+  match: Match;
+  puuid: string;
+  platform: string;
+}) {
+  const { L, lang } = usePrefs();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+
+  // Maç anındaki rank'ler: ilk açılışta bir kez çekilir (backend maça gömer).
+  const [ranks, setRanks] = useState<Map<string, ParticipantRank> | null>(null);
+  useEffect(() => {
+    if (!open || ranks !== null) return;
+    let alive = true;
+    op<{ matchRanks: ParticipantRank[] }>("matchRanks", { id: match.matchId })
+      .then((d) => {
+        if (alive) setRanks(new Map(d.matchRanks.map((r) => [r.puuid, r])));
+      })
+      .catch(() => {
+        if (alive) setRanks(new Map());
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open, ranks, match.matchId]);
+
+  // v2 player.matches yolunda subject dolu gelir; v1 yedeği participants'tan bul
+  const me = match.subject ?? match.participants.find((p) => p.puuid === puuid);
+  if (!me) return null;
+
+  const durMin = Math.max(1, match.gameDurationSec / 60);
+  const cspm = (me.cspm ?? me.cs / durMin).toFixed(1);
+
+  // LP etkisi: aynı kademede +/-N LP; terfi/düşüşte etiket (diff null gelir)
+  const lp = me.lp;
+  const lpText = lp
+    ? lp.promoted
+      ? `${L.promoted} ↑`
+      : lp.demoted
+        ? `${L.demoted} ↓`
+        : lp.diff != null && lp.diff !== 0
+          ? `${lp.diff > 0 ? "+" : ""}${lp.diff} LP`
+          : null
+    : null;
+  const lpColor = lp?.promoted
+    ? "var(--win)"
+    : lp?.demoted
+      ? "var(--loss)"
+      : (lp?.diff ?? 0) > 0
+        ? "var(--win)"
+        : "var(--loss)";
+  const teamA = match.participants.filter((p) => p.teamId === 100);
+  const teamB = match.participants.filter((p) => p.teamId === 200);
+
+  const goPlayer = (p: Participant) => {
+    if (p.gameName)
+      router.push(
+        `/summoners/${platform}/${riotIdToSlug({ name: p.gameName, tag: p.tagLine })}`,
+      );
+  };
+
+  const objsFor = (teamId: number): TeamObjectives | undefined =>
+    match.teams.find((t) => t.teamId === teamId);
+
+  const scoreTeams = [
+    {
+      label: teamA[0]?.win ? L.victory : L.defeat,
+      win: !!teamA[0]?.win,
+      players: teamA,
+      objs: objsFor(100),
+    },
+    {
+      label: teamB[0]?.win ? L.victory : L.defeat,
+      win: !!teamB[0]?.win,
+      players: teamB,
+      objs: objsFor(200),
+    },
+  ];
+  const maxDmg = Math.max(...match.participants.map((p) => p.damageToChampions), 1);
+  const maxTaken = Math.max(...match.participants.map((p) => p.damageTaken ?? 0), 1);
+
+  // Objectives only make sense on Summoner's Rift maps (Arena/ARAM lack them).
+  const hasObjectives = scoreTeams.every((t) => t.objs) && ![1700, 1750, 450].includes(match.queueId);
+
+  const goldOf = (ps: Participant[]) => ps.reduce((s, p) => s + p.goldEarned, 0);
+  const killsOf = (ps: Participant[]) => ps.reduce((s, p) => s + p.kills, 0);
+
+  // Kill / gold karşılaştırma barları — iki takım tablosunun ARASINDA durur
+  const compareBars = (
+    <div
+      style={{
+        background: "var(--card)",
+        border: "1px solid var(--t08)",
+        borderRadius: 12,
+        padding: "14px 18px",
+        display: "flex",
+        flexDirection: "column",
+        gap: 9,
+      }}
+    >
+      {(
+        [
+          [L.objKills, killsOf(teamA), killsOf(teamB), OBJ_ICONS.kills, false],
+          [L.objGold, goldOf(teamA), goldOf(teamB), OBJ_ICONS.gold, true],
+        ] as [string, number, number, string, boolean][]
+      ).map(([label, a, b, icon, isGold], ci) => {
+        const tot = a + b;
+        const aw = tot === 0 ? 50 : Math.round((a / tot) * 100);
+        const barA = scoreTeams[0].win ? "#7FA98E" : "#CC9285";
+        const barB = scoreTeams[1].win ? "#7FA98E" : "#CC9285";
+        const fmt = (v: number) => (isGold ? `${(v / 1000).toFixed(1)}k` : String(v));
+        return (
+          <div
+            key={ci}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "48px 1fr 48px",
+              gap: 10,
+              alignItems: "center",
+            }}
+          >
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 800,
+                textAlign: "right",
+                color: a > 0 ? "var(--ink)" : "var(--faint2)",
+              }}
+            >
+              {fmt(a)}
+            </span>
+            <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+              <div
+                style={{
+                  display: "flex",
+                  height: 18,
+                  borderRadius: 999,
+                  overflow: "hidden",
+                  background: "var(--t08)",
+                  flex: 1,
+                }}
+              >
+                <div
+                  style={{
+                    width: `${aw}%`,
+                    background: tot === 0 ? "var(--t08)" : barA,
+                    transition: "width .3s",
+                  }}
+                />
+                <div
+                  style={{
+                    width: `${100 - aw}%`,
+                    background: tot === 0 ? "var(--t08)" : barB,
+                    transition: "width .3s",
+                  }}
+                />
+              </div>
+              <div
+                style={{
+                  position: "absolute",
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 5,
+                  color: "rgba(45,37,29,.68)",
+                  lineHeight: 1,
+                }}
+              >
+                <ObjIcon path={icon} size={11} />
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 800,
+                    letterSpacing: ".08em",
+                    textTransform: "uppercase",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {label}
+                </span>
+              </div>
+            </div>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 800,
+                color: b > 0 ? "var(--ink)" : "var(--faint2)",
+              }}
+            >
+              {fmt(b)}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div
+      style={{
+        background: "var(--card)",
+        border: "1px solid var(--t08)",
+        borderRadius: 16,
+        overflow: "hidden",
+      }}
+    >
+      {/* Collapsed row */}
+      <div
+        onClick={() => setOpen(!open)}
+        className="hover-t025"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 16,
+          padding: "14px 18px",
+          cursor: "pointer",
+          borderLeft: `4px solid ${me.win ? "var(--win)" : "var(--loss)"}`,
+        }}
+      >
+        <div style={{ position: "relative", flex: "none" }}>
+          <ChampPortrait name={me.championName} size={46} />
+          {LANE_PATHS[me.teamPosition] && (
+            <div
+              {...tipHandlers(laneLabel(me.teamPosition, lang))}
+              style={{
+                position: "absolute",
+                right: -3,
+                bottom: -3,
+                width: 19,
+                height: 19,
+                borderRadius: "50%",
+                background: "var(--ink)",
+                border: "2px solid var(--card)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "var(--bg)",
+              }}
+            >
+              <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor">
+                <path d={LANE_PATHS[me.teamPosition][0]} />
+                {LANE_PATHS[me.teamPosition][1] && (
+                  <path d={LANE_PATHS[me.teamPosition][1]} opacity=".4" />
+                )}
+              </svg>
+            </div>
+          )}
+        </div>
+        {me.spell1Id != null && (
+          <div style={{ display: "flex", gap: 3, flex: "none" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              {[me.spell1Id, me.spell2Id ?? 0].map((sid, i) => (
+                <div
+                  key={i}
+                  {...tipHandlers(spellName(sid))}
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: 5,
+                    background: spellIcon(sid)
+                      ? `var(--t08) url('${spellIcon(sid)}') center/cover`
+                      : "var(--t08)",
+                    border: "1px solid var(--t08)",
+                    cursor: "default",
+                  }}
+                />
+              ))}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              {(
+                [
+                  [keystoneIcon(me.keystoneId ?? 0), keystoneName(me.keystoneId ?? 0), 18],
+                  [runeStyleIcon(me.subStyleId ?? 0), runeStyleName(me.subStyleId ?? 0), 12],
+                ] as [string | null, string, number][]
+              ).map(([icon, name, sz], i) => (
+                <div
+                  key={i}
+                  {...tipHandlers(name)}
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: "50%",
+                    background: "var(--t06)",
+                    border: "1px solid var(--t08)",
+                    cursor: "default",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: sz,
+                      height: sz,
+                      background: icon ? `url('${icon}') center/contain no-repeat` : "none",
+                      backgroundSize: "contain",
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        <div style={{ width: 118, flex: "none" }}>
+          <div
+            style={{
+              fontWeight: 700,
+              fontSize: 14,
+              color: me.win ? "var(--win)" : "var(--loss)",
+              display: "flex",
+              alignItems: "baseline",
+              gap: 6,
+            }}
+          >
+            {me.win ? L.victory : L.defeat}
+            {lpText && (
+              <span style={{ fontSize: 11, fontWeight: 800, color: lpColor }}>
+                {lpText}
+              </span>
+            )}
+          </div>
+          <div style={{ fontSize: 11.5, color: "var(--faint)", marginTop: 2 }}>
+            {queueName(match.queueId, lang)}
+          </div>
+          <div style={{ fontSize: 11.5, color: "var(--faint)" }}>
+            {timeAgo(match.gameEndTs, lang)} · {fmtDuration(match.gameDurationSec)}
+          </div>
+        </div>
+        <div style={{ width: 110, flex: "none" }}>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>
+            {me.kills} / <span style={{ color: "var(--loss)" }}>{me.deaths}</span> /{" "}
+            {me.assists}
+          </div>
+          <div style={{ fontSize: 11.5, color: "var(--faint)", marginTop: 2 }}>
+            {kdaRatio(me)} KDA
+          </div>
+        </div>
+        <div
+          className="match-sub"
+          style={{ width: 96, flex: "none", display: "flex", flexDirection: "column" }}
+        >
+          <div style={{ fontSize: 12.5, color: "var(--sub)", fontWeight: 600 }}>
+            {me.cs} CS ({cspm})
+          </div>
+          <div style={{ fontSize: 11.5, color: "var(--faint)", marginTop: 2 }}>
+            {me.visionScore} {L.vision}
+          </div>
+        </div>
+
+        {/* Items + rosters */}
+        <div
+          className="match-sub"
+          style={{
+            display: "flex",
+            gap: 16,
+            flex: 1,
+            minWidth: 0,
+            justifyContent: "flex-end",
+            alignItems: "center",
+            flexWrap: "wrap",
+            overflow: "hidden",
+          }}
+        >
+          <div style={{ display: "flex", gap: 4, alignItems: "center", flex: "none" }}>
+            <div
+              style={{ display: "grid", gridTemplateColumns: "repeat(3, 22px)", gap: 3 }}
+            >
+              {me.items.slice(0, 6).map((id, i) => (
+                <div
+                  key={i}
+                  {...(id ? itemTipProps(id, lang) : {})}
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 6,
+                    background: id
+                      ? `var(--t05) url('${itemIcon(id)}') center/cover`
+                      : "var(--t05)",
+                    border: "1px solid var(--t07)",
+                  }}
+                />
+              ))}
+            </div>
+            {me.items[6] ? (
+              <div
+                {...itemTipProps(me.items[6], lang)}
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: "50%",
+                  background: `rgba(158,140,79,.18) url('${itemIcon(me.items[6])}') center/cover`,
+                  border: "1px solid rgba(154,122,79,.3)",
+                }}
+              />
+            ) : null}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 7, flex: "none" }}>
+            {[teamA, teamB].map((team, ti) => (
+              <div
+                key={ti}
+                style={{ display: "flex", flexDirection: "column", alignItems: "center" }}
+              >
+                {team.map((pl, i) => (
+                  <div
+                    key={pl.puuid || i}
+                    {...tipHandlers(
+                      pl.gameName ? `${pl.gameName}#${pl.tagLine}` : pl.championName,
+                    )}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goPlayer(pl);
+                    }}
+                    style={{
+                      marginTop: i === 0 ? 0 : -6,
+                      position: "relative",
+                      zIndex: 5 - i,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <ChampPortrait
+                      name={pl.championName}
+                      size={22}
+                      ring={pl.puuid === puuid ? "#BC5A3C" : "var(--card)"}
+                    />
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div
+          style={{
+            marginLeft: "auto",
+            color: "var(--faint)",
+            fontSize: 13,
+            transform: `rotate(${open ? 180 : 0}deg)`,
+            transition: "transform .18s",
+          }}
+        >
+          ▾
+        </div>
+      </div>
+
+      {/* Expanded scoreboard */}
+      {open && (
+        <div style={{ borderTop: "1px solid var(--t08)", background: "var(--t017)" }}>
+          <div
+            style={{
+              padding: "18px 20px",
+              display: "flex",
+              flexDirection: "column",
+              gap: 16,
+            }}
+          >
+            {scoreTeams.map((t, ti) => (
+              <Fragment key={ti}>
+              <div
+                style={{
+                  background: "var(--card)",
+                  border: "1px solid var(--t08)",
+                  borderRadius: 12,
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    padding: "10px 14px",
+                    borderBottom: "1px solid var(--t08)",
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 800,
+                      letterSpacing: ".05em",
+                      textTransform: "uppercase",
+                      color: t.win ? "var(--win)" : "var(--loss)",
+                    }}
+                  >
+                    {t.label}
+                  </span>
+                  {hasObjectives && t.objs ? (
+                    <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                      {(
+                        [
+                          [OBJ_ICONS.tower, L.objTower, t.objs.towerKills],
+                          [OBJ_ICONS.inhib, L.objInhib, t.objs.inhibitorKills],
+                          [OBJ_ICONS.baron, L.objBaron, t.objs.baronKills],
+                          [OBJ_ICONS.dragon, L.objDragon, t.objs.dragonKills],
+                          [OBJ_ICONS.herald, L.objHerald, t.objs.heraldKills],
+                        ] as [string, string, number][]
+                      ).map(([icon, tip, n], oi) => (
+                        <div
+                          key={oi}
+                          {...tipHandlers(tip)}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 4,
+                            cursor: "default",
+                            color:
+                              n > 0
+                                ? t.win
+                                  ? "var(--win)"
+                                  : "var(--loss)"
+                                : "var(--faint2)",
+                          }}
+                        >
+                          <ObjIcon path={icon} />
+                          <span style={{ fontSize: 11.5, fontWeight: 800 }}>{n}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <span
+                      style={{ fontSize: 11.5, color: "var(--faint)", fontWeight: 600 }}
+                    >
+                      {killsOf(t.players)} kills · {(goldOf(t.players) / 1000).toFixed(1)}k
+                      gold
+                    </span>
+                  )}
+                </div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns:
+                      "minmax(110px,1.4fr) 44px minmax(78px,1fr) minmax(58px,.8fr) 44px minmax(44px,.6fr) minmax(96px,1.2fr)",
+                    gap: 6,
+                    padding: "7px 12px",
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    letterSpacing: ".05em",
+                    textTransform: "uppercase",
+                    color: "var(--faint2)",
+                    borderBottom: "1px solid var(--t05)",
+                  }}
+                >
+                  <span></span>
+                  <span style={{ textAlign: "center" }}>{L.sbScore}</span>
+                  <span>{L.sbKda}</span>
+                  <span>{L.sbDamage}</span>
+                  <span>{L.sbWards}</span>
+                  <span>{L.sbCs}</span>
+                  <span>{L.sbItems}</span>
+                </div>
+                {t.players.map((pl) => (
+                  <div
+                    key={pl.puuid || pl.championName}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns:
+                        "minmax(110px,1.4fr) 44px minmax(78px,1fr) minmax(58px,.8fr) 44px minmax(44px,.6fr) minmax(96px,1.2fr)",
+                      gap: 6,
+                      padding: "7px 12px",
+                      alignItems: "center",
+                      background: pl.puuid === puuid ? "var(--t05)" : "transparent",
+                      borderBottom: "1px solid var(--t04)",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        minWidth: 0,
+                      }}
+                    >
+                      <ChampPortrait name={pl.championName} size={28} />
+                      <div style={{ minWidth: 0 }}>
+                        <div
+                          onClick={() => goPlayer(pl)}
+                          {...tipHandlers(`${pl.gameName}#${pl.tagLine}`)}
+                          style={{
+                            fontSize: 12,
+                            fontWeight: pl.puuid === puuid ? 800 : 600,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            cursor: "pointer",
+                          }}
+                        >
+                          {pl.gameName || pl.championName}
+                        </div>
+                        {(() => {
+                          const r = ranks?.get(pl.puuid);
+                          if (r) {
+                            const name = tierLabel(r.tier, r.division);
+                            return (
+                              <div
+                                {...tipHandlers(`${name} · ${r.leaguePoints} LP`)}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 4,
+                                  marginTop: 1,
+                                  cursor: "default",
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    width: 14,
+                                    height: 14,
+                                    flex: "none",
+                                    background: `url('${miniCrest(r.tier)}') center/contain no-repeat`,
+                                  }}
+                                />
+                                <span
+                                  style={{
+                                    fontSize: 10,
+                                    color: "var(--faint)",
+                                    fontWeight: 700,
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {name}
+                                </span>
+                              </div>
+                            );
+                          }
+                          return (
+                            <div
+                              {...tipHandlers(L.unrankedGame)}
+                              style={{ fontSize: 10, color: "var(--faint)", marginTop: 1, cursor: "default" }}
+                            >
+                              {pl.summonerLevel
+                                ? `${L.levelWord} ${pl.summonerLevel}`
+                                : `Lv ${pl.champLevel}`}
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                    <div
+                      style={{
+                        textAlign: "center",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: "var(--sub)",
+                      }}
+                    >
+                      {pl.kills}/{pl.deaths}/{pl.assists}
+                    </div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--sub)" }}>
+                      {kdaRatio(pl)}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: "var(--sub)" }}>
+                        {(pl.damageToChampions / 1000).toFixed(1)}k
+                      </div>
+                      <div
+                        style={{
+                          marginTop: 3,
+                          height: 4,
+                          borderRadius: 999,
+                          background: "var(--t08)",
+                          maxWidth: 52,
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${(pl.damageToChampions / maxDmg) * 100}%`,
+                            height: "100%",
+                            borderRadius: 999,
+                            background: "var(--loss)",
+                          }}
+                        />
+                      </div>
+                      {pl.damageTaken != null && (
+                        <>
+                          <div
+                            style={{
+                              marginTop: 4,
+                              fontSize: 10,
+                              color: "var(--faint)",
+                            }}
+                          >
+                            {(pl.damageTaken / 1000).toFixed(1)}k {L.taken}
+                          </div>
+                          <div
+                            style={{
+                              marginTop: 2,
+                              height: 4,
+                              borderRadius: 999,
+                              background: "var(--t08)",
+                              maxWidth: 52,
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: `${(pl.damageTaken / maxTaken) * 100}%`,
+                                height: "100%",
+                                borderRadius: 999,
+                                background: "var(--faint2)",
+                              }}
+                            />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: "var(--sub)" }}>
+                      {pl.visionScore}
+                    </div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: "var(--sub)" }}>
+                      {pl.cs}
+                    </div>
+                    <div style={{ display: "flex", gap: 2, alignItems: "center" }}>
+                      {pl.items.slice(0, 6).map((id, i) => (
+                        <div
+                          key={i}
+                          {...(id ? itemTipProps(id, lang) : {})}
+                          style={{
+                            width: 16,
+                            height: 16,
+                            borderRadius: 4,
+                            background: id
+                              ? `var(--t05) url('${itemIcon(id)}') center/cover`
+                              : "var(--t05)",
+                            border: "1px solid var(--t07)",
+                          }}
+                        />
+                      ))}
+                      {pl.items[6] ? (
+                        <div
+                          {...itemTipProps(pl.items[6], lang)}
+                          style={{
+                            width: 16,
+                            height: 16,
+                            borderRadius: "50%",
+                            background: `rgba(158,140,79,.18) url('${itemIcon(pl.items[6])}') center/cover`,
+                            border: "1px solid rgba(154,122,79,.3)",
+                            marginLeft: 2,
+                          }}
+                        />
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {ti === 0 && compareBars}
+              </Fragment>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

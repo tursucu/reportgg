@@ -1,0 +1,967 @@
+package graph
+
+// This file will not be regenerated automatically.
+//
+// It serves as dependency injection for your app, add any dependencies you require
+// here.
+
+import (
+	"context"
+	"errors"
+	"math"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/tursucu/reportgg/backend/graph/model"
+	"github.com/tursucu/reportgg/backend/internal/ads"
+	"github.com/tursucu/reportgg/backend/internal/aggregate"
+	"github.com/tursucu/reportgg/backend/internal/analytics"
+	"github.com/tursucu/reportgg/backend/internal/enrich"
+	"github.com/tursucu/reportgg/backend/internal/errlog"
+	"github.com/tursucu/reportgg/backend/internal/service"
+	"github.com/tursucu/reportgg/backend/internal/storage"
+	"go.mongodb.org/mongo-driver/bson"
+)
+
+type Resolver struct {
+	Svc        *service.Service
+	An         *analytics.Analytics
+	Ads        *ads.Service
+	Errs       *errlog.Logger
+	Agg        *aggregate.Service
+	AdminToken string // boşsa admin API tamamen kapalı
+
+	memo sync.Map // championStats/championDetail yanıt cache'i (kısa TTL)
+}
+
+type memoEntry struct {
+	val any
+	exp time.Time
+}
+
+// memoized serves hot analytics queries from a short-lived in-memory cache so
+// a traffic spike doesn't multiply identical Mongo aggregations. Aggregates
+// only advance as the background engine folds new matches, so a 60s TTL costs
+// no visible freshness.
+func (r *Resolver) memoized(key string, ttl time.Duration, fill func() (any, error)) (any, error) {
+	if e, ok := r.memo.Load(key); ok {
+		if me := e.(memoEntry); time.Now().Before(me.exp) {
+			return me.val, nil
+		}
+	}
+	v, err := fill()
+	if err != nil {
+		return nil, err
+	}
+	r.memo.Store(key, memoEntry{val: v, exp: time.Now().Add(ttl)})
+	return v, nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// --- admin auth (token HTTP middleware'den ctx'e taşınır) ---
+
+type ctxKey int
+
+const (
+	adminTokenKey   ctxKey = 1
+	adminChannelKey ctxKey = 2
+)
+
+// WithAdminToken stores the X-Admin-Token header value on the context.
+func WithAdminToken(ctx context.Context, token string) context.Context {
+	return context.WithValue(ctx, adminTokenKey, token)
+}
+
+// WithAdminChannel marks requests arriving over the dedicated admin server.
+// Admin fields refuse to resolve without this mark, so they are unreachable
+// from the public port even with a valid token.
+func WithAdminChannel(ctx context.Context) context.Context {
+	return context.WithValue(ctx, adminChannelKey, true)
+}
+
+// ErrUnauthorized is returned for admin fields without a valid token.
+var ErrUnauthorized = errors.New("admin: geçersiz veya eksik X-Admin-Token")
+
+func (r *Resolver) requireAdmin(ctx context.Context) error {
+	if ok, _ := ctx.Value(adminChannelKey).(bool); !ok {
+		return errors.New("admin: bu alan yalnızca admin portundan erişilebilir")
+	}
+	if r.AdminToken == "" {
+		return errors.New("admin: ADMIN_TOKEN ayarlanmamış, admin API kapalı")
+	}
+	got, _ := ctx.Value(adminTokenKey).(string)
+	if got != r.AdminToken {
+		return ErrUnauthorized
+	}
+	return nil
+}
+
+// --- champion analytics helpers (schema.resolvers.go regenerate edilir; bunlar burada yaşar) ---
+// DİKKAT: gqlgen generate, schema.resolvers.go içindeki resolver-dışı fonksiyonları
+// düşürebiliyor — champion sorgularının gövdeleri de dahil TÜM yardımcılar bu dosyada kalmalı.
+
+// resolvePatch defaults an empty patch argument to the newest aggregated one.
+func (r *Resolver) resolvePatch(ctx context.Context, patch *string, queue int) (string, error) {
+	if patch != nil && *patch != "" {
+		return *patch, nil
+	}
+	return r.Agg.LatestPatch(ctx, queue)
+}
+
+// championStats is the memoized body of Query.championStats: one bucket
+// (patch|queue|tier|region) scan converted into ranked champion rows.
+func (r *Resolver) championStats(ctx context.Context, queue int, tier string, patch *string, role *string, region string) (*model.ChampionStatsPage, error) {
+	p, err := r.resolvePatch(ctx, patch, queue)
+	if err != nil {
+		return nil, err
+	}
+	page := &model.ChampionStatsPage{Patch: p, Tier: tier, Items: []*model.ChampionStat{}}
+	if p == "" {
+		return page, nil // henüz agregat veri yok
+	}
+	if ts, err := r.Agg.LastAggregatedAt(ctx); err == nil && !ts.IsZero() {
+		s := ts.UTC().Format(time.RFC3339)
+		page.UpdatedAt = &s
+	}
+	total, err := r.Agg.TotalMatches(ctx, p, queue, tier, region)
+	if err != nil {
+		return nil, err
+	}
+	bans, err := r.Agg.BanCounts(ctx, p, queue, tier, region)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.Agg.ChampionRows(ctx, p, queue, tier, region, "", deref(role))
+	if err != nil {
+		return nil, err
+	}
+	// "Weak against" kolonu: tüm şampiyonların en kötü eşleşmeleri tek taramada.
+	counters, err := r.Agg.WorstMatchups(ctx, p, queue, 10, 3)
+	if err != nil {
+		return nil, err
+	}
+	page.TotalMatches = int(total)
+	for _, row := range rows {
+		st := toChampionStat(row, total, bans)
+		for _, mu := range counters[row.Champ+"|"+row.Role] {
+			st.Counters = append(st.Counters, toMatchupStat(mu))
+		}
+		page.Items = append(page.Items, st)
+	}
+	return page, nil
+}
+
+// championDetail is the memoized body of Query.championDetail: roles + builds
+// for one champion. Matchups are stored globally (cardinality), so no region.
+// role filters builds/runes/perks/spells/matchups/topPlayers; roles stays full.
+func (r *Resolver) championDetail(ctx context.Context, champion string, queue int, tier string, patch *string, region string, role *string) (*model.ChampionDetail, error) {
+	p, err := r.resolvePatch(ctx, patch, queue)
+	if err != nil {
+		return nil, err
+	}
+	rl := deref(role)
+	detail := &model.ChampionDetail{
+		Champion: champion, Patch: p, Tier: tier,
+		Roles: []*model.ChampionStat{}, Items: []*model.ItemCount{},
+		Runes: []*model.RuneCount{}, Spells: []*model.SpellPair{},
+		Perks: []*model.PerkCount{}, Builds: []*model.BuildCount{},
+		Matchups: []*model.MatchupStat{}, TopPlayers: []*model.ChampionPlayer{},
+		SkillLevels: []*model.SkillLevelCount{}, MaxOrders: []*model.MaxOrderCount{},
+		StarterItems: []*model.ItemCount{}, ItemTimings: []*model.ItemTiming{},
+		BuildOrders: []*model.BuildCount{}, ItemSlots: []*model.SlotItemCount{},
+		RunePages: []*model.RunePageCount{}, StatShards: []*model.ShardCount{},
+	}
+	if p == "" {
+		return detail, nil
+	}
+	total, err := r.Agg.TotalMatches(ctx, p, queue, tier, region)
+	if err != nil {
+		return nil, err
+	}
+	detail.TotalMatches = int(total)
+	bans, err := r.Agg.BanCounts(ctx, p, queue, tier, region)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.Agg.ChampionRows(ctx, p, queue, tier, region, champion, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		detail.Roles = append(detail.Roles, toChampionStat(row, total, bans))
+		if rl == "" || row.Role == rl {
+			detail.TimelineGames += int(row.Tlg)
+		}
+	}
+
+	items, err := r.Agg.KeyedCounts(ctx, p, queue, tier, region, champion, rl, "items", 20)
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range items {
+		detail.Items = append(detail.Items, &model.ItemCount{
+			ItemID: atoiSafe(it.Key), Games: int(it.Games), Wins: int(it.Wins),
+		})
+	}
+	runes, err := r.Agg.KeyedCounts(ctx, p, queue, tier, region, champion, rl, "runes", 10)
+	if err != nil {
+		return nil, err
+	}
+	for _, rn := range runes {
+		key, sub := splitPair(rn.Key)
+		detail.Runes = append(detail.Runes, &model.RuneCount{
+			Keystone: key, SubStyle: sub, Games: int(rn.Games), Wins: int(rn.Wins),
+		})
+	}
+	spells, err := r.Agg.KeyedCounts(ctx, p, queue, tier, region, champion, rl, "spells", 8)
+	if err != nil {
+		return nil, err
+	}
+	for _, sp := range spells {
+		s1, s2 := splitPair(sp.Key)
+		detail.Spells = append(detail.Spells, &model.SpellPair{
+			Spell1: s1, Spell2: s2, Games: int(sp.Games), Wins: int(sp.Wins),
+		})
+	}
+	perks, err := r.Agg.KeyedCounts(ctx, p, queue, tier, region, champion, rl, "perks", 80)
+	if err != nil {
+		return nil, err
+	}
+	for _, pk := range perks {
+		detail.Perks = append(detail.Perks, &model.PerkCount{
+			Perk: atoiSafe(pk.Key), Games: int(pk.Games), Wins: int(pk.Wins),
+		})
+	}
+	builds, err := r.Agg.KeyedCounts(ctx, p, queue, tier, region, champion, rl, "builds", 12)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range builds {
+		detail.Builds = append(detail.Builds, &model.BuildCount{
+			Items: splitInts(b.Key), Games: int(b.Games), Wins: int(b.Wins),
+		})
+	}
+	matchups, err := r.Agg.Matchups(ctx, p, queue, champion, rl, 10)
+	if err != nil {
+		return nil, err
+	}
+	for _, mu := range matchups {
+		detail.Matchups = append(detail.Matchups, toMatchupStat(mu))
+	}
+	// Timeline türevleri (ability order matrisi + eşya zamanlamaları).
+	skills, err := r.Agg.KeyedCounts(ctx, p, queue, tier, region, champion, rl, "sk", 80)
+	if err != nil {
+		return nil, err
+	}
+	for _, sl := range skills {
+		lvl, slot := splitPair(sl.Key)
+		detail.SkillLevels = append(detail.SkillLevels, &model.SkillLevelCount{
+			Level: lvl, Slot: slot, Games: int(sl.Games),
+		})
+	}
+	maxos, err := r.Agg.KeyedCounts(ctx, p, queue, tier, region, champion, rl, "maxo", 6)
+	if err != nil {
+		return nil, err
+	}
+	for _, mo := range maxos {
+		detail.MaxOrders = append(detail.MaxOrders, &model.MaxOrderCount{
+			Slots: splitInts(mo.Key), Games: int(mo.Games),
+		})
+	}
+	starters, err := r.Agg.KeyedCounts(ctx, p, queue, tier, region, champion, rl, "st", 8)
+	if err != nil {
+		return nil, err
+	}
+	for _, st := range starters {
+		detail.StarterItems = append(detail.StarterItems, &model.ItemCount{
+			ItemID: atoiSafe(st.Key), Games: int(st.Games),
+		})
+	}
+	timings, err := r.Agg.KeyedTimings(ctx, p, queue, tier, region, champion, rl, 40)
+	if err != nil {
+		return nil, err
+	}
+	for _, tm := range timings {
+		detail.ItemTimings = append(detail.ItemTimings, &model.ItemTiming{
+			ItemID: atoiSafe(tm.Key), Count: int(tm.Count),
+			AvgSec: float64(tm.SumSec) / float64(max64(1, tm.Count)),
+		})
+	}
+	bos, err := r.Agg.KeyedCounts(ctx, p, queue, tier, region, champion, rl, "bo", 12)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range bos {
+		detail.BuildOrders = append(detail.BuildOrders, &model.BuildCount{
+			Items: splitInts(b.Key), Games: int(b.Games), Wins: int(b.Wins),
+		})
+	}
+
+	// Tam rün sayfaları + stat shard'ları (masaüstü aktarım sözleşmesi).
+	pages, err := r.Agg.KeyedCounts(ctx, p, queue, tier, region, champion, rl, "pages", 6)
+	if err != nil {
+		return nil, err
+	}
+	for _, pg := range pages {
+		ids := splitInts(pg.Key) // style k p2 p3 p4 sub s1 s2
+		if len(ids) != 8 {
+			continue
+		}
+		detail.RunePages = append(detail.RunePages, &model.RunePageCount{
+			PrimaryStyle: ids[0], Primary: ids[1:5],
+			SubStyle: ids[5], Secondary: ids[6:8],
+			Games: int(pg.Games), Wins: int(pg.Wins),
+		})
+	}
+	shards, err := r.Agg.KeyedCounts(ctx, p, queue, tier, region, champion, rl, "shards", 6)
+	if err != nil {
+		return nil, err
+	}
+	for _, sh := range shards {
+		ids := splitInts(sh.Key)
+		if len(ids) != 3 {
+			continue
+		}
+		detail.StatShards = append(detail.StatShards, &model.ShardCount{
+			Offense: ids[0], Flex: ids[1], Defense: ids[2],
+			Games: int(sh.Games), Wins: int(sh.Wins),
+		})
+	}
+
+	// 4./5./6. eşya seçenekleri (timeline alım pozisyonundan).
+	for slot, field := range map[int]string{4: "i4", 5: "i5", 6: "i6"} {
+		rows, err := r.Agg.KeyedCounts(ctx, p, queue, tier, region, champion, rl, field, 6)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			detail.ItemSlots = append(detail.ItemSlots, &model.SlotItemCount{
+				Slot: slot, ItemID: atoiSafe(row.Key), Games: int(row.Games), Wins: int(row.Wins),
+			})
+		}
+	}
+
+	players, err := r.Agg.TopChampionPlayers(ctx, champion, queue, rl, 5)
+	if err != nil {
+		return nil, err
+	}
+	for _, tp := range players {
+		cp := &model.ChampionPlayer{
+			Puuid: tp.PUUID, GameName: tp.GameName, TagLine: tp.TagLine,
+			Region: tp.Region, Games: int(tp.Games), Wins: int(tp.Wins),
+			Winrate: float64(tp.Wins) / float64(max64(1, tp.Games)) * 100,
+		}
+		if tp.Tier != "" {
+			t := tp.Tier
+			cp.Tier = &t
+		}
+		detail.TopPlayers = append(detail.TopPlayers, cp)
+	}
+	return detail, nil
+}
+
+// playerChampionBuild is the memoized body of Query.playerChampionBuild.
+func (r *Resolver) playerChampionBuild(ctx context.Context, puuid, champion string, queue int) (*model.PlayerChampionBuild, error) {
+	pb, err := r.Agg.PlayerChampionBuild(ctx, puuid, champion, queue)
+	if err != nil {
+		return nil, err
+	}
+	out := &model.PlayerChampionBuild{
+		Games: pb.Games, Wins: pb.Wins,
+		Spell1: pb.Spell1, Spell2: pb.Spell2,
+		Items: []*model.ItemCount{}, Starters: pb.Starters,
+		SkillLevels: []*model.SkillLevelCount{},
+	}
+	for _, sk := range pb.Skills {
+		lvl, slot := splitPair(sk.Key)
+		out.SkillLevels = append(out.SkillLevels, &model.SkillLevelCount{Level: lvl, Slot: slot, Games: int(sk.Games)})
+	}
+	if out.Starters == nil {
+		out.Starters = []int{}
+	}
+	if ids := splitInts(pb.PageKey); len(ids) == 8 {
+		out.RunePage = &model.RunePageCount{
+			PrimaryStyle: ids[0], Primary: ids[1:5],
+			SubStyle: ids[5], Secondary: ids[6:8],
+			Games: pb.Games, Wins: pb.Wins,
+		}
+	}
+	if ids := splitInts(pb.ShardKey); len(ids) == 3 {
+		out.Shards = &model.ShardCount{Offense: ids[0], Flex: ids[1], Defense: ids[2], Games: pb.Games, Wins: pb.Wins}
+	}
+	for _, it := range pb.Items {
+		out.Items = append(out.Items, &model.ItemCount{ItemID: atoiSafe(it.Key), Games: int(it.Games), Wins: int(it.Wins)})
+	}
+	return out, nil
+}
+
+// toMatchupStat projects an aggregate matchup row into the GraphQL model.
+func toMatchupStat(mu aggregate.MatchupRow) *model.MatchupStat {
+	return &model.MatchupStat{
+		Opponent: mu.Opponent, Role: mu.Role,
+		Games: int(mu.Games), Wins: int(mu.Wins),
+		Winrate: float64(mu.Wins) / float64(max64(1, mu.Games)) * 100,
+	}
+}
+
+// toChampionStat converts an aggregate row into the GraphQL model, computing
+// derived rates against the bucket's match count.
+func toChampionStat(row aggregate.ChampionRow, totalMatches int64, bans map[string]int64) *model.ChampionStat {
+	g := float64(row.Games)
+	if g == 0 {
+		g = 1
+	}
+	durMin := float64(row.DurSec) / 60
+	if durMin == 0 {
+		durMin = 1
+	}
+	winrate := float64(row.Wins) / g * 100
+	pickrate, banrate := 0.0, 0.0
+	if totalMatches > 0 {
+		pickrate = float64(row.Games) / float64(totalMatches) * 100
+		banrate = float64(bans[row.Champ]) / float64(totalMatches) * 100
+	}
+	kda := float64(row.K+row.A) / float64(max64(1, row.D))
+	return &model.ChampionStat{
+		Champion:     row.Champ,
+		Counters:     []*model.MatchupStat{},
+		Role:         row.Role,
+		Games:        int(row.Games),
+		Wins:         int(row.Wins),
+		Winrate:      winrate,
+		Pickrate:     pickrate,
+		Banrate:      banrate,
+		Kda:          kda,
+		AvgKills:     float64(row.K) / g,
+		AvgDeaths:    float64(row.D) / g,
+		AvgAssists:   float64(row.A) / g,
+		Cspm:         float64(row.CS) / durMin,
+		GoldPerMin:   float64(row.Gold) / durMin,
+		DamagePerMin: float64(row.Dmg) / durMin,
+	}
+}
+
+func max64(a, b int64) int64 {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func atoiSafe(s string) int {
+	n := 0
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
+}
+
+func splitPair(key string) (int, int) {
+	for i := 0; i < len(key); i++ {
+		if key[i] == '_' {
+			return atoiSafe(key[:i]), atoiSafe(key[i+1:])
+		}
+	}
+	return atoiSafe(key), 0
+}
+
+// splitInts parses "a_b_c" style aggregate keys (builds/buildOrders/maxOrders).
+func splitInts(key string) []int {
+	out := make([]int, 0, 3)
+	for _, part := range strings.Split(key, "_") {
+		out = append(out, atoiSafe(part))
+	}
+	return out
+}
+
+// --- storage → GraphQL model converters ---
+
+func toModelSummoner(p *storage.Player) *model.Summoner {
+	entries := make([]*model.LeagueEntry, len(p.LeagueEntries))
+	for i, e := range p.LeagueEntries {
+		entries[i] = &model.LeagueEntry{
+			QueueType:    e.QueueType,
+			Tier:         e.Tier,
+			Rank:         e.Rank,
+			LeaguePoints: e.LeaguePoints,
+			Wins:         e.Wins,
+			Losses:       e.Losses,
+		}
+	}
+	return &model.Summoner{
+		Puuid:         p.PUUID,
+		GameName:      p.GameName,
+		TagLine:       p.TagLine,
+		Region:        p.Region,
+		ProfileIconID: p.ProfileIconID,
+		SummonerLevel: p.SummonerLevel,
+		UpdatedAt:     p.UpdatedAt.UTC().Format(time.RFC3339),
+		LeagueEntries: entries,
+	}
+}
+
+func toModelAdSlot(s *ads.Slot) *model.AdSlot {
+	fmtTime := func(t *time.Time) *string {
+		if t == nil {
+			return nil
+		}
+		v := t.UTC().Format(time.RFC3339)
+		return &v
+	}
+	strPtr := func(v string) *string {
+		if v == "" {
+			return nil
+		}
+		return &v
+	}
+	return &model.AdSlot{
+		Key:       s.Key,
+		Name:      s.Name,
+		Enabled:   s.Enabled,
+		Kind:      s.Kind,
+		ImageURL:  strPtr(s.ImageURL),
+		LinkURL:   strPtr(s.LinkURL),
+		HTML:      strPtr(s.HTML),
+		StartsAt:  fmtTime(s.StartsAt),
+		EndsAt:    fmtTime(s.EndsAt),
+		UpdatedAt: s.UpdatedAt.UTC().Format(time.RFC3339),
+	}
+}
+
+// matchPayload mirrors the slice of Match-V5 we project into GraphQL.
+type matchPayload struct {
+	Metadata struct {
+		MatchID string `bson:"matchId"`
+	} `bson:"metadata"`
+	Info struct {
+		QueueID          int   `bson:"queueId"`
+		GameDuration     int   `bson:"gameDuration"`
+		GameEndTimestamp int64 `bson:"gameEndTimestamp"`
+		Teams            []struct {
+			TeamID     int  `bson:"teamId"`
+			Win        bool `bson:"win"`
+			Objectives struct {
+				Champion   struct{ Kills int `bson:"kills"` } `bson:"champion"`
+				Tower      struct{ Kills int `bson:"kills"` } `bson:"tower"`
+				Inhibitor  struct{ Kills int `bson:"kills"` } `bson:"inhibitor"`
+				Baron      struct{ Kills int `bson:"kills"` } `bson:"baron"`
+				Dragon     struct{ Kills int `bson:"kills"` } `bson:"dragon"`
+				RiftHerald struct{ Kills int `bson:"kills"` } `bson:"riftHerald"`
+			} `bson:"objectives"`
+		} `bson:"teams"`
+		Participants []struct {
+			PUUID                       string `bson:"puuid"`
+			RiotIDGameName              string `bson:"riotIdGameName"`
+			RiotIDTagline               string `bson:"riotIdTagline"`
+			ChampionName                string `bson:"championName"`
+			ChampLevel                  int    `bson:"champLevel"`
+			SummonerLevel               int    `bson:"summonerLevel"`
+			TeamID                      int    `bson:"teamId"`
+			TeamPosition                string `bson:"teamPosition"`
+			Kills                       int    `bson:"kills"`
+			Deaths                      int    `bson:"deaths"`
+			Assists                     int    `bson:"assists"`
+			TotalMinionsKilled          int    `bson:"totalMinionsKilled"`
+			NeutralMinionsKilled        int    `bson:"neutralMinionsKilled"`
+			GoldEarned                  int    `bson:"goldEarned"`
+			TotalDamageDealtToChampions int    `bson:"totalDamageDealtToChampions"`
+			TotalDamageTaken            int    `bson:"totalDamageTaken"`
+			VisionScore                 int    `bson:"visionScore"`
+			Summoner1ID                 int    `bson:"summoner1Id"`
+			Summoner2ID                 int    `bson:"summoner2Id"`
+			Perks                       struct {
+				Styles []struct {
+					Style      int `bson:"style"`
+					Selections []struct {
+						Perk int `bson:"perk"`
+					} `bson:"selections"`
+				} `bson:"styles"`
+			} `bson:"perks"`
+			Item0                       int    `bson:"item0"`
+			Item1                       int    `bson:"item1"`
+			Item2                       int    `bson:"item2"`
+			Item3                       int    `bson:"item3"`
+			Item4                       int    `bson:"item4"`
+			Item5                       int    `bson:"item5"`
+			Item6                       int    `bson:"item6"`
+			Win                         bool   `bson:"win"`
+		} `bson:"participants"`
+	} `bson:"info"`
+}
+
+// toModelMatch projects a stored match. subjectPuuid, when non-empty, fills
+// Match.subject with that player's participant. Derived metrics come from the
+// doc's ingestion-time block; docs from before enrichment fall back to an
+// on-the-fly computation over the raw payload.
+func toModelMatch(doc storage.MatchDoc, subjectPuuid string) (*model.Match, error) {
+	var p matchPayload
+	if err := bson.Unmarshal(doc.Data, &p); err != nil {
+		return nil, err
+	}
+
+	durMin := math.Max(1, float64(p.Info.GameDuration)/60)
+
+	derived := doc.Derived
+	if derived == nil {
+		if d, err := enrich.FromBSON(doc.Data); err == nil {
+			derived = d
+		}
+	}
+
+	parts := make([]*model.Participant, len(p.Info.Participants))
+	var subject *model.Participant
+	for i, pp := range p.Info.Participants {
+		cs := pp.TotalMinionsKilled + pp.NeutralMinionsKilled
+
+		cspm := math.Round(float64(cs)/durMin*10) / 10
+		var kp, csDiff10, mvpScore *float64
+		if d, ok := derived[pp.PUUID]; ok {
+			cspm = d.Cspm
+			kp = d.Kp
+			csDiff10 = d.CsDiff10
+			mvp := d.MvpScore
+			mvpScore = &mvp
+		}
+
+		keystone, subStyle := 0, 0
+		if len(pp.Perks.Styles) > 0 && len(pp.Perks.Styles[0].Selections) > 0 {
+			keystone = pp.Perks.Styles[0].Selections[0].Perk
+		}
+		if len(pp.Perks.Styles) > 1 {
+			subStyle = pp.Perks.Styles[1].Style
+		}
+
+		parts[i] = &model.Participant{
+			Puuid:             pp.PUUID,
+			GameName:          pp.RiotIDGameName,
+			TagLine:           pp.RiotIDTagline,
+			ChampionName:      pp.ChampionName,
+			ChampLevel:        pp.ChampLevel,
+			SummonerLevel:     pp.SummonerLevel,
+			TeamID:            pp.TeamID,
+			TeamPosition:      pp.TeamPosition,
+			Kills:             pp.Kills,
+			Deaths:            pp.Deaths,
+			Assists:           pp.Assists,
+			Cs:                cs,
+			GoldEarned:        pp.GoldEarned,
+			DamageToChampions: pp.TotalDamageDealtToChampions,
+			DamageTaken:       pp.TotalDamageTaken,
+			VisionScore:       pp.VisionScore,
+			Items:             []int{pp.Item0, pp.Item1, pp.Item2, pp.Item3, pp.Item4, pp.Item5, pp.Item6},
+			Spell1Id:          pp.Summoner1ID,
+			Spell2Id:          pp.Summoner2ID,
+			KeystoneID:        keystone,
+			SubStyleID:        subStyle,
+			Win:               pp.Win,
+			Kp:                kp,
+			Cspm:              cspm,
+			CsDiff10:          csDiff10,
+			MvpScore:          mvpScore,
+		}
+		if subjectPuuid != "" && pp.PUUID == subjectPuuid {
+			subject = parts[i]
+		}
+	}
+
+	teams := make([]*model.TeamObjectives, len(p.Info.Teams))
+	for i, t := range p.Info.Teams {
+		teams[i] = &model.TeamObjectives{
+			TeamID:         t.TeamID,
+			Win:            t.Win,
+			ChampionKills:  t.Objectives.Champion.Kills,
+			TowerKills:     t.Objectives.Tower.Kills,
+			InhibitorKills: t.Objectives.Inhibitor.Kills,
+			BaronKills:     t.Objectives.Baron.Kills,
+			DragonKills:    t.Objectives.Dragon.Kills,
+			HeraldKills:    t.Objectives.RiftHerald.Kills,
+		}
+	}
+
+	return &model.Match{
+		MatchID:         p.Metadata.MatchID,
+		QueueID:         p.Info.QueueID,
+		GameDurationSec: p.Info.GameDuration,
+		GameEndTs:       float64(p.Info.GameEndTimestamp),
+		Teams:           teams,
+		Participants:    parts,
+		Subject:         subject,
+	}, nil
+}
+
+// matchRanks is the body of Query.matchRanks (kept here — see gqlgen warning above).
+func (r *Resolver) matchRanks(ctx context.Context, matchID string) ([]*model.ParticipantRank, error) {
+	ranks, err := r.Svc.MatchRanks(ctx, matchID)
+	if err != nil {
+		if errors.Is(err, storage.ErrNotFound) {
+			return []*model.ParticipantRank{}, nil
+		}
+		return nil, err
+	}
+	out := make([]*model.ParticipantRank, 0, len(ranks))
+	for puuid, ra := range ranks {
+		out = append(out, &model.ParticipantRank{
+			Puuid: puuid, Tier: ra.Tier, Division: ra.Rank, LeaguePoints: ra.Lp,
+		})
+	}
+	return out, nil
+}
+
+// playerActivity is the body of Player.activity.
+func (r *Resolver) playerActivity(ctx context.Context, puuid string, days int) ([]*model.ActivityDay, error) {
+	if days < 1 {
+		days = 120
+	}
+	if days > 370 {
+		days = 370
+	}
+	rows, err := r.Svc.PlayerActivity(ctx, puuid, days)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*model.ActivityDay, len(rows))
+	for i, d := range rows {
+		out[i] = &model.ActivityDay{
+			Date: d.Date, Games: d.Games, Wins: d.Wins, DurationSec: int(d.DurationSec),
+		}
+	}
+	return out, nil
+}
+
+// playerChampionStats is the body of Player.championStats: the season career
+// table from player_champion_stats (no raw-match scan). queueId nil = solo+flex
+// rows merged per champion+role.
+func (r *Resolver) playerChampionStats(ctx context.Context, puuid string, queueID *int, season *string) ([]*model.PlayerChampionStat, error) {
+	rows, err := r.Agg.PlayerChampionStats(ctx, puuid, queueID, deref(season))
+	if err != nil {
+		return nil, err
+	}
+	if queueID == nil {
+		rows = mergePlayerRows(rows, func(row aggregate.PlayerChampionRow) string {
+			return row.Champ + "|" + row.Role
+		})
+	}
+	// "vs X" satır altı etiketi: şampiyon başına en çok karşılaşılan rakip.
+	topOpp, err := r.Agg.PlayerTopOpponents(ctx, puuid, queueID, deref(season))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*model.PlayerChampionStat, len(rows))
+	for i, row := range rows {
+		c := toPlayerCareer(row)
+		var opp *string
+		if o, ok := topOpp[row.Champ]; ok {
+			opp = &o
+		}
+		out[i] = &model.PlayerChampionStat{
+			Champion: row.Champ, Role: row.Role, TopOpponent: opp,
+			Games: c.games, Wins: c.wins, Winrate: c.winrate,
+			AvgKills: c.avgK, AvgDeaths: c.avgD, AvgAssists: c.avgA, Kda: c.kda,
+			Cspm: c.cspm, GoldPerMin: c.gpm, DamagePerMin: c.dpm, VisionPerGame: c.vpg,
+			AvgCsDiff10: c.csd, AvgKp: c.kp, AvgScore: c.score,
+			DoubleKills: int(row.Dbl), TripleKills: int(row.Tpl),
+			QuadraKills: int(row.Quad), PentaKills: int(row.Penta),
+		}
+	}
+	return out, nil
+}
+
+// playerChampionMatchups is the body of Player.championMatchups.
+func (r *Resolver) playerChampionMatchups(ctx context.Context, puuid, champion string, queueID *int, season *string) ([]*model.PlayerMatchupStat, error) {
+	rows, err := r.Agg.PlayerMatchups(ctx, puuid, champion, queueID, deref(season))
+	if err != nil {
+		return nil, err
+	}
+	if queueID == nil {
+		rows = mergePlayerRows(rows, func(row aggregate.PlayerChampionRow) string {
+			return row.Champ + "|" + row.Opp
+		})
+	}
+	out := make([]*model.PlayerMatchupStat, len(rows))
+	for i, row := range rows {
+		c := toPlayerCareer(row)
+		out[i] = &model.PlayerMatchupStat{
+			Champion: row.Champ, Opponent: row.Opp,
+			Games: c.games, Wins: c.wins, Winrate: c.winrate,
+			AvgKills: c.avgK, AvgDeaths: c.avgD, AvgAssists: c.avgA, Kda: c.kda,
+			Cspm: c.cspm, GoldPerMin: c.gpm, DamagePerMin: c.dpm, VisionPerGame: c.vpg,
+			AvgCsDiff10: c.csd, AvgKp: c.kp, AvgScore: c.score,
+			DoubleKills: int(row.Dbl), TripleKills: int(row.Tpl),
+			QuadraKills: int(row.Quad), PentaKills: int(row.Penta),
+		}
+	}
+	return out, nil
+}
+
+// mergePlayerRows sums rows sharing a key (solo+flex birleşimi), preserving
+// most-played-first order.
+func mergePlayerRows(rows []aggregate.PlayerChampionRow, key func(aggregate.PlayerChampionRow) string) []aggregate.PlayerChampionRow {
+	idx := map[string]int{}
+	out := make([]aggregate.PlayerChampionRow, 0, len(rows))
+	for _, row := range rows {
+		k := key(row)
+		if i, ok := idx[k]; ok {
+			m := &out[i]
+			m.Games += row.Games
+			m.Wins += row.Wins
+			m.K += row.K
+			m.D += row.D
+			m.A += row.A
+			m.CS += row.CS
+			m.Gold += row.Gold
+			m.Dmg += row.Dmg
+			m.Vision += row.Vision
+			m.DurSec += row.DurSec
+			m.Dbl += row.Dbl
+			m.Tpl += row.Tpl
+			m.Quad += row.Quad
+			m.Penta += row.Penta
+			m.Csd10 += row.Csd10
+			m.CsdN += row.CsdN
+			m.Kp1000 += row.Kp1000
+			m.KpN += row.KpN
+			m.Mvp10 += row.Mvp10
+			m.MvpN += row.MvpN
+			continue
+		}
+		idx[k] = len(out)
+		out = append(out, row)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Games > out[j].Games })
+	return out
+}
+
+// playerCareer holds the derived averages of one aggregate row.
+type playerCareer struct {
+	games, wins                 int
+	winrate, avgK, avgD, avgA   float64
+	kda, cspm, gpm, dpm, vpg    float64
+	csd, kp, score              *float64
+}
+
+// toPlayerCareer converts running sums into the averages the UI shows.
+func toPlayerCareer(row aggregate.PlayerChampionRow) playerCareer {
+	g := float64(row.Games)
+	if g == 0 {
+		g = 1
+	}
+	durMin := float64(row.DurSec) / 60
+	if durMin == 0 {
+		durMin = 1
+	}
+	c := playerCareer{
+		games: int(row.Games), wins: int(row.Wins),
+		winrate: float64(row.Wins) / g * 100,
+		avgK:    float64(row.K) / g,
+		avgD:    float64(row.D) / g,
+		avgA:    float64(row.A) / g,
+		kda:     float64(row.K+row.A) / float64(max64(1, row.D)),
+		cspm:    float64(row.CS) / durMin,
+		gpm:     float64(row.Gold) / durMin,
+		dpm:     float64(row.Dmg) / durMin,
+		vpg:     float64(row.Vision) / g,
+	}
+	if row.CsdN > 0 {
+		v := float64(row.Csd10) / 10 / float64(row.CsdN)
+		c.csd = &v
+	}
+	if row.KpN > 0 {
+		v := float64(row.Kp1000) / 1000 / float64(row.KpN)
+		c.kp = &v
+	}
+	if row.MvpN > 0 {
+		v := float64(row.Mvp10) / 10 / float64(row.MvpN)
+		c.score = &v
+	}
+	return c
+}
+
+// playerLadderRank is the body of Player.ladderRank: solo-queue position in the
+// tracked ladder (nil for unranked or off-ladder players).
+func (r *Resolver) playerLadderRank(ctx context.Context, p *storage.Player) (*model.LadderRank, error) {
+	for _, e := range p.LeagueEntries {
+		if e.QueueType != "RANKED_SOLO_5x5" {
+			continue
+		}
+		pos, total, err := r.Svc.LadderPosition(ctx, p.Region, e.QueueType, e.Tier, e.Rank, e.LeaguePoints)
+		if err != nil {
+			return nil, err
+		}
+		if total == 0 {
+			return nil, nil
+		}
+		// Oyuncu takip edilen ladder'ın DIŞINDAYSA (ör. yalnız Challenger
+		// taranırken GM biri) pozisyon toplamı aşabilir → "ilk %102" gibi
+		// saçma yüzdeler çıkar. Toplam, en az oyuncunun pozisyonu kadardır.
+		if pos > total {
+			total = pos
+		}
+		return &model.LadderRank{Position: int(pos), Total: int(total)}, nil
+	}
+	return nil, nil
+}
+
+// leaderboard is the body of Query.leaderboard.
+func (r *Resolver) leaderboard(ctx context.Context, region, queue string, limit int) ([]*model.LeaderboardRow, error) {
+	if limit < 1 {
+		limit = 100
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	rows, err := r.Svc.TopLadder(ctx, region, queue, int64(limit))
+	if err != nil {
+		return nil, err
+	}
+	puuids := make([]string, len(rows))
+	for i, row := range rows {
+		puuids[i] = row.PUUID
+	}
+	names, err := r.Svc.PlayersByPUUIDs(ctx, puuids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*model.LeaderboardRow, len(rows))
+	for i, row := range rows {
+		lr := &model.LeaderboardRow{
+			Position: i + 1, Puuid: row.PUUID,
+			Tier: row.Tier, Division: row.Rank, LeaguePoints: row.LeaguePoints,
+			Wins: row.Wins, Losses: row.Losses,
+		}
+		if p, ok := names[row.PUUID]; ok && p.GameName != "" {
+			gn, tl := p.GameName, p.TagLine
+			lr.GameName, lr.TagLine = &gn, &tl
+		}
+		out[i] = lr
+	}
+	return out, nil
+}
+
+// toModelLpChange projects an embedded LP attribution result.
+func toModelLpChange(lc *storage.LpChange) *model.LpChange {
+	if lc == nil {
+		return nil
+	}
+	return &model.LpChange{
+		Diff:       lc.Diff,
+		BeforeLp:   lc.BeforeLp,
+		BeforeTier: lc.BeforeTier,
+		BeforeRank: lc.BeforeRank,
+		AfterLp:    lc.AfterLp,
+		AfterTier:  lc.AfterTier,
+		AfterRank:  lc.AfterRank,
+		Promoted:   lc.Promoted,
+		Demoted:    lc.Demoted,
+	}
+}

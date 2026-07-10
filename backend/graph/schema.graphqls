@@ -1,0 +1,552 @@
+# reportgg GraphQL schema — phase 1: summoner profile + match history + live game
+
+type Summoner {
+  puuid: ID!
+  gameName: String!
+  tagLine: String!
+  region: String!
+  profileIconId: Int!
+  summonerLevel: Int!
+  updatedAt: String!
+  leagueEntries: [LeagueEntry!]!
+}
+
+type LeagueEntry {
+  queueType: String!
+  tier: String!
+  rank: String!
+  leaguePoints: Int!
+  wins: Int!
+  losses: Int!
+}
+
+type Participant {
+  puuid: String!
+  gameName: String!
+  tagLine: String!
+  championName: String!
+  champLevel: Int!
+  """Oyuncunun hesap seviyesi (derecesiz rank fallback'i için)."""
+  summonerLevel: Int!
+  teamId: Int!
+  teamPosition: String!
+  kills: Int!
+  deaths: Int!
+  assists: Int!
+  cs: Int!
+  goldEarned: Int!
+  damageToChampions: Int!
+  """Şampiyonlardan alınan toplam hasar (skorbord alınan-hasar barı)."""
+  damageTaken: Int!
+  visionScore: Int!
+  items: [Int!]!
+  """Sihirdar büyüleri (Data Dragon id'leri)."""
+  spell1Id: Int!
+  spell2Id: Int!
+  """Rün: keystone perk id + ikincil ağaç stil id."""
+  keystoneId: Int!
+  subStyleId: Int!
+  win: Boolean!
+  """Kill participation 0-1 (Riot challenges verisinden, yoksa (k+a)/takım killi)."""
+  kp: Float
+  """Dakika başına CS."""
+  cspm: Float!
+  """10. dakika koridor CS farkı (aynı pozisyondaki rakiple, challenges verisinden)."""
+  csDiff10: Float
+  """Maç içi performans skoru 1-10 (KDA + hasar payı + KP + görüş bileşimi)."""
+  mvpScore: Float
+  """Maçın LP etkisi — yalnızca subject için ve ranked kuyruklarda çözülür;
+  snapshot serisi maçı tek başına kapsamıyorsa null."""
+  lp: LpChange
+}
+
+"""Bir maçın oyuncuya LP etkisi (lp_snapshots serisinden bir kez çözülür, maça gömülür)."""
+type LpChange {
+  """LP farkı; tier/kademe değiştiyse null — promoted/demoted alanına bak."""
+  diff: Int
+  beforeLp: Int!
+  beforeTier: String!
+  beforeRank: String!
+  afterLp: Int!
+  afterTier: String!
+  afterRank: String!
+  promoted: Boolean!
+  demoted: Boolean!
+}
+
+type TeamObjectives {
+  teamId: Int!
+  win: Boolean!
+  championKills: Int!
+  towerKills: Int!
+  inhibitorKills: Int!
+  baronKills: Int!
+  dragonKills: Int!
+  heraldKills: Int!
+}
+
+type Match {
+  matchId: ID!
+  queueId: Int!
+  gameDurationSec: Int!
+  gameEndTs: Float!
+  teams: [TeamObjectives!]!
+  participants: [Participant!]!
+  """Sorgulanan oyuncunun katılımcısı (player.matches yolundan gelirse dolu)."""
+  subject: Participant
+}
+
+# ---- v2: player kök objesi (mobalytics deseninden) ----
+
+type Player {
+  profile: Summoner!
+  matches(queueId: Int, skip: Int! = 0, top: Int! = 10): MatchPage!
+  lpHistory(queueType: String! = "RANKED_SOLO_5x5", days: Int! = 30): [LpSnapshot!]!
+  """Aktivite heatmap'i: gün başına maç/galibiyet/süre (tüm kuyruklar, UTC gün)."""
+  activity(days: Int! = 120): [ActivityDay!]!
+  """Takip edilen ladder'daki konum (solo queue; derecesizse null)."""
+  ladderRank: LadderRank
+  """Sezonluk şampiyon kariyeri (player_champion_stats agregatı; ham maç
+  taranmaz). queueId null = solo+flex birlikte; season null = güncel sezon
+  (eski sezonlar analiz edilmez, sezon öncesi maçlar hiç katlanmaz)."""
+  championStats(queueId: Int, season: String): [PlayerChampionStat!]!
+  """Bu oyuncunun bir şampiyonuyla koridor rakiplerine karşı performansı
+  (ör. senin Yasuo'n vs Akali)."""
+  championMatchups(champion: String!, queueId: Int, season: String): [PlayerMatchupStat!]!
+}
+
+"""Oyuncunun bir şampiyondaki sezonluk karnesi. Ortalamalar koşan
+toplamlardan bölünür — ham maçlar silinse de karne kalır."""
+type PlayerChampionStat {
+  champion: String!
+  role: String!
+  games: Int!
+  wins: Int!
+  winrate: Float!
+  avgKills: Float!
+  avgDeaths: Float!
+  avgAssists: Float!
+  kda: Float!
+  cspm: Float!
+  goldPerMin: Float!
+  damagePerMin: Float!
+  visionPerGame: Float!
+  """Laning: 10. dk CS farkı ortalaması (rakip koridor bilinemediyse null)."""
+  avgCsDiff10: Float
+  """Kill katılımı ortalaması (0-1)."""
+  avgKp: Float
+  """Maç içi skor (MVP) ortalaması, 1-10."""
+  avgScore: Float
+  doubleKills: Int!
+  tripleKills: Int!
+  quadraKills: Int!
+  pentaKills: Int!
+  """Bu şampiyonla en çok karşılaşılan koridor rakibi ("vs Trundle" etiketi)."""
+  topOpponent: String
+}
+
+type PlayerMatchupStat {
+  champion: String!
+  opponent: String!
+  games: Int!
+  wins: Int!
+  winrate: Float!
+  avgKills: Float!
+  avgDeaths: Float!
+  avgAssists: Float!
+  kda: Float!
+  cspm: Float!
+  goldPerMin: Float!
+  damagePerMin: Float!
+  visionPerGame: Float!
+  avgCsDiff10: Float
+  avgKp: Float
+  avgScore: Float
+  doubleKills: Int!
+  tripleKills: Int!
+  quadraKills: Int!
+  pentaKills: Int!
+}
+
+type LadderRank {
+  position: Int!
+  total: Int!
+}
+
+type ActivityDay {
+  date: String!        # YYYY-MM-DD
+  games: Int!
+  wins: Int!
+  durationSec: Int!
+}
+
+"""Veri + tipli hata birlikte döner; GraphQL error yalnızca sistem hatalarında."""
+type PlayerResult {
+  player: Player
+  error: PlayerError
+}
+
+type PlayerError {
+  code: String!    # PLAYER_NOT_FOUND | UNKNOWN_REGION
+  message: String!
+}
+
+type MatchPage {
+  items: [Match!]!
+  hasNext: Boolean!
+}
+
+type LpSnapshot {
+  ts: String!
+  queueType: String!
+  tier: String!
+  rank: String!
+  leaguePoints: Int!
+}
+
+# ---- şampiyon analitiği (crawler'ın maç akışından agregat) ----
+
+type ChampionStat {
+  champion: String!
+  role: String!      # TOP | JUNGLE | MIDDLE | BOTTOM | UTILITY
+  games: Int!
+  wins: Int!
+  winrate: Float!
+  """Bu bucket'taki maçlara oranla seçilme yüzdesi (0-100)."""
+  pickrate: Float!
+  """Bu bucket'taki maçlara oranla banlanma yüzdesi (0-100)."""
+  banrate: Float!
+  kda: Float!
+  avgKills: Float!
+  avgDeaths: Float!
+  avgAssists: Float!
+  cspm: Float!
+  goldPerMin: Float!
+  damagePerMin: Float!
+  """Bu şampiyon+rolün en düşük WR'li 3 eşleşmesi ("Weak against" kolonu).
+  Yalnız championStats sorgusunda doldurulur; başka bağlamlarda boş."""
+  counters: [MatchupStat!]!
+}
+
+type ChampionStatsPage {
+  patch: String!
+  tier: String!
+  totalMatches: Int!
+  """Agregatların en son ilerlediği an (RFC3339); null = henüz veri yok."""
+  updatedAt: String
+  items: [ChampionStat!]!
+}
+
+type ItemCount { itemId: Int!, games: Int!, wins: Int! }
+"""Keystone + ikincil ağaç kombinasyonu."""
+type RuneCount { keystone: Int!, subStyle: Int!, games: Int!, wins: Int! }
+type SpellPair { spell1: Int!, spell2: Int!, games: Int!, wins: Int! }
+type MatchupStat { opponent: String!, role: String!, games: Int!, wins: Int!, winrate: Float! }
+"""Tekil rün seçimi sayacı (keystone + primary minor + secondary minor)."""
+type PerkCount { perk: Int!, games: Int!, wins: Int! }
+"""Çekirdek build üçlüsü (ilk üç envanter slotu, id sıralı)."""
+type BuildCount { items: [Int!]!, games: Int!, wins: Int! }
+"""Timeline: bir seviyede basılan yetenek (slot 1=Q 2=W 3=E 4=R)."""
+type SkillLevelCount { level: Int!, slot: Int!, games: Int! }
+"""Timeline: Q/W/E max sırası (slot dizisi, son puana göre)."""
+type MaxOrderCount { slots: [Int!]!, games: Int! }
+"""Timeline: eşyanın ilk satın alım zamanlaması (ortalama saniye)."""
+type ItemTiming { itemId: Int!, count: Int!, avgSec: Float! }
+"""Timeline: pozisyon bazlı eşya seçeneği (slot 4/5/6 — op.gg "4th item")."""
+type SlotItemCount { slot: Int!, itemId: Int!, games: Int!, wins: Int! }
+"""Tam rün sayfası kombosu — masaüstü client aktarımının birimi."""
+type RunePageCount {
+  primaryStyle: Int!
+  """Keystone + 3 primary minör, seçim sırasıyla."""
+  primary: [Int!]!
+  subStyle: Int!
+  secondary: [Int!]!
+  games: Int!
+  wins: Int!
+}
+"""Stat shard üçlüsü (offense/flex/defense id'leri)."""
+type ShardCount { offense: Int!, flex: Int!, defense: Int!, games: Int!, wins: Int! }
+"""Bir oyuncunun bir şampiyondaki alışkanlık build'i (top-players seçimi —
+kayıtlı maçlarından anlık derlenir)."""
+type PlayerChampionBuild {
+  games: Int!
+  wins: Int!
+  spell1: Int!
+  spell2: Int!
+  runePage: RunePageCount
+  shards: ShardCount
+  items: [ItemCount!]!
+  starters: [Int!]!
+  """Oyuncunun kendi yetenek sırası sayaçları (derivedTl.sk'den)."""
+  skillLevels: [SkillLevelCount!]!
+}
+"""Bir şampiyonu bu sezon en çok oynayan takipli oyuncu (isim çözülmüş)."""
+type ChampionPlayer {
+  puuid: String!
+  gameName: String!
+  tagLine: String!
+  region: String!
+  """Oyuncunun güncel ladder tier'ı (takipte değilse null)."""
+  tier: String
+  games: Int!
+  wins: Int!
+  winrate: Float!
+}
+
+type ChampionDetail {
+  champion: String!
+  patch: String!
+  tier: String!
+  totalMatches: Int!
+  """Rol bazında ayrık istatistikler (games desc) — rol filtresinden etkilenmez."""
+  roles: [ChampionStat!]!
+  """En çok alınan item'lar (final build slotları)."""
+  items: [ItemCount!]!
+  runes: [RuneCount!]!
+  spells: [SpellPair!]!
+  """Rün ağacı görünümü: rün-başına games/wins."""
+  perks: [PerkCount!]!
+  """Önerilen build listesi: çekirdek üçlü kombinasyonları (games desc)."""
+  builds: [BuildCount!]!
+  """Koridor eşleşmeleri (tüm tier'lar birleşik, min 10 maç)."""
+  matchups: [MatchupStat!]!
+  """Şampiyonun bu sezonki en yüksek örneklemli oyuncuları."""
+  topPlayers: [ChampionPlayer!]!
+  """Timeline'ı katlanmış maç sayısı (skill/timing alanlarının paydası)."""
+  timelineGames: Int!
+  """Seviye 1-18 yetenek dağılımı (ability order matrisi)."""
+  skillLevels: [SkillLevelCount!]!
+  """En yaygın Q/W/E max sıraları (games desc)."""
+  maxOrders: [MaxOrderCount!]!
+  """Başlangıç alımları (ilk 90 sn; çoklu alım çoklu sayılır)."""
+  starterItems: [ItemCount!]!
+  """Eşya ilk-alım zamanlamaları (Time target)."""
+  itemTimings: [ItemTiming!]!
+  """Satın alma SIRALI çekirdek üçlüler (timeline'dan; builds'in aksine sıra korunur)."""
+  buildOrders: [BuildCount!]!
+  """4./5./6. eşya seçenekleri (alım sırasına göre pozisyon; slot başına games desc)."""
+  itemSlots: [SlotItemCount!]!
+  """En popüler TAM rün sayfaları (masaüstü aktarımı: sayfa + shards + spells
+  + buildOrders/starterItems/itemSlots birleşimi import sözleşmesidir)."""
+  runePages: [RunePageCount!]!
+  statShards: [ShardCount!]!
+}
+
+# ---- reklam alanları ----
+
+type AdSlot {
+  key: ID!          # yerleşim anahtarı: home_top, profile_sidebar...
+  name: String!
+  enabled: Boolean!
+  kind: String!     # image | html
+  imageUrl: String
+  linkUrl: String
+  html: String
+  startsAt: String
+  endsAt: String
+  updatedAt: String!
+}
+
+input AdSlotInput {
+  key: ID!
+  name: String!
+  enabled: Boolean!
+  kind: String!
+  imageUrl: String
+  linkUrl: String
+  html: String
+  startsAt: String
+  endsAt: String
+}
+
+# ---- admin (X-Admin-Token başlığı zorunlu) ----
+
+type Admin {
+  """Kuyruk durumu: bekleyen + işlenmekte + soğuk (crawler) iş sayısı."""
+  queueStats: QueueStats!
+  """Şu an sitede olan ziyaretçi (son 2 dakikada sinyal gönderenler)."""
+  liveVisitors: Int!
+  """Oturum analitiği özeti (son N gün)."""
+  analytics(days: Int! = 1): AnalyticsSummary!
+  """En çok gezilen sayfalar."""
+  topPages(days: Int! = 7, limit: Int! = 10): [PageCount!]!
+  """Tüm reklam alanları (pasifler dahil)."""
+  adSlots: [AdSlot!]!
+  """Kayıtlı oyuncular (en son güncellenenler)."""
+  players(limit: Int! = 20): [Summoner!]!
+  """Ladder crawler durumu, platform başına."""
+  crawlerStatus: [CrawlerPlatformStatus!]!
+  """Canlı Riot rate limit doluluğu — en çok bekleyeni olan host önce."""
+  rateLimits: [RateLimitStatus!]!
+  """Akıllı hata listesi: fingerprint ile gruplanmış hatalar."""
+  errorGroups(days: Int! = 7, limit: Int! = 50): [ErrorGroup!]!
+  """Kayıt logu: crawler'ın ilk kez gördüğü oyuncular."""
+  registrationLog(limit: Int! = 50): [Discovery!]!
+  """Takip edilen toplam ladder oyuncusu sayısı."""
+  ladderSize: Int!
+}
+
+type QueueStats {
+  pending: Int!
+  processing: Int!
+  cold: Int!
+}
+
+type CrawlerPlatformStatus {
+  platform: String!
+  lastCycleAt: String!
+  lastCycleMs: Int!
+  playersSeen: Int!
+  newPlayers: Int!
+  sweepPosition: String!
+  lastError: String
+}
+
+"""Bir Riot host'unun canlı rate limit bütçesi (limiter header'lardan öğrenir)."""
+type RateLimitStatus {
+  host: String!          # europe.api.riotgames.com, tr1.api...
+  """Şu an slot bekleyen istek sayısı (app + method limiter'ları)."""
+  waiters: Int!
+  """429 backoff'u aktifse kalan süre (ms), yoksa 0."""
+  retryInMs: Int!
+  buckets: [RateBucket!]!
+}
+
+type RateBucket {
+  limit: Int!    # pencere tavanı (ör. 500)
+  perSec: Int!   # pencere süresi (ör. 10)
+  used: Int!     # şu an pencerede sayılan istek
+}
+
+"""Aynı hatanın tüm tekrarları tek grupta: kaç kez, ilk/son ne zaman."""
+type ErrorGroup {
+  fingerprint: ID!
+  source: String!   # crawler | worker | resolver
+  kind: String!     # league_exp_fetch, job_fetch_match...
+  message: String!  # normalize edilmiş mesaj (id/sayılar maskelenir)
+  count: Int!
+  """Son 1 saatteki olay sayısı — hata dindiyse 0'a düşer (güncel hız)."""
+  count1h: Int!
+  """Son 24 saatteki olay sayısı."""
+  count24h: Int!
+  firstSeen: String!
+  lastSeen: String!
+  """Son örneğin bağlamı (platform, matchId...) JSON string."""
+  lastMeta: String!
+}
+
+type Discovery {
+  puuid: String!
+  platform: String!
+  tier: String!
+  rank: String!
+  ts: String!
+}
+
+type AnalyticsSummary {
+  sessions: Int!
+  pageviews: Int!
+  avgDurationSec: Float!
+  pagesPerSession: Float!
+}
+
+type PageCount {
+  path: String!
+  count: Int!
+}
+
+type Query {
+  """v2: oyuncu kök objesi — profil + sayfalı maçlar + LP geçmişi, tipli hatayla."""
+  player(gameName: String!, tagLine: String!, region: String!): PlayerResult!
+
+  """
+  Şampiyon istatistikleri (tier list / champions index veri kaynağı).
+  tier: ALL | PLATINUM+ | EMERALD+ | DIAMOND+ | MASTER+ veya tam tier adı.
+  region: GLOBAL (tüm bölgeler birleşik) veya platform id (tr1, euw1, kr...).
+  patch boşsa en güncel patch kullanılır.
+  """
+  championStats(queue: Int! = 420, tier: String! = "EMERALD+", patch: String, role: String, region: String! = "GLOBAL"): ChampionStatsPage!
+
+  """Tek şampiyonun detay analizi: roller, build, rün, spell, matchup."""
+  championDetail(champion: String!, queue: Int! = 420, tier: String! = "EMERALD+", patch: String, region: String! = "GLOBAL", role: String): ChampionDetail!
+  """Top-players satırı seçilince: o oyuncunun bu şampiyondaki rün sayfası/eşyaları."""
+  playerChampionBuild(puuid: String!, champion: String!, queue: Int! = 420): PlayerChampionBuild!
+
+  """Agregat verisi olan patch'ler, en yenisi önce."""
+  patches: [String!]!
+
+  """Aktif reklam alanları (yalnızca enabled + tarih aralığında olanlar)."""
+  adSlots(keys: [String!]!): [AdSlot!]!
+
+  """Admin paneli sorguları — X-Admin-Token başlığı ister."""
+  admin: Admin!
+
+  """Summoner profile; served from cache/DB, fetched from Riot on first sight."""
+  summoner(gameName: String!, tagLine: String!, region: String!): Summoner
+
+  """Stored match history for a player, newest first."""
+  matches(puuid: String!, region: String!, count: Int! = 10): [Match!]!
+
+  """Raw Spectator-V5 payload as JSON string, null when not in game."""
+  liveGame(puuid: String!, region: String!): String
+
+  """
+  Match-V5 timeline'ı ham JSON string olarak döndürür: dakika bazlı altın/xp/cs
+  frame'leri, item alımları, yetenek basımları, kill konumları. Mongo'da yoksa
+  Riot'tan çekilip saklanır (on-demand; analiz ekranları için).
+  """
+  matchTimeline(region: String!, matchId: ID!): String
+
+  """
+  Skorbord için katılımcıların maç anındaki rank'leri (lp_snapshots'tan çözülür,
+  ilk okumada maça gömülür). Derecesiz kuyruklar ve sinyalsiz oyuncular listede
+  yer almaz — frontend hesap seviyesine düşer. Ranked maç açılınca çağrılır.
+  """
+  matchRanks(matchId: ID!): [ParticipantRank!]!
+
+  """
+  Liderlik tablosu: takip edilen ladder'ın en yüksek LP'li oyuncuları
+  (Challenger→Master sırasıyla). İsimler yalnızca players koleksiyonunda
+  bilinenler için dolu — ladder puuid bazlıdır.
+  """
+  leaderboard(region: String!, queue: String! = "RANKED_SOLO_5x5", limit: Int! = 100): [LeaderboardRow!]!
+}
+
+type ParticipantRank {
+  puuid: String!
+  tier: String!       # EMERALD, DIAMOND...
+  division: String!   # I-IV
+  leaguePoints: Int!
+}
+
+type LeaderboardRow {
+  position: Int!
+  puuid: String!
+  """Sadece bilinen (profili görüntülenmiş) oyuncularda dolu."""
+  gameName: String
+  tagLine: String
+  tier: String!
+  division: String!
+  leaguePoints: Int!
+  wins: Int!
+  losses: Int!
+}
+
+type Mutation {
+  """Force-refresh from Riot (profile + latest match ids into the job queue)."""
+  updateSummoner(gameName: String!, tagLine: String!, region: String!): Summoner
+
+  # ---- admin mutations (X-Admin-Token zorunlu) ----
+
+  """Reklam alanı oluştur/güncelle."""
+  adminUpsertAdSlot(input: AdSlotInput!): AdSlot!
+
+  """Reklam alanını sil."""
+  adminDeleteAdSlot(key: ID!): Boolean!
+
+  """Bir oyuncuyu manuel tetikle (cooldown'u atlar)."""
+  adminTriggerUpdate(gameName: String!, tagLine: String!, region: String!): Summoner
+
+  """Processing listesinde takılı işleri kuyruğa geri al."""
+  adminRequeueStuck: Int!
+}
