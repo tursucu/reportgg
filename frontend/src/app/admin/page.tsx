@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Riftline Console — admin panel, ported pixel-perfect from
- * design_handoff_riftline_console/Riftline Console.dc.html.
+ * report.gg Console — admin panel, ported pixel-perfect from
+ * design_handoff_riftline_console/report.gg Console.dc.html.
  * Token login → 5 sections (Overview, Crawler, Errors, Ad Slots, Players),
  * switched with client state; polls the admin API (:8081) every 10s.
  */
@@ -611,7 +611,7 @@ export default function AdminPage() {
             </div>
             <div>
               <div style={{ fontFamily: SERIF, fontSize: 19, fontWeight: 600, color: V.ink }}>
-                Riftline Console
+                report.gg Console
               </div>
               <div style={{ fontSize: 11.5, color: V.faint, fontWeight: 600 }}>
                 report.gg · admin
@@ -828,7 +828,7 @@ export default function AdminPage() {
           </div>
           <div>
             <div style={{ fontFamily: SERIF, fontSize: 15, fontWeight: 600, lineHeight: 1.1 }}>
-              Riftline Console
+              report.gg Console
             </div>
             <div style={{ fontSize: 10, color: V.faint, fontWeight: 700 }}>report.gg</div>
           </div>

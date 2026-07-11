@@ -117,7 +117,7 @@ const fr: Partial<Strings> = {
   notFoundBody:
     "Impossible de trouver ce Riot ID dans cette région. Vérifiez l'orthographe et le tag, ou essayez une autre région.",
   footer:
-    "report.gg · propulsé par le design Riftline · non affilié à Riot Games",
+    "report.gg · non affilié à Riot Games",
   themeTip: "Thème",
   qAll: "Toutes",
   wsCs: "CS / min",

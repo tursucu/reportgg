@@ -124,7 +124,7 @@ const en = {
   notFoundBody:
     "We couldn't find that Riot ID in this region. Check the spelling and tag, or try another region.",
   footer:
-    "report.gg · powered by Riftline design · not affiliated with Riot Games",
+    "report.gg · not affiliated with Riot Games",
   themeTip: "Theme",
   qAll: "All",
   wsCs: "CS / min",
@@ -405,7 +405,7 @@ const tr: Strings = {
   notFoundBody:
     "Bu Riot ID bu bölgede bulunamadı. Yazımı ve tag'i kontrol et ya da başka bölge dene.",
   footer:
-    "report.gg · Riftline tasarımıyla · Riot Games ile ilişkili değildir",
+    "report.gg · Riot Games ile ilişkili değildir",
   themeTip: "Tema",
   qAll: "Tümü",
   wsCs: "CS / dk",

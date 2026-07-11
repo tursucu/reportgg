@@ -498,8 +498,6 @@ export default function Home() {
           </div>
         ))}
       </div>
-
-      <div style={{ marginTop: 64, fontSize: 12, color: "var(--faint2)" }}>{L.footer}</div>
     </main>
   );
 }

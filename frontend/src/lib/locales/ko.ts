@@ -117,7 +117,7 @@ const ko: Partial<Strings> = {
   notFoundBody:
     "이 지역에서 해당 Riot ID를 찾지 못했습니다. 철자와 태그를 확인하거나 다른 지역을 시도해 보세요.",
   footer:
-    "report.gg · powered by Riftline design · Riot Games와 무관합니다",
+    "report.gg · Riot Games와 무관합니다",
   themeTip: "테마",
   qAll: "전체",
   wsCs: "분당 CS",

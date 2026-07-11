@@ -6,6 +6,7 @@ import { PrefsProvider } from "@/lib/prefs";
 import Nav from "@/components/Nav";
 import TooltipLayer from "@/lib/tooltip";
 import AnalyticsBeacon from "@/components/AnalyticsBeacon";
+import Footer from "@/components/Footer";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 import { SITE_URL } from "@/lib/site";
 import { fromAcceptLanguage, isLocale, localeDef, LOCALES } from "@/lib/locales";
@@ -94,6 +95,7 @@ export default async function RootLayout({
         <PrefsProvider initialLang={lang} initialTheme={theme} initialStrings={L}>
           <Nav />
           {children}
+          <Footer />
           <TooltipLayer />
           <AnalyticsBeacon />
           <GoogleAnalytics />

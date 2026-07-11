@@ -117,7 +117,7 @@ const zhTW: Partial<Strings> = {
   notFoundBody:
     "在此地區找不到這個 Riot ID。請檢查拼字與標籤，或換個地區試試。",
   footer:
-    "report.gg · 以 Riftline 設計驅動 · 與 Riot Games 無關聯",
+    "report.gg · 與 Riot Games 無關聯",
   themeTip: "主題",
   qAll: "全部",
   wsCs: "CS / 分",
