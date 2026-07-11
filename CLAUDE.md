@@ -532,6 +532,32 @@ dedi — sunucu alınınca başlanacak.
    ~~ability order + item stage süreleri~~ ✅ 2026-07-09 timeline hattıyla.)
    Skor v2 (madde 4) artık aynı timeline ingest'ini paylaşabilir — derivedTl
    çıkarımı RunTimelines'a eklenebilir.
+9b. **op.gg SEO paritesi — eksik facet/kategori sayfaları (2026-07-11 tespiti;
+    her biri açılınca sitemap kategorisi `sitemap/[file]/route.ts`'e eklenir).
+    Kolaydan zora:**
+    - **Şampiyon leaderboard'ları** `/leaderboard/champions/[name]` (op.gg:
+      /lol/leaderboards/champions/garen): veri HAZIR (championDetail.topPlayers,
+      player_champion_stats) — yalnız sayfa + metadata gerek. En ucuz kazanım.
+    - **Jungle paths** `/champions/[name]/jungle-paths`: `jgr.<rota>` sayaçları
+      champion_stats'ta BİRİKİYOR (T/B/E/R bölge dizisi + jl4 tempo) — GraphQL
+      alanı aç + rota görselleştirme UI'sı (mini harita çizimi).
+    - **Trends** `/champions/[name]/trends`: patch anahtarı zaten kovada —
+      son N patch'in WR/PR/BR serisini dönen GraphQL alanı + çizgi grafik.
+      Ban oranı var (bans sayacı). Ek veri gerekmez, sorgu çoklu-patch okur.
+    - **Synergies** `/champions/[name]/synergies` (op.gg: birlikte iyi oynayan
+      şampiyonlar): YENİ sayaç ister — aggregate.Run'da takım-içi ikililer
+      (champ|ally anahtarı, matchup'ın ayna hali). Kardinalite matchup'la aynı;
+      agg bayrak resetiyle geriye dönük sayılır (ham maçlar dururken ucuz).
+    - **Modes** (ARAM öncelikli; Arena/URF/Nexus Blitz patch'e bağlı):
+      bucketMatch queue filtresi zaten var — crawl/backfill ranked-only
+      (queue 420/440); ARAM (450) toplanmıyor. Karar ister: ARAM maçları da
+      indir (bütçe+disk artar) → champion_stats'a queue=450 kovaları doğal
+      düşer, /aram/champions sayfaları açılır.
+    - **Skins** istatistiği: Match-V5 `skinId` YOK — op.gg başka kaynak
+      kullanıyor (muhtemelen spectator/istemci verisi). Bizde şimdilik
+      yapılamaz; DDragon skin galerisi (statik, istatistiksiz) ara çözüm olur.
+    - **Game updates** (patch notları içerik sayfaları): veri değil içerik
+      işi — AdSense onayı için özgün metin değeri yüksek, lansman sonrası.
 10. `lp_snapshots` hacim takibi: crawler ladder değişimlerine snapshot atıyor —
    büyüme hızını admin'den izle, gerekirse TTL/downsample kararı ver
    (maça gömülen atıflar snapshot'a bağımlı değil).
