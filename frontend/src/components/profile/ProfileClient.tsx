@@ -327,7 +327,9 @@ export default function ProfileClient({
     { id: "overview", label: L.profOverview },
     { id: "champions", label: L.profChampions },
     { id: "lp", label: L.profLp },
-    { id: "live", label: L.liveGame },
+    // Live Game sekmesi lansmanda GİZLİ: liveGame sorgusu hazır ama UI
+    // Spectator verisine bağlanmadı (backlog #8) — bağlanınca satırı aç.
+    // { id: "live", label: L.liveGame },
   ];
 
   return (
