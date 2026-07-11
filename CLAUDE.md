@@ -594,7 +594,19 @@ lp_snapshots, analytics) Storage Box'a — ham maç Riot'tan geri gelir.
 
 ## Çalışma tarzı notları
 
-- Kullanıcıyla Türkçe konuşulur; UI metinleri EN/TR çift dilli (i18n.ts)
+- Kullanıcıyla Türkçe konuşulur; **UI 14 dilli (2026-07-11):** op.gg desenli
+  path-prefix locale'ler (/tr /ko /ja /de /fr /es /it /pt /ru /pl /zh-tw /vi
+  /th; öneksiz=en, /en→308). Next 16 `proxy.ts` (middleware'in yeni adı!)
+  prefix'i rewrite edip x-locale header'ı basar; dil çözümü URL > cookie >
+  Accept-Language. Sözlükler SUNUCUDA çözülür (`i18nServer.resolveStrings` —
+  en+tr `i18n.ts`'te, 12 dil `lib/locales/*.ts`'te 253'er anahtar; eksik
+  anahtar EN'e düşer; client bundle tek dil taşır). Dil değişimi locale-URL'e
+  tam navigasyon (Nav dropdown). Head SEO şablonları `seoStrings.ts` (14 dil;
+  şampiyon+facet title/description istek dilinde, canonical HEP dilsiz —
+  op.gg deseni), hreflang kümesi yalnız ana sayfada. DDragon yükleyicileri
+  `localeDef(lang).dd` ile oyun verisini istek dilinde çeker. YENİ UI metni
+  eklerken: `i18n.ts` en+tr'ye ekle; diğer 12 sözlükte eksik kalırsa EN
+  görünür (sorun değil, toplu çeviri turunda tamamlanır).
 - Riftline token'ları globals.css'te CSS değişkeni; inline style + var(--token) deseni
 - Prototipten ekran taşırken Riftline.dc.html'in ilgili satırlarını oku, birebir taşı
 - Her önemli değişiklikte: build + gerçek veriyle curl/preview doğrulaması yap
