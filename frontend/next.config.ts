@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Docker imajı için minimal çalışma zamanı (deploy/Dockerfile.frontend)
+  output: "standalone",
 };
 
 export default nextConfig;

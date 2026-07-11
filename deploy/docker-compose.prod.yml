@@ -1,0 +1,63 @@
+# Prod compose — sunucuda /opt/reportgg/docker-compose.yml olarak durur.
+# Yanına .env koy (RIOT_API_KEY, ADMIN_TOKEN, NEXT_PUBLIC_SITE_URL, ...).
+# İlk kurulum + Caddy örneği: docs/deployment.md
+services:
+  redis:
+    image: redis:7-alpine
+    restart: always
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  mongodb:
+    image: mongo:7
+    restart: always
+    # zstd: maç payload'larında snappy'ye göre ~%30-50 daha küçük disk
+    command: mongod --wiredTigerCollectionBlockCompressor zstd
+    environment:
+      MONGO_INITDB_DATABASE: reportgg
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: ghcr.io/tursucu/reportgg/backend:latest
+    restart: always
+    env_file: .env
+    environment:
+      REDIS_ADDR: redis:6379
+      MONGO_URI: mongodb://mongodb:27017
+      ADMIN_BIND: 0.0.0.0 # compose ağı içinde; host'a yalnız 127.0.0.1 yayınlanır
+      DEV_TOOLS: "off"
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      redis:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+
+  frontend:
+    image: ghcr.io/tursucu/reportgg/frontend:latest
+    restart: always
+    env_file: .env
+    environment:
+      GRAPHQL_INTERNAL_URL: http://backend:8080/query
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  redis-data:
+  mongo-data:
