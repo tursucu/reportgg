@@ -60,7 +60,7 @@ export function championFacetUrlset(ids: string[], facet: string, priority: numb
   const now = new Date().toISOString();
   return urlset(
     ids.map((id) => ({
-      loc: `${SITE_URL}/champions/${id}${facet}`,
+      loc: `${SITE_URL}/lol/champions/${id}${facet}`,
       lastmod: now,
       changefreq: "daily",
       priority,

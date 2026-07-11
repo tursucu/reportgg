@@ -15,9 +15,9 @@ export default function Nav() {
   const [langOpen, setLangOpen] = useState(false);
 
   const pages = [
-    { href: "/champions", label: L.navChampions },
-    { href: "/tiers", label: L.navTiers },
-    { href: "/leaderboard", label: L.navBoard },
+    { href: "/lol/champions", label: L.navChampions },
+    { href: "/lol/tiers", label: L.navTiers },
+    { href: "/lol/leaderboard", label: L.navBoard },
   ];
 
   const isHome = pathname === "/";
@@ -30,7 +30,7 @@ export default function Nav() {
     const parsed = parseRiotId(search);
     if (parsed) {
       router.push(
-        `/summoners/euw/${encodeURIComponent(`${parsed.name}-${parsed.tag}`)}`,
+        `/lol/euw/${encodeURIComponent(`${parsed.name}-${parsed.tag}`)}`,
       );
       setSearch("");
     }

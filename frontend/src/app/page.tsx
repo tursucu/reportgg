@@ -40,7 +40,7 @@ export default function Home() {
 
   const go = (e: SearchEntry) => {
     addRecent(e);
-    router.push(`/summoners/${e.platform}/${riotIdToSlug({ name: e.name, tag: e.tag })}`);
+    router.push(`/lol/${e.platform}/${riotIdToSlug({ name: e.name, tag: e.tag })}`);
   };
 
   const submit = () => {

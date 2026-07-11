@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: "LoL Liderlik Tablosu — Challenger Sıralaması | report.gg",
   description:
     "League of Legends liderlik tablosu: bölge bölge Challenger/Grandmaster/Master sıralaması, LP ve kazanma oranları — canlı takip edilen ladder.",
-  alternates: { canonical: "/leaderboard" },
+  alternates: { canonical: "/lol/leaderboard" },
 };
 
 export default async function Page() {

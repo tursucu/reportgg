@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title: "LoL Şampiyon İstatistikleri — Winrate, Pickrate, Ban | report.gg",
   description:
     "League of Legends şampiyon istatistikleri: kazanma oranları, seçilme ve yasaklanma oranları, KDA ve dakika başına metrikler — güncel patch, tüm bölgeler.",
-  alternates: { canonical: "/champions" },
+  alternates: { canonical: "/lol/champions" },
 };
 
 export default async function Page() {

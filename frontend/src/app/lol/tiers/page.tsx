@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: "LoL Tier Listesi — Metanın En İyi Şampiyonları | report.gg",
   description:
     "League of Legends tier listesi: güncel patch'te rol rol en güçlü şampiyonlar, S-A-B-C bantları ve winrate/pickrate temelli puanlama.",
-  alternates: { canonical: "/tiers" },
+  alternates: { canonical: "/lol/tiers" },
 };
 
 export default async function Page() {

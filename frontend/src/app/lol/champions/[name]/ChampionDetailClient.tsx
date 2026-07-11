@@ -132,7 +132,7 @@ export default function ChampionDetailClient({
   const setLane = (id: LaneId) => {
     setLaneState(id);
     if (typeof window !== "undefined") {
-      const base = `/champions/${name}${facetPath}`;
+      const base = `/lol/champions/${name}${facetPath}`;
       window.history.replaceState(null, "", id === "all" ? base : `${base}?lane=${id}`);
     }
   };
@@ -796,7 +796,7 @@ export default function ChampionDetailClient({
       {/* back link (yeni tasarım: üstte yalnızca bu var) */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18, flexWrap: "wrap" }}>
         <Link
-          href="/champions"
+          href="/lol/champions"
           className="hover-accent-pill"
           style={{
             display: "inline-flex",
@@ -1310,7 +1310,7 @@ export default function ChampionDetailClient({
                             {fmt1(tp2.winrate)}%
                           </span>
                           <Link
-                            href={`/summoners/${tp2.region}/${riotIdToSlug({ name: tp2.gameName, tag: tp2.tagLine })}`}
+                            href={`/lol/${tp2.region}/${riotIdToSlug({ name: tp2.gameName, tag: tp2.tagLine })}`}
                             onClick={(e) => e.stopPropagation()}
                             title={tp2.gameName}
                             style={{ fontSize: 11, color: "var(--faint)", textDecoration: "none", flex: "none" }}
@@ -1396,7 +1396,7 @@ export default function ChampionDetailClient({
                       })}
                     </div>
                     <Link
-                      href="/champions"
+                      href="/lol/champions"
                       className="hover-accent-chip"
                       style={{
                         marginTop: 8,
@@ -2197,7 +2197,7 @@ export default function ChampionDetailClient({
                   {ov.champs.map((oc) => (
                     <Link
                       key={`${oc.opponent}-${oc.role}`}
-                      href={`/champions/${oc.opponent}`}
+                      href={`/lol/champions/${oc.opponent}`}
                       style={{
                         display: "flex",
                         flexDirection: "column",
@@ -2268,7 +2268,7 @@ export default function ChampionDetailClient({
                       return (
                         <Link
                           key={`${mu.opponent}-${mu.role}`}
-                          href={`/champions/${mu.opponent}`}
+                          href={`/lol/champions/${mu.opponent}`}
                           style={{ display: "flex", alignItems: "center", gap: 11, color: "inherit", textDecoration: "none" }}
                         >
                           <div
@@ -2337,7 +2337,7 @@ export default function ChampionDetailClient({
               return (
                 <Link
                   key={s.champion}
-                  href={`/champions/${s.champion}`}
+                  href={`/lol/champions/${s.champion}`}
                   className="hover-accent-border"
                   style={{
                     ...CARD,

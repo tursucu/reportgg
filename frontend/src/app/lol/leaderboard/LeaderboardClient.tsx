@@ -124,7 +124,7 @@ export default function LeaderboardClient({
                 const goProfile = () => {
                   if (known)
                     router.push(
-                      `/summoners/${platform}/${riotIdToSlug({ name: b.gameName!, tag: b.tagLine ?? "" })}`,
+                      `/lol/${platform}/${riotIdToSlug({ name: b.gameName!, tag: b.tagLine ?? "" })}`,
                     );
                 };
                 return (

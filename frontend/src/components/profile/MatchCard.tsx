@@ -153,7 +153,7 @@ export default function MatchCard({
   const goPlayer = (p: Participant) => {
     if (p.gameName)
       router.push(
-        `/summoners/${platform}/${riotIdToSlug({ name: p.gameName, tag: p.tagLine })}`,
+        `/lol/${platform}/${riotIdToSlug({ name: p.gameName, tag: p.tagLine })}`,
       );
   };
 

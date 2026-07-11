@@ -41,7 +41,7 @@ export function localeDef(code: string): LocaleDef {
   return LOCALES.find((l) => l.code === code) ?? LOCALES[0];
 }
 
-/** Locale'li URL üretir: localePath("tr", "/champions/Ahri") → "/tr/champions/Ahri". */
+/** Locale'li URL üretir: localePath("tr", "/lol/champions/Ahri") → "/tr/champions/Ahri". */
 export function localePath(code: string, path: string): string {
   return code === DEFAULT_LOCALE ? path || "/" : `/${code}${path === "/" ? "" : path}`;
 }

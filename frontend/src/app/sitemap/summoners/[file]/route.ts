@@ -4,7 +4,7 @@ import { riotIdToSlug } from "@/lib/riotid";
 import { serverOp } from "@/lib/serverGql";
 import { urlset, xmlResponse } from "@/lib/sitemapXml";
 
-// Bölge başına top-500 çözülmüş-isimli profil (op.gg: sitemap/summoners/tr.xml
+// Bölge başına top-500 çözülmüş-isimli profil (op.gg: sitemap/lol/tr.xml
 // deseni). İsim çözülmemişler (maskeli puuid) hiç girmez; liste crawler'ın
 // fetch_account akışıyla zamanla dolar. Backend kapalıysa boş urlset döner.
 export const revalidate = 3600;
@@ -29,7 +29,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
   const entries = (data?.leaderboard ?? [])
     .filter((row) => row.gameName && row.tagLine)
     .map((row) => ({
-      loc: `${SITE_URL}/summoners/${slug}/${riotIdToSlug({ name: row.gameName!, tag: row.tagLine! })}`,
+      loc: `${SITE_URL}/lol/${slug}/${riotIdToSlug({ name: row.gameName!, tag: row.tagLine! })}`,
       lastmod: now,
       changefreq: "daily" as const,
       priority: 0.4,

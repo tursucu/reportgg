@@ -245,7 +245,7 @@ export default function TiersClient({
               return (
                 <Link
                   key={`${s.champion}-${s.role}`}
-                  href={`/champions/${s.champion}`}
+                  href={`/lol/champions/${s.champion}`}
                   className="hover-t03"
                   style={{
                     display: "grid",

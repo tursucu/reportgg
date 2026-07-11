@@ -260,12 +260,16 @@ frontend/src/
                             istemci ilk fetch'i atlar (first-ref), filtre/sekme
                             değişimleri op() proxy'sinden. Sunucu fetch'i
                             başarısızsa initial=null → istemci telafi eder.
-                            Rotalar: / (statik hero), summoners/[region]/[slug]
-                            (ProfileClient), champions (ChampionsClient),
-                            champions/[name] (ChampionDetailClient), tiers
-                            (TiersClient), leaderboard (LeaderboardClient),
-                            admin (İSTİSNA: tamamen client, token'lı).
-                            YENİ EKRAN AÇARKEN BU DESENİ UYGULA.
+                            Rotalar (2026-07-11 /lol oyun-alanadına taşındı,
+                            op.gg deseni; eskiler next.config redirects ile
+                            308): / (statik hero), lol/[region]/[slug]
+                            (profil — "summoners" kelimesi YOK, bölge slug'ları
+                            euw/lan/sea...), lol/champions (+[name] ve
+                            counters/runes/items/skills facet'leri), lol/tiers,
+                            lol/leaderboard, admin (İSTİSNA: tamamen client,
+                            token'lı). Locale öneki başa gelir:
+                            /ko/lol/champions/Ahri. YENİ EKRAN AÇARKEN BU
+                            DESENİ UYGULA.
   components/profile/       ProfileClient.tsx (profil etkileşimi; load-more
                             hover'da prefetchNext ile önden indirir)
   components/               Nav, MatchCard (objektifler+karşılaştırma barları),

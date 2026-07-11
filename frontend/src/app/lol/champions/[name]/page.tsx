@@ -49,11 +49,11 @@ export async function generateMetadata({
       "lol build",
       `lol ${patch}`,
     ],
-    alternates: { canonical: `/champions/${champId}` },
+    alternates: { canonical: `/lol/champions/${champId}` },
     openGraph: {
       title,
       description,
-      url: `/champions/${champId}`,
+      url: `/lol/champions/${champId}`,
       images: [{ url: championIcon(champId), width: 120, height: 120, alt: display }],
     },
     twitter: { card: "summary", title, description, images: [championIcon(champId)] },

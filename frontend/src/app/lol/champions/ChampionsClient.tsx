@@ -263,7 +263,7 @@ export default function ChampionsClient({
                 {recent.map((rc) => (
                   <Link
                     key={rc}
-                    href={`/champions/${rc}`}
+                    href={`/lol/champions/${rc}`}
                     className="hover-accent-chip"
                     style={{
                       display: "flex",
@@ -375,7 +375,7 @@ export default function ChampionsClient({
               return (
                 <Link
                   key={`${s.champion}-${s.role}`}
-                  href={`/champions/${s.champion}`}
+                  href={`/lol/champions/${s.champion}`}
                   className="hover-t03"
                   style={{
                     display: "grid",

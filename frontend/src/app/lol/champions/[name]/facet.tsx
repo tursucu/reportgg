@@ -40,7 +40,7 @@ export function facetMetadata(def: FacetDef) {
     const vars = { name: display, patch, games: games.toLocaleString("en-US"), wr };
     const title = tpl(S[`${def.slug}_t`], vars);
     const description = tpl(S[`${def.slug}_d`], vars);
-    const path = `/champions/${champId}/${def.slug}`;
+    const path = `/lol/champions/${champId}/${def.slug}`;
     return {
       title,
       description,

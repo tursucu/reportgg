@@ -40,9 +40,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
     return xmlResponse(
       urlset([
         { loc: `${SITE_URL}`, lastmod: now, changefreq: "daily", priority: 1 },
-        { loc: `${SITE_URL}/champions`, lastmod: now, changefreq: "hourly", priority: 0.9 },
-        { loc: `${SITE_URL}/tiers`, lastmod: now, changefreq: "daily", priority: 0.8 },
-        { loc: `${SITE_URL}/leaderboard`, lastmod: now, changefreq: "hourly", priority: 0.6 },
+        { loc: `${SITE_URL}/lol/champions`, lastmod: now, changefreq: "hourly", priority: 0.9 },
+        { loc: `${SITE_URL}/lol/tiers`, lastmod: now, changefreq: "daily", priority: 0.8 },
+        { loc: `${SITE_URL}/lol/leaderboard`, lastmod: now, changefreq: "hourly", priority: 0.6 },
       ]),
     );
   }
