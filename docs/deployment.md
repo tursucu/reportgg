@@ -41,6 +41,12 @@ report.gg {
     reverse_proxy localhost:3000
 }
 
+# Cloudflare'de www kaydı varsa Caddy'de de blok ŞART — yoksa origin'de
+# sertifika bulunamaz, www kullanan herkes 525 alır (2026-07-11 canlı olayı).
+www.report.gg {
+    redir https://report.gg{uri} permanent
+}
+
 api.report.gg {
     reverse_proxy localhost:8080
 }
