@@ -22,7 +22,7 @@ export default function LeaderboardClient({
 }) {
   const { L, lang } = usePrefs();
   const router = useRouter();
-  const [platform, setPlatform] = useState("euw1");
+  const [platform, setPlatform] = useState("euw");
   const [rows, setRows] = useState<LeaderboardRow[] | null>(initial);
 
   const first = useRef(true);
@@ -55,24 +55,24 @@ export default function LeaderboardClient({
           {L.leaderboard}
         </span>
         <span style={{ fontSize: 13, color: "var(--faint)" }}>
-          {REGIONS.find((r) => r.platform === platform)?.code} · {L.boardSub}
+          {REGIONS.find((r) => r.slug === platform)?.code} · {L.boardSub}
         </span>
       </div>
 
       <div style={{ marginTop: 16, display: "flex", gap: 6, flexWrap: "wrap" }}>
         {REGIONS.map((r) => (
           <div
-            key={r.platform}
-            onClick={() => setPlatform(r.platform)}
+            key={r.slug}
+            onClick={() => setPlatform(r.slug)}
             style={{
               padding: "6px 14px",
               borderRadius: 999,
               fontSize: 12.5,
               fontWeight: 800,
               cursor: "pointer",
-              background: platform === r.platform ? "var(--ink)" : "var(--card)",
-              color: platform === r.platform ? "var(--bg)" : "var(--sub)",
-              border: `1px solid ${platform === r.platform ? "var(--ink)" : "var(--t12)"}`,
+              background: platform === r.slug ? "var(--ink)" : "var(--card)",
+              color: platform === r.slug ? "var(--bg)" : "var(--sub)",
+              border: `1px solid ${platform === r.slug ? "var(--ink)" : "var(--t12)"}`,
             }}
           >
             {r.code}

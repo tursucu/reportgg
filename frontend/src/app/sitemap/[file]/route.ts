@@ -50,7 +50,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
   if (file === "summoners.xml") {
     return xmlResponse(
       sitemapindex(
-        REGIONS.map((r) => ({ loc: `${SITE_URL}/sitemap/summoners/${r.platform}.xml` })),
+        REGIONS.map((r) => ({ loc: `${SITE_URL}/sitemap/summoners/${r.slug}.xml` })),
       ),
     );
   }

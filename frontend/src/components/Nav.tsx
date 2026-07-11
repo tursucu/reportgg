@@ -30,7 +30,7 @@ export default function Nav() {
     const parsed = parseRiotId(search);
     if (parsed) {
       router.push(
-        `/summoners/euw1/${encodeURIComponent(`${parsed.name}-${parsed.tag}`)}`,
+        `/summoners/euw/${encodeURIComponent(`${parsed.name}-${parsed.tag}`)}`,
       );
       setSearch("");
     }

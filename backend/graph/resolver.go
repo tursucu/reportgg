@@ -20,6 +20,7 @@ import (
 	"github.com/tursucu/reportgg/backend/internal/analytics"
 	"github.com/tursucu/reportgg/backend/internal/enrich"
 	"github.com/tursucu/reportgg/backend/internal/errlog"
+	"github.com/tursucu/reportgg/backend/internal/riot"
 	"github.com/tursucu/reportgg/backend/internal/service"
 	"github.com/tursucu/reportgg/backend/internal/storage"
 	"go.mongodb.org/mongo-driver/bson"
@@ -108,6 +109,19 @@ func (r *Resolver) requireAdmin(ctx context.Context) error {
 // DİKKAT: gqlgen generate, schema.resolvers.go içindeki resolver-dışı fonksiyonları
 // düşürebiliyor — champion sorgularının gövdeleri de dahil TÜM yardımcılar bu dosyada kalmalı.
 
+// normalizeRegion, API'ye gelen bölge argümanını iç platform id'sine çevirir
+// ("euw"→"euw1"; agregat kovaları ve ladder platform id anahtarlı). GLOBAL ve
+// bilinmeyen değerler aynen geçer; çıkışlar riot.Pretty() ile kısa koda döner.
+func normalizeRegion(region string) string {
+	if region == "" || region == "GLOBAL" {
+		return region
+	}
+	if p := riot.Platform(region); p != "" {
+		return p
+	}
+	return region
+}
+
 // resolvePatch defaults an empty patch argument to the newest aggregated one.
 func (r *Resolver) resolvePatch(ctx context.Context, patch *string, queue int) (string, error) {
 	if patch != nil && *patch != "" {
@@ -119,6 +133,7 @@ func (r *Resolver) resolvePatch(ctx context.Context, patch *string, queue int) (
 // championStats is the memoized body of Query.championStats: one bucket
 // (patch|queue|tier|region) scan converted into ranked champion rows.
 func (r *Resolver) championStats(ctx context.Context, queue int, tier string, patch *string, role *string, region string) (*model.ChampionStatsPage, error) {
+	region = normalizeRegion(region)
 	p, err := r.resolvePatch(ctx, patch, queue)
 	if err != nil {
 		return nil, err
@@ -163,6 +178,7 @@ func (r *Resolver) championStats(ctx context.Context, queue int, tier string, pa
 // for one champion. Matchups are stored globally (cardinality), so no region.
 // role filters builds/runes/perks/spells/matchups/topPlayers; roles stays full.
 func (r *Resolver) championDetail(ctx context.Context, champion string, queue int, tier string, patch *string, region string, role *string) (*model.ChampionDetail, error) {
+	region = normalizeRegion(region)
 	p, err := r.resolvePatch(ctx, patch, queue)
 	if err != nil {
 		return nil, err
@@ -356,7 +372,7 @@ func (r *Resolver) championDetail(ctx context.Context, champion string, queue in
 	for _, tp := range players {
 		cp := &model.ChampionPlayer{
 			Puuid: tp.PUUID, GameName: tp.GameName, TagLine: tp.TagLine,
-			Region: tp.Region, Games: int(tp.Games), Wins: int(tp.Wins),
+			Region: riot.Pretty(tp.Region), Games: int(tp.Games), Wins: int(tp.Wins),
 			Winrate: float64(tp.Wins) / float64(max64(1, tp.Games)) * 100,
 		}
 		if tp.Tier != "" {
@@ -503,7 +519,7 @@ func toModelSummoner(p *storage.Player) *model.Summoner {
 		Puuid:         p.PUUID,
 		GameName:      p.GameName,
 		TagLine:       p.TagLine,
-		Region:        p.Region,
+		Region:        riot.Pretty(p.Region),
 		ProfileIconID: p.ProfileIconID,
 		SummonerLevel: p.SummonerLevel,
 		UpdatedAt:     p.UpdatedAt.UTC().Format(time.RFC3339),
@@ -914,6 +930,7 @@ func (r *Resolver) playerLadderRank(ctx context.Context, p *storage.Player) (*mo
 
 // leaderboard is the body of Query.leaderboard.
 func (r *Resolver) leaderboard(ctx context.Context, region, queue string, limit int) ([]*model.LeaderboardRow, error) {
+	region = normalizeRegion(region)
 	if limit < 1 {
 		limit = 100
 	}

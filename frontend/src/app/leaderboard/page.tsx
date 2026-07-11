@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default async function Page() {
   const data = await serverOp<{ leaderboard: LeaderboardRow[] }>("leaderboardTop", {
-    r: "euw1",
+    r: "euw",
     n: 100,
   });
   return <LeaderboardClient initial={data?.leaderboard ?? null} />;

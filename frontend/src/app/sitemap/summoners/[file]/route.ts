@@ -16,20 +16,20 @@ interface BoardRow {
 
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
-  const platform = file.replace(/\.xml$/, "");
-  if (!file.endsWith(".xml") || !REGIONS.some((r) => r.platform === platform)) {
+  const slug = file.replace(/\.xml$/, "");
+  if (!file.endsWith(".xml") || !REGIONS.some((r) => r.slug === slug)) {
     return new Response("Not found", { status: 404 });
   }
 
   const data = await serverOp<{ leaderboard: BoardRow[] }>("leaderboardTop", {
-    r: platform,
+    r: slug,
     n: 500,
   });
   const now = new Date().toISOString();
   const entries = (data?.leaderboard ?? [])
     .filter((row) => row.gameName && row.tagLine)
     .map((row) => ({
-      loc: `${SITE_URL}/summoners/${platform}/${riotIdToSlug({ name: row.gameName!, tag: row.tagLine! })}`,
+      loc: `${SITE_URL}/summoners/${slug}/${riotIdToSlug({ name: row.gameName!, tag: row.tagLine! })}`,
       lastmod: now,
       changefreq: "daily" as const,
       priority: 0.4,

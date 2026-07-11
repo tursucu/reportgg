@@ -169,43 +169,30 @@ export function tierOptionLabel(t: string, L: Strings): string {
   return base.charAt(0) + base.slice(1).toLowerCase() + " +";
 }
 
-// --- region bucket options (platform ids must match riot.Platform) ---
-
-/** Short codes for platforms not covered by lib/regions.ts. */
-const REGION_CODE: Record<string, string> = {
-  br1: "BR",
-  la1: "LAN",
-  la2: "LAS",
-  oc1: "OCE",
-  ru: "RU",
-  me1: "MENA",
-  sg2: "SEA",
-  tw2: "TW",
-  vn2: "VN",
-};
+// --- region bucket options (kısa slug'lar; backend normalizeRegion çevirir) ---
 
 export const REGION_OPTIONS = [
   "GLOBAL",
-  "tr1",
-  "euw1",
-  "eun1",
-  "na1",
+  "euw",
+  "eune",
+  "na",
   "kr",
-  "jp1",
-  "br1",
-  "la1",
-  "la2",
-  "oc1",
+  "tr",
+  "jp",
+  "br",
+  "lan",
+  "las",
+  "oce",
   "ru",
-  "me1",
-  "sg2",
-  "tw2",
-  "vn2",
+  "me",
+  "sea",
+  "tw",
+  "vn",
 ] as const;
 
 export function regionOptionLabel(r: string, L: Strings): string {
   if (r === "GLOBAL") return L.regionGlobal;
-  return regionByPlatform(r)?.code ?? REGION_CODE[r] ?? r.toUpperCase();
+  return regionByPlatform(r)?.code ?? r.toUpperCase();
 }
 
 // --- lanes (icon paths from the Riftline prototype's buildLaneTabs) ---

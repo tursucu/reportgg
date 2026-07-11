@@ -20,7 +20,7 @@ export default function Home() {
   const { L } = usePrefs();
   const router = useRouter();
 
-  const [platform, setPlatform] = useState("euw1");
+  const [platform, setPlatform] = useState("euw");
   const [regionOpen, setRegionOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [focused, setFocused] = useState(false);
@@ -170,12 +170,12 @@ export default function Home() {
                   }}
                 >
                   {REGIONS.map((rg) => {
-                    const sel = rg.platform === platform;
+                    const sel = rg.slug === platform;
                     return (
                       <div
-                        key={rg.platform}
+                        key={rg.slug}
                         onClick={() => {
-                          setPlatform(rg.platform);
+                          setPlatform(rg.slug);
                           setRegionOpen(false);
                         }}
                         className="hover-t06"
