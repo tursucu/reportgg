@@ -6,6 +6,7 @@ import { PrefsProvider } from "@/lib/prefs";
 import Nav from "@/components/Nav";
 import TooltipLayer from "@/lib/tooltip";
 import AnalyticsBeacon from "@/components/AnalyticsBeacon";
+import GoogleAnalytics from "@/components/GoogleAnalytics";
 import { SITE_URL } from "@/lib/site";
 
 const lora = Lora({
@@ -75,6 +76,7 @@ export default async function RootLayout({
           {children}
           <TooltipLayer />
           <AnalyticsBeacon />
+          <GoogleAnalytics />
         </PrefsProvider>
       </body>
     </html>

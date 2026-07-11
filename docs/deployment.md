@@ -29,7 +29,10 @@ katman bunun üstünde durur.
 | CRAWL_PLATFORMS | (hepsi)                 | (hepsi) veya "tr1,euw1,kr"      |
 | CRAWL_MIN_TIER  | PLATINUM                | PLATINUM                        |
 
-Frontend: `NEXT_PUBLIC_GRAPHQL_URL=https://api.report.gg/query`.
+Frontend: `NEXT_PUBLIC_GRAPHQL_URL=https://api.report.gg/query` ·
+`NEXT_PUBLIC_GA_ID=G-XXXXXXXXXX` (GA4 ölçüm kimliği; boşsa GA hiç yüklenmez,
+/admin hiçbir zaman ölçülmez. NEXT_PUBLIC_* build anında gömülür — imaj
+build'inde verilmeli, runtime'da değil).
 
 ## Caddy örneği
 
