@@ -48,13 +48,21 @@ jobs:
   deploy:
     needs: images
     runs-on: ubuntu-latest
+    permissions:
+      packages: read # sunucudaki docker login GITHUB_TOKEN ile yapılır
     steps:
       - uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
       - name: Sunucuda güncelle ve sağlık kontrolü
+        # GHCR private imaj çekimi için PAT gerekmez: CI'ın kendi geçici
+        # GITHUB_TOKEN'ı SSH üzerinden docker login'e verilir (packages:read).
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ssh -o StrictHostKeyChecking=accept-new "${{ secrets.DEPLOY_HOST }}" bash -s <<'EOF'
+          echo "$GHCR_TOKEN" | ssh -o StrictHostKeyChecking=accept-new "${{ secrets.DEPLOY_HOST }}" \
+            "docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+          ssh "${{ secrets.DEPLOY_HOST }}" bash -s <<'EOF'
           set -euo pipefail
           cd /opt/reportgg
           docker compose pull backend frontend
