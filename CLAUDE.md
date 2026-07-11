@@ -477,11 +477,16 @@ eriyor — bitince timeline'lar kaldığı yerden iner; `timelines` koleksiyonun
 storageSize'ı (9.2GB) drain sonrası `db.runCommand({compact:'timelines'})`
 ile geri alınabilir (acil değil, WiredTiger boş alanı yeniden kullanır).
 
-**Faz-1 canlı blokerleri (kod hazır, operasyon bekliyor):** (1) prod key
-placeholder + git İLK commit [kullanıcı onayı bekliyor], (2) sunucu kararı:
-CX23 kısıtlı demo vs AX52 dedicated, (3) prod env seti (DEV_TOOLS=off,
-NEXT_PUBLIC_SITE_URL, PUBLIC_ORIGIN..., CRAWL_MIN_TIER kaldır),
-(4) Storage Box yedek cron'u. AdSense: canlıya çıkınca başvuru + ads.txt.
+**Faz-1 canlı blokerleri (kod hazır, operasyon bekliyor):** ~~(1) prod key
+placeholder + git ilk commit~~ ✅ 2026-07-11 (private repo:
+github.com/tursucu/reportgg), (2) sunucu kararı: öneri Hetzner auction
+5950X/128GB/2×3.84TB ~$201/ay (2026-07-10 analizi; op.gg paritesi için
+yeterli, AX102'den ucuz), (3) prod env seti (DEV_TOOLS=off,
+NEXT_PUBLIC_SITE_URL, PUBLIC_ORIGIN..., CRAWL_MIN_TIER kaldır) + zstd +
+kompaksiyon/arşiv retention kararı, (4) Storage Box yedek cron'u,
+(5) domain/Cloudflare kurulumu [kullanıcıda]. AdSense: canlıya çıkınca
+başvuru + ads.txt. Faz-0 kod işleri (disk bekçisi vb.) kullanıcı "bekle"
+dedi — sunucu alınınca başlanacak.
 
 ## Sıradaki işler (öncelik sırasıyla)
 
@@ -527,8 +532,10 @@ NEXT_PUBLIC_SITE_URL, PUBLIC_ORIGIN..., CRAWL_MIN_TIER kaldır),
     iniyor. Crawler'ın "wins+losses değişti" sinyali (SnapshotLadderChanges) doğal
     tetikleyici: değişen oyuncunun son maç sayfasını kuyruğa at. Dikkat: cold
     kuyruk FIFO — taze maçlar için ayrı öncelik kademesi (jobs:fresh) şart.
-12. Git ilk commit + prod key'i `.env.example`'dan placeholder'a çevir
-    (kullanıcı onayı bekleniyor; gqlgen veri kaybı olayı aciliyeti gösterdi).
+~~12. Git ilk commit + prod key placeholder~~ ✅ 2026-07-11: key
+    `.env.example`'da placeholder, ilk commit f3a544d, private GitHub
+    reposu github.com/tursucu/reportgg'ye push'landı (gh CLI `tursucu`
+    hesabıyla yetkili; büyük push'ta http.postBuffer büyütüldü).
 13. **Recap UI + sezon sonu toplu işi:** player satırlarındaki rec/spells/ks/
     st/jgr verisinden paylaşılabilir "sezon özeti" kartları (Instagram formatı,
     og-image üretimi) + bölge-geneli üstünlük hesaplayan batch (viral büyüme
