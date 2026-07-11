@@ -117,7 +117,7 @@ const es: Partial<Strings> = {
   notFoundBody:
     "No encontramos ese Riot ID en esta región. Revisa la ortografía y el tag, o prueba otra región.",
   footer:
-    "report.gg · sin afiliación con Riot Games",
+    "report.gg · not affiliated with Riot Games",
   themeTip: "Tema",
   qAll: "Todas",
   wsCs: "CS / min",

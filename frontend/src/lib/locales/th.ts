@@ -118,7 +118,7 @@ const th: Partial<Strings> = {
   notFoundBody:
     "เราไม่พบ Riot ID นี้ในภูมิภาคนี้ ตรวจสอบการสะกดและแท็ก หรือลองภูมิภาคอื่น",
   footer:
-    "report.gg · ไม่มีส่วนเกี่ยวข้องกับ Riot Games",
+    "report.gg · not affiliated with Riot Games",
   themeTip: "ธีม",
   qAll: "ทั้งหมด",
   wsCs: "CS / นาที",

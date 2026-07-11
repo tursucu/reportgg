@@ -118,7 +118,7 @@ const ja: Partial<Strings> = {
   notFoundBody:
     "このリージョンでそのRiot IDを見つけられませんでした。綴りとタグを確認するか、別のリージョンをお試しください。",
   footer:
-    "report.gg · Riot Gamesとは提携していません",
+    "report.gg · not affiliated with Riot Games",
   themeTip: "テーマ",
   qAll: "すべて",
   wsCs: "CS / 分",

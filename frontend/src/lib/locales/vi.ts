@@ -120,7 +120,7 @@ const vi: Partial<Strings> = {
   notFoundBody:
     "Không tìm thấy Riot ID này ở khu vực đã chọn. Kiểm tra chính tả và tag, hoặc thử khu vực khác.",
   footer:
-    "report.gg · không liên kết với Riot Games",
+    "report.gg · not affiliated with Riot Games",
   themeTip: "Giao diện",
   qAll: "Tất cả",
   wsCs: "CS / phút",

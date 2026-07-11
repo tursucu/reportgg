@@ -119,7 +119,7 @@ const de: Partial<Strings> = {
   notFoundBody:
     "Wir konnten diese Riot-ID in dieser Region nicht finden. Prüf Schreibweise und Tag oder versuch eine andere Region.",
   footer:
-    "report.gg · nicht mit Riot Games verbunden",
+    "report.gg · not affiliated with Riot Games",
   themeTip: "Design",
   qAll: "Alle",
   wsCs: "CS / Min",

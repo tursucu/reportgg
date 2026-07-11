@@ -405,7 +405,7 @@ const tr: Strings = {
   notFoundBody:
     "Bu Riot ID bu bölgede bulunamadı. Yazımı ve tag'i kontrol et ya da başka bölge dene.",
   footer:
-    "report.gg · Riot Games ile ilişkili değildir",
+    "report.gg · not affiliated with Riot Games",
   themeTip: "Tema",
   qAll: "Tümü",
   wsCs: "CS / dk",
