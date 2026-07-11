@@ -1,32 +1,8 @@
-import { cache } from "react";
 import type { Metadata } from "next";
 import ChampionDetailClient from "./ChampionDetailClient";
-import { serverOp } from "@/lib/serverGql";
-import type { ChampionDetail, ChampionStat } from "@/lib/champstats";
+import { fetchDetail, LANE_ROLE } from "./detail";
 import { championDisplayName, championIcon } from "@/lib/ddragon";
 import { SITE_URL } from "@/lib/site";
-
-const LANE_ROLE: Record<string, string> = {
-  top: "TOP",
-  jungle: "JUNGLE",
-  mid: "MIDDLE",
-  adc: "BOTTOM",
-  support: "UTILITY",
-};
-
-const fetchDetail = cache(async (champId: string, role: string | null) =>
-  serverOp<{
-    patches: string[];
-    championDetail: ChampionDetail;
-    championStats: { items: ChampionStat[] };
-  }>("championDetailPage", {
-    champ: champId,
-    tier: "ALL",
-    patch: null,
-    region: "GLOBAL",
-    role,
-  }),
-);
 
 export async function generateMetadata({
   params,

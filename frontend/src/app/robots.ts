@@ -2,14 +2,28 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
 
 /**
- * robots.txt (op.gg deseninden): tüm tarayıcılara açık — veri zenginliği
- * indekslensin; admin ve GraphQL proxy'si hariç. Mediapartners-Google
- * (AdSense tarayıcısı) açıkça serbest: reklam eşleştirmesi sayfa içeriğini
- * okuyabilmeli (AdSense başvurusu için ön koşul).
+ * robots.txt (op.gg deseni):
+ * - Googlebot/Bingbot query-string URL'lerini taramaz (?lane= vb. kopya
+ *   içerik üretir; kanonik SEO yüzeyi facet alt sayfalarıdır:
+ *   /champions/ahri/counters gibi). op.gg aynı sebeple "Disallow: /*?*".
+ * - Herkese açık; /admin + /api hiç indekslenmez.
+ * - Mediapartners-Google (AdSense) açıkça serbest: reklam eşleştirmesi
+ *   sayfa içeriğini okuyabilmeli.
+ * - Sitemap: index /sitemap.xml (kategoriler /sitemap/ altında).
  */
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
+      {
+        userAgent: "Googlebot",
+        allow: "/",
+        disallow: ["/admin", "/api/", "/*?*"],
+      },
+      {
+        userAgent: "Bingbot",
+        allow: "/",
+        disallow: ["/admin", "/api/", "/*?*"],
+      },
       {
         userAgent: "*",
         allow: "/",

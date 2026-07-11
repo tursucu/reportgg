@@ -103,11 +103,20 @@ export default function ChampionDetailClient({
   name,
   initial,
   initialLane = "all",
+  initialTab = "build",
+  initialView = "builds",
+  facetPath = "",
 }: {
   name: string;
   initial: PageData | null;
   /** SSR'da ?lane= parametresinden gelir — URL paylaşılabilir/indekslenebilir. */
   initialLane?: LaneId;
+  /** Facet alt sayfaları (SEO): /counters → "counters" sekmesiyle açılır. */
+  initialTab?: "build" | "counters";
+  /** /runes → workbench Runes görünümüyle açılır. */
+  initialView?: "builds" | "runes";
+  /** Facet sayfasında lane değişimi URL'in facet yolunu korusun ("/counters"). */
+  facetPath?: string;
 }) {
   const champId = decodeURIComponent(name);
   const { L, lang } = usePrefs();
@@ -123,11 +132,8 @@ export default function ChampionDetailClient({
   const setLane = (id: LaneId) => {
     setLaneState(id);
     if (typeof window !== "undefined") {
-      window.history.replaceState(
-        null,
-        "",
-        id === "all" ? `/champions/${name}` : `/champions/${name}?lane=${id}`,
-      );
+      const base = `/champions/${name}${facetPath}`;
+      window.history.replaceState(null, "", id === "all" ? base : `${base}?lane=${id}`);
     }
   };
 
@@ -139,8 +145,8 @@ export default function ChampionDetailClient({
   const [failed, setFailed] = useState(false);
 
   // --- workbench durumu ---
-  const [champTab, setChampTab] = useState<"build" | "counters">("build");
-  const [bwTab, setBwTab] = useState<"builds" | "runes">("builds");
+  const [champTab, setChampTab] = useState<"build" | "counters">(initialTab);
+  const [bwTab, setBwTab] = useState<"builds" | "runes">(initialView);
   const [buildSel, setBuildSel] = useState(0);
   const [vsSel, setVsSel] = useState(-1);
   const [sitSel, setSitSel] = useState(0);

@@ -917,8 +917,8 @@ func (r *Resolver) leaderboard(ctx context.Context, region, queue string, limit 
 	if limit < 1 {
 		limit = 100
 	}
-	if limit > 200 {
-		limit = 200
+	if limit > 500 {
+		limit = 500 // sitemap bölge dosyaları 500 profil/bölge ister (op.gg paritesi)
 	}
 	rows, err := r.Svc.TopLadder(ctx, region, queue, int64(limit))
 	if err != nil {

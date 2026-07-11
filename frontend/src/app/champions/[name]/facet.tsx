@@ -1,0 +1,102 @@
+import type { Metadata } from "next";
+import ChampionDetailClient from "./ChampionDetailClient";
+import { fetchDetail, LANE_ROLE, type LaneParam } from "./detail";
+import { championDisplayName, championIcon } from "@/lib/ddragon";
+import { SITE_URL } from "@/lib/site";
+
+// Facet alt sayfaları (op.gg deseni: /champions/ahri/counters gibi her facet
+// ayrı indekslenebilir URL): aynı ChampionDetailClient'ı ilgili sekme/görünüm
+// önseçili açar, metadata facet'e özel yazılır. Veri ana sayfayla ortak.
+
+export interface FacetDef {
+  /** URL son eki ("counters") — canonical ve breadcrumb'da kullanılır. */
+  slug: string;
+  tab: "build" | "counters";
+  view: "builds" | "runes";
+  /** (display, patch) → title */
+  title: (display: string, patch: string) => string;
+  /** (display, games, wr) → description */
+  description: (display: string, games: number, wr: string) => string;
+  breadcrumb: string;
+}
+
+export function facetMetadata(def: FacetDef) {
+  return async function generateMetadata({
+    params,
+  }: {
+    params: Promise<{ name: string }>;
+  }): Promise<Metadata> {
+    const { name } = await params;
+    const champId = decodeURIComponent(name);
+    const display = championDisplayName(champId);
+    const data = await fetchDetail(champId, null);
+    const detail = data?.championDetail;
+    const primary = detail?.roles?.[0];
+    const patch = detail?.patch ?? "";
+    const games = detail?.roles?.reduce((s, r) => s + r.games, 0) ?? 0;
+    const wr = primary ? primary.winrate.toFixed(1) : "";
+
+    const title = def.title(display, patch);
+    const description = def.description(display, games, wr);
+    const path = `/champions/${champId}/${def.slug}`;
+    return {
+      title,
+      description,
+      alternates: { canonical: path },
+      openGraph: {
+        title,
+        description,
+        url: path,
+        images: [{ url: championIcon(champId), width: 120, height: 120, alt: display }],
+      },
+      twitter: { card: "summary", title, description, images: [championIcon(champId)] },
+    };
+  };
+}
+
+export function facetPage(def: FacetDef) {
+  return async function Page({
+    params,
+    searchParams,
+  }: {
+    params: Promise<{ name: string }>;
+    searchParams: Promise<{ lane?: string }>;
+  }) {
+    const { name } = await params;
+    const { lane } = await searchParams;
+    const champId = decodeURIComponent(name);
+    const laneId = (lane && lane in LANE_ROLE ? lane : "all") as LaneParam;
+    const initial = await fetchDetail(champId, LANE_ROLE[laneId] ?? null);
+    const display = championDisplayName(champId);
+
+    const breadcrumbJsonLd = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Champions", item: `${SITE_URL}/champions` },
+        { "@type": "ListItem", position: 2, name: display, item: `${SITE_URL}/champions/${champId}` },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: def.breadcrumb,
+          item: `${SITE_URL}/champions/${champId}/${def.slug}`,
+        },
+      ],
+    });
+
+    return (
+      <>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: breadcrumbJsonLd }} />
+        <ChampionDetailClient
+          key={`${name}/${def.slug}`}
+          name={name}
+          initial={initial}
+          initialLane={laneId}
+          initialTab={def.tab}
+          initialView={def.view}
+          facetPath={`/${def.slug}`}
+        />
+      </>
+    );
+  };
+}
