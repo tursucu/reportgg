@@ -9,9 +9,10 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 
-const EVENTS_URL = (
-  process.env.NEXT_PUBLIC_GRAPHQL_URL ?? "http://localhost:8080/query"
-).replace(/\/query$/, "/events");
+// Aynı-origin proxy (app/api/events/route.ts) backend'e iletir — tarayıcıdan
+// backend adresine doğrudan istek yok (CORS/loopback engeli prod'da bunu
+// kırmıştı, 2026-07-11).
+const EVENTS_URL = "/api/events";
 
 function sessionId(): string {
   let sid = localStorage.getItem("rl-sid");
