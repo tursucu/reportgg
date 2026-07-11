@@ -9,6 +9,17 @@ import { DEFAULT_LOCALE, isLocale } from "@/lib/locales";
 // x-locale (URL) > rl-lang cookie > Accept-Language > en.
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // kontrol.report.gg → admin konsolu (backlog #6): admin host'unda kök ve
+  // diğer yollar /admin'e rewrite edilir; /query Caddy'de :8081'e gittiği
+  // için buraya hiç düşmez, statik dosyalar matcher'da zaten hariç.
+  const host = request.headers.get("host") ?? "";
+  if (host.startsWith("kontrol.") && !pathname.startsWith("/admin") && !pathname.startsWith("/api")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/admin";
+    return NextResponse.rewrite(url);
+  }
+
   const seg = pathname.split("/")[1];
   if (!isLocale(seg)) return NextResponse.next();
 
