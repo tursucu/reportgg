@@ -3,6 +3,14 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Docker imajı için minimal çalışma zamanı (deploy/Dockerfile.frontend)
   output: "standalone",
+  // Prod sertleştirme: tarayıcıya source map sızmaz (DevTools'ta yalnız
+  // minify edilmiş bundle görünür), X-Powered-By başlığı kalkar, console
+  // logları prod bundle'dan sökülür (error korunur — hata ayıklanabilir).
+  productionBrowserSourceMaps: false,
+  poweredByHeader: false,
+  compiler: {
+    removeConsole: process.env.NODE_ENV === "production" ? { exclude: ["error"] } : false,
+  },
   // Eski URL şeması → /lol oyun-alanadı (op.gg deseni); indekslenmiş/paylaşılmış
   // linkler kalıcı (308) taşınır. Profillerde "summoners" kelimesi kalktı.
   async redirects() {
