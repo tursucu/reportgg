@@ -1,7 +1,12 @@
 /** GraphQL client for the admin backend (:8081) — every request carries X-Admin-Token. */
 
+// kontrol.report.gg'de göreli /query kullanılır — Caddy o host'ta /query'yi
+// :8081 admin portuna yönlendirir (adres tarayıcıya gömülmez, CORS yok).
+// Dev'de localhost:8081'e düşer.
 const ADMIN_GRAPHQL_URL =
-  process.env.NEXT_PUBLIC_ADMIN_GRAPHQL_URL ?? "http://localhost:8081/query";
+  typeof window !== "undefined" && window.location.hostname.startsWith("kontrol.")
+    ? "/query"
+    : (process.env.NEXT_PUBLIC_ADMIN_GRAPHQL_URL ?? "http://localhost:8081/query");
 
 /** localStorage key for the persisted admin token. */
 export const ADMIN_TOKEN_KEY = "rlc_token";
