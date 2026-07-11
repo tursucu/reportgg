@@ -111,6 +111,15 @@ func (s *Service) refreshSummoner(ctx context.Context, gameName, tagLine, platfo
 	regional := riot.Regional(platform)
 
 	acct, err := s.riot.AccountByRiotID(ctx, regional, gameName, tagLine)
+	if errors.Is(err, riot.ErrNotFound) {
+		// Bayat isim kurtarması: oyuncu ismini değiştirmiş olabilir (crawler'ın
+		// çözdüğü isim eskir; leaderboard/sitemap linki 404'e düşer). Bu ismi en
+		// son taşıdığını bildiğimiz puuid'den YENİ ismi çöz ve profili onunla aç
+		// — ClearStaleNames + upsert ladder'daki kaydı da düzeltir.
+		if p, derr := s.store.PlayerByRiotID(ctx, gameName, tagLine, platform); derr == nil && p.PUUID != "" {
+			acct, err = s.riot.AccountByPUUID(ctx, regional, p.PUUID)
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
