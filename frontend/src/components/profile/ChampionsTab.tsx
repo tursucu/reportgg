@@ -79,7 +79,7 @@ export default function ChampionsTab({
   tag: string;
   platform: string;
   L: Record<string, string>;
-  lang: "en" | "tr";
+  lang: string;
 }) {
   const tr = lang === "tr";
   const [queue, setQueue] = useState<number | null>(null);

@@ -1,4 +1,5 @@
 /** Data Dragon / Community Dragon asset URL helpers. */
+import { localeDef } from "./locales";
 
 export const DD_PATCH = "16.13.1";
 const DD = `https://ddragon.leagueoflegends.com/cdn/${DD_PATCH}`;
@@ -21,7 +22,7 @@ export function nameColor(name: string): string {
 }
 
 /** Queue id → display name. */
-export function queueName(queueId: number, lang: "en" | "tr"): string {
+export function queueName(queueId: number, lang: string): string {
   const map: Record<number, [string, string]> = {
     420: ["Ranked Solo", "Dereceli Solo"],
     440: ["Ranked Flex", "Dereceli Esnek"],
@@ -38,7 +39,7 @@ export function queueName(queueId: number, lang: "en" | "tr"): string {
 }
 
 /** "3 hours ago" style relative time. */
-export function timeAgo(ts: number, lang: "en" | "tr"): string {
+export function timeAgo(ts: number, lang: string): string {
   const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "always" });
   const diffSec = (ts - Date.now()) / 1000;
   const abs = Math.abs(diffSec);
@@ -164,8 +165,8 @@ export const runeAssetUrl = (icon: string) => `${RUNE_IMG}${icon}`;
 const runesCache = new Map<string, Promise<RuneStyleTree[]>>();
 
 /** Rün ağaçları, locale başına tek fetch (item.json deseniyle aynı). */
-export function loadRuneTrees(lang: "en" | "tr"): Promise<RuneStyleTree[]> {
-  const locale = lang === "tr" ? "tr_TR" : "en_US";
+export function loadRuneTrees(lang: string): Promise<RuneStyleTree[]> {
+  const locale = localeDef(lang).dd;
   let p = runesCache.get(locale);
   if (!p) {
     p = fetch(`${DD}/data/${locale}/runesReforged.json`)
@@ -194,8 +195,8 @@ export interface ChampionMeta {
 
 const champMetaCache = new Map<string, Promise<Record<string, ChampionMeta>>>();
 
-export function loadChampionMeta(lang: "en" | "tr"): Promise<Record<string, ChampionMeta>> {
-  const locale = lang === "tr" ? "tr_TR" : "en_US";
+export function loadChampionMeta(lang: string): Promise<Record<string, ChampionMeta>> {
+  const locale = localeDef(lang).dd;
   let p = champMetaCache.get(locale);
   if (!p) {
     p = fetch(`${DD}/data/${locale}/champion.json`)
@@ -270,7 +271,7 @@ export const LANE_PATHS: Record<string, [string, string]> = {
   UTILITY: ["M8 1l6 2.5V8c0 3.5-2.5 6-6 7-3.5-1-6-3.5-6-7V3.5L8 1z", ""],
 };
 
-export function laneLabel(pos: string, lang: "en" | "tr"): string {
+export function laneLabel(pos: string, lang: string): string {
   const map: Record<string, [string, string]> = {
     TOP: ["Top", "Üst"],
     JUNGLE: ["Jungle", "Orman"],

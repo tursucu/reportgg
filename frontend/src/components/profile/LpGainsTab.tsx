@@ -47,7 +47,7 @@ export default function LpGainsTab({
   tag: string;
   platform: string;
   L: Strings;
-  lang: "en" | "tr";
+  lang: string;
 }) {
   const [games, setGames] = useState<LpGame[] | null>(null);
   const [range, setRange] = useState<7 | 14 | 30>(14);

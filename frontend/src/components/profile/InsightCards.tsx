@@ -55,7 +55,7 @@ export default function InsightCards({
   tag: string;
   platform: string;
   L: Strings;
-  lang: "en" | "tr";
+  lang: string;
 }) {
   const [games, setGames] = useState<SparkGame[] | null>(null);
   const [activity, setActivity] = useState<ActivityDay[] | null>(null);
@@ -318,7 +318,7 @@ function ActivityCard({
 }: {
   days: ActivityDay[] | null;
   L: Strings;
-  lang: "en" | "tr";
+  lang: string;
 }) {
   const byDate = new Map((days ?? []).map((d) => [d.date, d]));
   const DAY = 86400000;

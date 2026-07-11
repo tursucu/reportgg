@@ -3,20 +3,19 @@ import ChampionDetailClient from "./ChampionDetailClient";
 import { fetchDetail, LANE_ROLE, type LaneParam } from "./detail";
 import { championDisplayName, championIcon } from "@/lib/ddragon";
 import { SITE_URL } from "@/lib/site";
+import { seoFor } from "@/lib/seoStrings";
+import { requestLang } from "@/lib/i18nServer";
+import { tpl } from "@/lib/i18n";
 
 // Facet alt sayfaları (op.gg deseni: /champions/ahri/counters gibi her facet
 // ayrı indekslenebilir URL): aynı ChampionDetailClient'ı ilgili sekme/görünüm
 // önseçili açar, metadata facet'e özel yazılır. Veri ana sayfayla ortak.
 
 export interface FacetDef {
-  /** URL son eki ("counters") — canonical ve breadcrumb'da kullanılır. */
-  slug: string;
+  /** URL son eki ("counters") — canonical, breadcrumb ve SEO şablon anahtarı. */
+  slug: "counters" | "runes" | "items" | "skills";
   tab: "build" | "counters";
   view: "builds" | "runes";
-  /** (display, patch) → title */
-  title: (display: string, patch: string) => string;
-  /** (display, games, wr) → description */
-  description: (display: string, games: number, wr: string) => string;
   breadcrumb: string;
 }
 
@@ -36,8 +35,11 @@ export function facetMetadata(def: FacetDef) {
     const games = detail?.roles?.reduce((s, r) => s + r.games, 0) ?? 0;
     const wr = primary ? primary.winrate.toFixed(1) : "";
 
-    const title = def.title(display, patch);
-    const description = def.description(display, games, wr);
+    // Head dili istek diline göre (op.gg deseni); canonical dilsiz kalır.
+    const S = seoFor(await requestLang());
+    const vars = { name: display, patch, games: games.toLocaleString("en-US"), wr };
+    const title = tpl(S[`${def.slug}_t`], vars);
+    const description = tpl(S[`${def.slug}_d`], vars);
     const path = `/champions/${champId}/${def.slug}`;
     return {
       title,

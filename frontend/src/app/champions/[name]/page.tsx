@@ -3,6 +3,9 @@ import ChampionDetailClient from "./ChampionDetailClient";
 import { fetchDetail, LANE_ROLE } from "./detail";
 import { championDisplayName, championIcon } from "@/lib/ddragon";
 import { SITE_URL } from "@/lib/site";
+import { seoFor } from "@/lib/seoStrings";
+import { requestLang } from "@/lib/i18nServer";
+import { tpl } from "@/lib/i18n";
 
 export async function generateMetadata({
   params,
@@ -23,14 +26,16 @@ export async function generateMetadata({
   const patch = detail?.patch ?? "";
   const games = detail?.roles?.reduce((s, r) => s + r.games, 0) ?? 0;
 
-  const title = patch
-    ? `${display} Build, Rünler ve Counterlar — LoL ${patch} | report.gg`
-    : `${display} Build, Rünler ve Counterlar | report.gg`;
-  const description = primary
-    ? `${display} için Patch ${patch} en iyi build: eşya sırası, rün dizilimi, yetenek sırası, sihirdar büyüleri ve counterlar. ${games.toLocaleString(
-        "tr-TR",
-      )} maç analizinde %${primary.winrate.toFixed(1)} kazanma oranı.`
-    : `${display} için güncel patch istatistikleri: en iyi buildler, rün dizilimleri, yetenek sırası, sihirdar büyüleri ve zorlu rakipler (counterlar).`;
+  // Head dili istek diline göre (op.gg deseni: lokalize head, dilsiz canonical).
+  const S = seoFor(await requestLang());
+  const vars = {
+    name: display,
+    patch,
+    games: games.toLocaleString("en-US"),
+    wr: primary ? primary.winrate.toFixed(1) : "",
+  };
+  const title = tpl(S.build_t, vars);
+  const description = tpl(S.build_d, vars);
 
   return {
     title,

@@ -904,7 +904,7 @@ function WeekCard({
   matches: Match[];
   puuid: string;
   L: Strings;
-  lang: "en" | "tr";
+  lang: string;
 }) {
   const DAY = 86400000;
   const todayStart = new Date();

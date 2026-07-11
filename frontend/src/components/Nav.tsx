@@ -4,13 +4,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { usePrefs } from "@/lib/prefs";
+import { LOCALES } from "@/lib/locales";
 import { parseRiotId } from "@/lib/riotid";
 
 export default function Nav() {
-  const { L, theme, toggleTheme, toggleLang, lang } = usePrefs();
+  const { L, theme, toggleTheme, setLang, lang } = usePrefs();
   const pathname = usePathname();
   const router = useRouter();
   const [search, setSearch] = useState("");
+  const [langOpen, setLangOpen] = useState(false);
 
   const pages = [
     { href: "/champions", label: L.navChampions },
@@ -167,28 +169,83 @@ export default function Nav() {
           >
             {theme === "light" ? "☾" : "☀"}
           </button>
-          <button
-            onClick={toggleLang}
-            className="navbtn"
-            style={{
-              height: 32,
-              padding: "0 11px",
-              borderRadius: 10,
-              background: "var(--t06)",
-              border: "none",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              fontSize: 11,
-              fontWeight: 800,
-              color: "var(--sub)",
-              letterSpacing: ".04em",
-              fontFamily: "var(--font-karla), sans-serif",
-            }}
-          >
-            {lang === "en" ? "EN" : "TR"}
-          </button>
+          <div style={{ position: "relative" }}>
+            <button
+              onClick={() => setLangOpen((v) => !v)}
+              className="navbtn"
+              aria-haspopup="listbox"
+              aria-expanded={langOpen}
+              style={{
+                height: 32,
+                padding: "0 11px",
+                borderRadius: 10,
+                background: "var(--t06)",
+                border: "none",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+                fontSize: 11,
+                fontWeight: 800,
+                color: "var(--sub)",
+                letterSpacing: ".04em",
+                fontFamily: "var(--font-karla), sans-serif",
+              }}
+            >
+              {lang.toUpperCase()}
+            </button>
+            {langOpen && (
+              <div
+                role="listbox"
+                style={{
+                  position: "absolute",
+                  right: 0,
+                  top: 38,
+                  zIndex: 60,
+                  minWidth: 150,
+                  maxHeight: 320,
+                  overflowY: "auto",
+                  background: "var(--card)",
+                  border: "1px solid var(--t10)",
+                  borderRadius: 12,
+                  boxShadow: "0 8px 24px rgba(0,0,0,.12)",
+                  padding: 4,
+                }}
+              >
+                {LOCALES.map((loc) => (
+                  <button
+                    key={loc.code}
+                    role="option"
+                    aria-selected={loc.code === lang}
+                    onClick={() => {
+                      setLangOpen(false);
+                      if (loc.code !== lang) setLang(loc.code);
+                    }}
+                    style={{
+                      display: "flex",
+                      width: "100%",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      padding: "7px 10px",
+                      borderRadius: 8,
+                      border: "none",
+                      background: loc.code === lang ? "var(--t06)" : "transparent",
+                      cursor: "pointer",
+                      fontSize: 12.5,
+                      color: "var(--ink)",
+                      textAlign: "left",
+                    }}
+                  >
+                    <span>{loc.label}</span>
+                    <span style={{ fontSize: 10, fontWeight: 800, color: "var(--sub)", letterSpacing: ".04em" }}>
+                      {loc.code.toUpperCase()}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

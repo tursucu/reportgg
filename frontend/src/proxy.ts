@@ -1,0 +1,33 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { DEFAULT_LOCALE, isLocale } from "@/lib/locales";
+
+// Locale path-prefix proxy'si (op.gg deseni): /tr/champions/Ahri isteği
+// x-locale=tr başlığıyla /champions/Ahri rotasına rewrite edilir — app
+// ağacında locale segmenti YOK, tüm rotalar tek kopya. Cookie'ye de yazılır
+// ki öneksiz iç linklerde dil devam etsin. /en/* kanonik öneksiz haline
+// 308'lenir (kopya içerik önlenir). Layout dil önceliği:
+// x-locale (URL) > rl-lang cookie > Accept-Language > en.
+export function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const seg = pathname.split("/")[1];
+  if (!isLocale(seg)) return NextResponse.next();
+
+  const rest = pathname.slice(seg.length + 1) || "/";
+  const url = request.nextUrl.clone();
+  url.pathname = rest;
+
+  if (seg === DEFAULT_LOCALE) {
+    return NextResponse.redirect(url, 308); // /en/... → /...
+  }
+
+  const headers = new Headers(request.headers);
+  headers.set("x-locale", seg);
+  const res = NextResponse.rewrite(url, { request: { headers } });
+  res.cookies.set("rl-lang", seg, { path: "/", maxAge: 31536000, sameSite: "lax" });
+  return res;
+}
+
+export const config = {
+  // Statik dosyalar, _next, api, sitemap/robots proxy'ye hiç girmez.
+  matcher: ["/((?!_next/|api/|sitemap|robots\\.txt|favicon\\.ico|.*\\.(?:png|svg|ico|jpg|webp|xml|txt)$).*)"],
+};

@@ -13,6 +13,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DD_PATCH, itemIcon } from "./ddragon";
+import { localeDef } from "./locales";
 
 // --- module-level dispatcher so any component can trigger tooltips ---
 
@@ -27,12 +28,12 @@ export function showTextTip(el: HTMLElement, text: string) {
   setTipState?.({ kind: "text", target: el.getBoundingClientRect(), text });
 }
 
-export function showItemTip(el: HTMLElement, itemId: number, lang: "en" | "tr") {
+export function showItemTip(el: HTMLElement, itemId: number, lang: string) {
   setTipState?.({
     kind: "item",
     target: el.getBoundingClientRect(),
     itemId,
-    locale: lang === "tr" ? "tr_TR" : "en_US",
+    locale: localeDef(lang).dd,
   });
 }
 
@@ -54,9 +55,9 @@ const itemCache = new Map<string, Promise<Record<string, ItemData>>>();
 /** Tooltip dışı okumalar (situational item detayı) aynı cache'i kullanır. */
 export function getItemData(
   itemId: number,
-  lang: "en" | "tr",
+  lang: string,
 ): Promise<ItemData | null> {
-  return loadItems(lang === "tr" ? "tr_TR" : "en_US")
+  return loadItems(localeDef(lang).dd)
     .then((d) => d[String(itemId)] ?? null)
     .catch(() => null);
 }
@@ -270,7 +271,7 @@ export function textTipProps(text: string) {
   };
 }
 
-export function itemTipProps(itemId: number, lang: "en" | "tr") {
+export function itemTipProps(itemId: number, lang: string) {
   return {
     onMouseEnter: (e: React.MouseEvent<HTMLElement>) =>
       showItemTip(e.currentTarget, itemId, lang),

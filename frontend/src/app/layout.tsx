@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { Lora, Karla } from "next/font/google";
 import "./globals.css";
 import { PrefsProvider } from "@/lib/prefs";
@@ -8,6 +8,8 @@ import TooltipLayer from "@/lib/tooltip";
 import AnalyticsBeacon from "@/components/AnalyticsBeacon";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 import { SITE_URL } from "@/lib/site";
+import { fromAcceptLanguage, isLocale, localeDef, LOCALES } from "@/lib/locales";
+import { resolveStrings } from "@/lib/i18nServer";
 
 const lora = Lora({
   variable: "--font-lora",
@@ -28,7 +30,15 @@ export const metadata: Metadata = {
   description:
     "Summoner profiles, match history, champion builds, tier lists and AI-powered coaching insights.",
   applicationName: "report.gg",
-  alternates: { canonical: "/" },
+  // hreflang kümesi (op.gg deseni: ana sayfada tüm dil varyantları +
+  // x-default; içerik sayfaları dilsiz canonical kullanır).
+  alternates: {
+    canonical: "/",
+    languages: Object.fromEntries([
+      ["x-default", "/"],
+      ...LOCALES.map((l) => [l.htmlLang, l.code === "en" ? "/" : `/${l.code}`]),
+    ]),
+  },
   openGraph: {
     siteName: "report.gg",
     type: "website",
@@ -56,14 +66,24 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Dil + tema cookie'den: ilk HTML doğru dilde/temada gelir, EN→TR flash olmaz.
+  // Dil önceliği: URL locale öneki (proxy'nin x-locale'i) > cookie >
+  // Accept-Language > en. İlk HTML doğru dilde gelir, flash olmaz;
+  // sözlük sunucuda çözülür (client bundle tek dil taşır).
   const jar = await cookies();
-  const lang = jar.get("rl-lang")?.value === "tr" ? "tr" : "en";
+  const hdrs = await headers();
+  const urlLocale = hdrs.get("x-locale");
+  const cookieLang = jar.get("rl-lang")?.value;
+  const lang = isLocale(urlLocale)
+    ? urlLocale
+    : isLocale(cookieLang)
+      ? cookieLang
+      : (fromAcceptLanguage(hdrs.get("accept-language")) ?? "en");
+  const L = resolveStrings(lang);
   const theme = jar.get("rl-theme")?.value === "dark" ? "dark" : "light";
 
   return (
     <html
-      lang={lang}
+      lang={localeDef(lang).htmlLang}
       suppressHydrationWarning
       data-theme={theme === "dark" ? "dark" : undefined}
       className={`${lora.variable} ${karla.variable} h-full antialiased`}
@@ -71,7 +91,7 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: websiteJsonLd }} />
-        <PrefsProvider initialLang={lang} initialTheme={theme}>
+        <PrefsProvider initialLang={lang} initialTheme={theme} initialStrings={L}>
           <Nav />
           {children}
           <TooltipLayer />

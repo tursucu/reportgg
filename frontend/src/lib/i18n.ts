@@ -3,7 +3,10 @@
  * (design_handoff_riftline/Riftline.dc.html → strings()).
  */
 
-export type Lang = "en" | "tr";
+// Desteklenen dil kodları lib/locales.ts registry'sinde; sözlük çözümü
+// lib/i18nServer.ts'te (en+tr burada, diğer 12 dil lib/locales/*.ts'te,
+// eksik anahtar EN'e düşer). Client bundle yalnız aktif dili taşır.
+export type Lang = string;
 
 const en = {
   victory: "Victory",
