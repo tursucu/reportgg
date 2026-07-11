@@ -427,12 +427,20 @@ yok); payı %5/10-maç altı roller segmentte gizli ama URL'den açılır +
 seçenekleri" kartı (`itemSlots`). "vs. Karşıt" build varyantı hâlâ backlog
 (madde 9 — kardinalite tasarımı ister).
 
-**SEO altyapısı (2026-07-09):** `app/robots.ts` (herkese açık; /admin + /api/
-engelli; Mediapartners-Google [AdSense] açıkça serbest) + `app/sitemap.ts`
-(tek sitemap, saatlik revalidate: 4 statik sayfa + DDragon'dan TÜM şampiyon
-build sayfaları [priority 0.9 — para sayfaları] + bölge başına top-50
-çözülmüş-isimli profil; 50k URL'yi aşınca generateSitemaps ile bölünür —
-Next 16'da id `Promise<string>` gelir). `lib/site.ts` SITE_URL
+**SEO altyapısı (2026-07-11 op.gg desenine büyütüldü):** facet alt sayfaları
+`/champions/[name]/{counters,runes,items,skills}` — aynı ChampionDetailClient
+`initialTab/initialView/facetPath` prop'larıyla ilgili görünümde açılır,
+metadata facet'e özel (`facet.tsx` fabrikası + `detail.ts` ortak fetch cache'i).
+Sitemap: `/sitemap.xml` gerçek sitemapindex (route handler — Next'in
+generateSitemaps'i index üretemez) → `/sitemap/{champions,champions-counters,
+champions-items,champions-runes,champions-skills,common,summoners}.xml` +
+bölge başına `/sitemap/summoners/<platform>.xml` (top-500 çözülmüş profil,
+leaderboard resolver limiti 500'e çıkarıldı; saatlik revalidate).
+`app/robots.ts`: Googlebot/Bingbot'a `/*?*` engeli (?lane= kopyaları —
+kanonik yüzey facet URL'leri), /admin + /api herkese engelli,
+Mediapartners-Google serbest. op.gg'de olup bizde OLMAYAN sitemap kategorileri
+(synergies/trends/jungle-paths/skins/modes/champion-leaderboards) veri/UI
+gelince eklenir — jungle rota verisi (jgr) zaten birikiyor. `lib/site.ts` SITE_URL
 (NEXT_PUBLIC_SITE_URL, default https://report.gg) — layout `metadataBase` +
 WebSite JSON-LD; şampiyon detayında dinamik title/description (gerçek patch +
 WR + örneklem; fetchDetail cache'i paylaşır, ekstra sorgu yok) + canonical +
