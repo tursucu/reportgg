@@ -5,6 +5,7 @@ import "./globals.css";
 import { PrefsProvider } from "@/lib/prefs";
 import Nav from "@/components/Nav";
 import TooltipLayer from "@/lib/tooltip";
+import AdSense from "@/components/AdSense";
 import AnalyticsBeacon from "@/components/AnalyticsBeacon";
 import Footer from "@/components/Footer";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
@@ -46,6 +47,8 @@ export const metadata: Metadata = {
     url: "/",
   },
   robots: { index: true, follow: true },
+  // AdSense hesap doğrulaması (meta yöntemi; script AdSense.tsx'te).
+  other: { "google-adsense-account": "ca-pub-5519008534028435" },
 };
 
 // WebSite JSON-LD: marka + site adı zengin sonuçlarda doğru görünsün.
@@ -99,6 +102,7 @@ export default async function RootLayout({
           <TooltipLayer />
           <AnalyticsBeacon />
           <GoogleAnalytics />
+          <AdSense />
         </PrefsProvider>
       </body>
     </html>
