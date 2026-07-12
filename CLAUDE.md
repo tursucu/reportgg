@@ -457,48 +457,71 @@ OG/twitter + BreadcrumbList JSON-LD; champions/tiers/leaderboard'da canonical.
 rozeti, lastMeta expand + grubu-JSON-kopyala. `lib/adminApi.ts` (:8081 + X-Admin-Token).
 Nav ve AnalyticsBeacon `/admin`'de devre dışı. Console token'ları globals.css'te `--rlc-*`.
 
-## Oturum durumu (2026-07-09 akşam — yeni oturuma devir)
+## Oturum durumu (2026-07-12 — SİTE CANLIDA; yeni oturuma devir)
 
-**Son eklenen ve CANLI doğrulanan özellikler:**
-- `playerChampionBuild(puuid,champion)` — top-players satırı artık SEÇİLİR
-  (profil linki satır sonundaki ↗): seçilince workbench o oyuncunun kendi
-  rün sayfası/spell/eşyalarını gösterir (son 80 kayıtlı maçından derlenir,
-  60sn memo) + banner. Yetenek sırası da oyuncuya özel: `derivedTl.sk`
-  (18 haneli slot dizisi) → playerChampionBuild.skillLevels; pb yoksa genel.
-- Ability matrisi kural-kısıtlı: temel yetenek ≤5, R ≤3 ve ≥6. seviye —
-  bağımsız seviye-çoğunluğu 6×Q gibi imkânsız dizi üretiyordu (kullanıcı buldu).
-- Eşya rayı düzeltmeleri (kullanıcı bulguları): starter yalnız ≥%40 alışkanlık
-  seti; Tam build fiyat filtreli (≥1100 altın — Doran's elendi, botlar kaldı);
-  situational = SEÇİLİ build'in çekirdek+tam dışında kalanlar (seçime tepkili).
-- `MigrateFlags` run-once damgası (`migrations` koleksiyonu, flags-v4-tlq-tagg):
-  $exists:false taramaları artık yalnız yeni sürümde koşar — açılış saniyelere
-  indi (926k maçta ~3dk idi; canlı kullanıcı kaybı riski — kullanıcı kararı).
-  Yeni bayrak migrasyonunda sürüm sabitini artır.
-- `DEV_TOOLS=off`: introspection + iki playground kapanır (prod zorunlu).
+**🚀 https://report.gg YAYINDA** (2026-07-11 canlıya alındı, uçtan uca doğrulanmış):
+- **Sunucu:** Hetzner CX23, `root@49.12.198.104` — SSH anahtarı
+  `~/.ssh/reportgg_deploy` (GitHub secret DEPLOY_SSH_KEY ile aynı). Eski
+  kurulum tamamen silindi (disk %60→%17; internete açık eski Mongo portu
+  kapatıldı). Stack: `/opt/reportgg/docker-compose.yml` (+`.env` — güçlü
+  ADMIN_TOKEN burada) → zstd'li Mongo + Redis + backend + frontend, hepsi
+  loopback'e yayın; dış kapı host'taki Caddy (`/etc/caddy/Caddyfile`:
+  report.gg + www→apex 301 [525 olayı] + api + kontrol [/query→:8081]).
+- **Cloudflare:** DNS proxied (report.gg/www/api/kontrol → 49.12.198.104),
+  SSL modu Full, Bot Fight Mode kapalı önerildi. robots.txt'ye CF
+  "Content Signals" yorum bloğu ekleniyor (zararsız).
+- **Demo kapsam env'i:** CRAWL_PLATFORMS=euw1,na1 + CRAWL_MIN_TIER=MASTER +
+  SEASON_START=off + DEV_TOOLS=off + WORKERS 2/2 + COMPACT_AFTER_DAYS=7.
+  Canlıda crawler saatler içinde 22k oyuncu + 95k maç kuyruğuna ulaştı.
+- **Elle deploy akışı (CI yeşillenene dek):** laptop'ta
+  `docker buildx build --platform linux/amd64` (frontend'e build-arg:
+  NEXT_PUBLIC_GA_ID=G-HG3WRNPNF1, NEXT_PUBLIC_SITE_URL=https://report.gg;
+  imaj adları ghcr.io/tursucu/reportgg/{backend,frontend}:latest) →
+  `docker save | gzip` → scp → sunucuda `docker load` + `compose up -d`.
+- **Canlı olay düzeltmeleri (hepsi commit'li):** analytics beacon
+  localhost'a atıyordu → `/api/events` aynı-origin proxy'si; kontrol
+  host-rewrite (proxy.ts, backlog #6 ✅); bayat Riot ID kurtarması
+  (refreshSummoner 404'te PlayerByRiotID puuid'inden by-puuid ile yeni
+  isim çözer — leaderboard'daki isim-değiştirenler artık açılıyor);
+  www 525 (Caddy bloğu yoktu).
+- **AdSense CANLI:** ca-pub-5519008534028435 — public/ads.txt +
+  AdSense.tsx (admin hariç) + layout meta. SIRADA: AdSense panelinden site
+  incelemesine gönderme [kullanıcı] — op.gg notu: vanilla AdSense değil
+  RevIQ header-bidding kullanıyor (8.3k satır ads.txt); 100k+/ay
+  görüntülemede ortak ağa geçiş merdivenin sonraki basamağı.
+- **GA4 canlı:** G-HG3WRNPNF1 imaja gömülü.
 
-**DEVAM EDEN (yeni oturum ilk kontrol):** tüm türevler 2026-07-09 akşamı
-sıfırlandı (sk+i4/i5/i6+jgr topluca) — 926k maç agg/pagg yeniden sayımda,
-timeline'lar 5. tur iniyor (tlq/tla reset). Doğrulanacak: Frijolitoo seçince
-yetenek matrisi ONUN dizisine dönüyor mu (derivedTl'li maç ≥5k olunca).
-**2026-07-09 gece müdahalesi:** 5. tur sırasında katlama (~300/dk, tek
-goroutine) indirmeye yetişemedi → 92k ham timeline birikti, disk %94
-(builder prune ile %59'a çekildi). İki düzeltme girdi: (1) backfill
-geri-basıncı (TL_MAX_BACKLOG=5000), (2) ProcessTimelineBatch decode+fold
-paralel (GOMAXPROCS/2, ≤8 worker; worker-yerel map + merge). 92k stok
-eriyor — bitince timeline'lar kaldığı yerden iner; `timelines` koleksiyonunun
-storageSize'ı (9.2GB) drain sonrası `db.runCommand({compact:'timelines'})`
-ile geri alınabilir (acil değil, WiredTiger boş alanı yeniden kullanır).
+**Bu turda giren büyük özellikler (detaylar ilgili bölümlerde):** /lol
+oyun-alanadı URL şeması + 308 redirect'ler; profillerde /lol/{region}/{ad-tag}
+("summoners" kalktı); bölge slug'ları (euw/lan/sea — riot.Pretty()/
+normalizeRegion); 14 dilli i18n + hreflang + seoStrings; facet sayfaları +
+sitemap index; 15 bölge; marka favicon; yasal footer (© 2026, feragat
+İngilizce sabit); Live Game sekmesi lansmanda gizli (ProfileClient'ta
+yorumlu satır); prod sertleştirme (source map yok, removeConsole,
+poweredByHeader off); leaderboard limiti 500.
 
-**Faz-1 canlı blokerleri (kod hazır, operasyon bekliyor):** ~~(1) prod key
-placeholder + git ilk commit~~ ✅ 2026-07-11 (private repo:
-github.com/tursucu/reportgg), (2) sunucu kararı: öneri Hetzner auction
-5950X/128GB/2×3.84TB ~$201/ay (2026-07-10 analizi; op.gg paritesi için
-yeterli, AX102'den ucuz), (3) prod env seti (DEV_TOOLS=off,
-NEXT_PUBLIC_SITE_URL, PUBLIC_ORIGIN..., CRAWL_MIN_TIER kaldır) + zstd +
-kompaksiyon/arşiv retention kararı, (4) Storage Box yedek cron'u,
-(5) domain/Cloudflare kurulumu [kullanıcıda]. AdSense: canlıya çıkınca
-başvuru + ads.txt. Faz-0 kod işleri (disk bekçisi vb.) kullanıcı "bekle"
-dedi — sunucu alınınca başlanacak.
+**BEKLEYENLER (yeni oturum ilk işler):**
+1. **GitHub Actions faturalaması [kullanıcıda]:** hata "payments have
+   failed / spending limit" — kullanıcı ödeme yöntemi + harcama limiti
+   ekleyecek. Çözülünce: boş commit → CI yeşil → `gh variable set
+   DEPLOY_ENABLED --body true` → elle deploy biter. Secrets hazır:
+   DEPLOY_SSH_KEY, DEPLOY_HOST, RIOT_API_KEY; vars: NEXT_PUBLIC_GA_ID,
+   NEXT_PUBLIC_SITE_URL.
+2. **Google Search Console [kullanıcıda]:** Domain property + TXT kaydı
+   (Cloudflare'e) + sitemap.xml gönderimi; robots.txt GÖNDERİLMEZ
+   (otomatik okunur). Bing Webmaster'a GSC'den içe aktarma.
+3. AdSense incelemesine gönderme [kullanıcıda]; ads.txt canlıda doğrulandı.
+4. Admin token'ı sohbete yapıştırıldı — istenirse rotasyon (sunucu .env +
+   restart).
+5. Laptop'taki dev ortamı DURUYOR (926k maçlık Mongo, CHALLENGER-only) —
+   geliştirme oradan sürer; canlı veriyle karışmaz.
+
+**Büyüme stratejisi (2026-07-12 konuşması):** SEO zaman çizelgesi dürüst
+anlatıldı — İngilizce baş terimlerde op.gg'yi geçmek yıllar; kazanılacak
+cepheler: zayıf rekabetli diller (TR/VI/TH/PL facet sayfaları), tazelik
+(saatlik sitemap + gerçek patch title'ları), ürün viralliği (Recap kartları
+backlog #13 + skor v2 #4). Topluluk dağıtımı (Reddit/Discord'da veri
+hikâyeleri) SEO'dan önce gelir.
 
 ## Sıradaki işler (öncelik sırasıyla)
 
