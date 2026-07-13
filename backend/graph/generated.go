@@ -71,6 +71,7 @@ type ComplexityRoot struct {
 		QueueStats      func(childComplexity int) int
 		RateLimits      func(childComplexity int) int
 		RegistrationLog func(childComplexity int, limit int) int
+		SystemStatus    func(childComplexity int) int
 		TopPages        func(childComplexity int, days int, limit int) int
 	}
 
@@ -490,6 +491,14 @@ type ComplexityRoot struct {
 		UpdatedAt     func(childComplexity int) int
 	}
 
+	SystemStatus struct {
+		DiskFreeGb   func(childComplexity int) int
+		DiskTotalGb  func(childComplexity int) int
+		DiskUsedPct  func(childComplexity int) int
+		IngestPaused func(childComplexity int) int
+		MemUsedPct   func(childComplexity int) int
+	}
+
 	TeamObjectives struct {
 		BaronKills     func(childComplexity int) int
 		ChampionKills  func(childComplexity int) int
@@ -508,6 +517,7 @@ type ComplexityRoot struct {
 
 type AdminResolver interface {
 	QueueStats(ctx context.Context, obj *custom.AdminModel) (*model.QueueStats, error)
+	SystemStatus(ctx context.Context, obj *custom.AdminModel) (*model.SystemStatus, error)
 	LiveVisitors(ctx context.Context, obj *custom.AdminModel) (int, error)
 	Analytics(ctx context.Context, obj *custom.AdminModel, days int) (*model.AnalyticsSummary, error)
 	TopPages(ctx context.Context, obj *custom.AdminModel, days int, limit int) ([]*model.PageCount, error)
@@ -735,6 +745,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Admin.RegistrationLog(childComplexity, args["limit"].(int)), true
+	case "Admin.systemStatus":
+		if e.ComplexityRoot.Admin.SystemStatus == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Admin.SystemStatus(childComplexity), true
 	case "Admin.topPages":
 		if e.ComplexityRoot.Admin.TopPages == nil {
 			break
@@ -2630,6 +2646,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Summoner.UpdatedAt(childComplexity), true
 
+	case "SystemStatus.diskFreeGb":
+		if e.ComplexityRoot.SystemStatus.DiskFreeGb == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SystemStatus.DiskFreeGb(childComplexity), true
+	case "SystemStatus.diskTotalGb":
+		if e.ComplexityRoot.SystemStatus.DiskTotalGb == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SystemStatus.DiskTotalGb(childComplexity), true
+	case "SystemStatus.diskUsedPct":
+		if e.ComplexityRoot.SystemStatus.DiskUsedPct == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SystemStatus.DiskUsedPct(childComplexity), true
+	case "SystemStatus.ingestPaused":
+		if e.ComplexityRoot.SystemStatus.IngestPaused == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SystemStatus.IngestPaused(childComplexity), true
+	case "SystemStatus.memUsedPct":
+		if e.ComplexityRoot.SystemStatus.MemUsedPct == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SystemStatus.MemUsedPct(childComplexity), true
+
 	case "TeamObjectives.baronKills":
 		if e.ComplexityRoot.TeamObjectives.BaronKills == nil {
 			break
@@ -2826,6 +2873,8 @@ func (ec *executionContext) childFields_Admin(ctx context.Context, field graphql
 	switch field.Name {
 	case "queueStats":
 		return ec.fieldContext_Admin_queueStats(ctx, field)
+	case "systemStatus":
+		return ec.fieldContext_Admin_systemStatus(ctx, field)
 	case "liveVisitors":
 		return ec.fieldContext_Admin_liveVisitors(ctx, field)
 	case "analytics":
@@ -3632,6 +3681,22 @@ func (ec *executionContext) childFields_Summoner(ctx context.Context, field grap
 		return ec.fieldContext_Summoner_leagueEntries(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Summoner", field.Name)
+}
+
+func (ec *executionContext) childFields_SystemStatus(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "diskUsedPct":
+		return ec.fieldContext_SystemStatus_diskUsedPct(ctx, field)
+	case "diskFreeGb":
+		return ec.fieldContext_SystemStatus_diskFreeGb(ctx, field)
+	case "diskTotalGb":
+		return ec.fieldContext_SystemStatus_diskTotalGb(ctx, field)
+	case "memUsedPct":
+		return ec.fieldContext_SystemStatus_memUsedPct(ctx, field)
+	case "ingestPaused":
+		return ec.fieldContext_SystemStatus_ingestPaused(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SystemStatus", field.Name)
 }
 
 func (ec *executionContext) childFields_TeamObjectives(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -4809,6 +4874,38 @@ func (ec *executionContext) fieldContext_Admin_queueStats(_ context.Context, fie
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_QueueStats(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Admin_systemStatus(ctx context.Context, field graphql.CollectedField, obj *custom.AdminModel) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Admin_systemStatus(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Admin().SystemStatus(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.SystemStatus) graphql.Marshaler {
+			return ec.marshalNSystemStatus2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐSystemStatus(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Admin_systemStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Admin",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SystemStatus(ctx, field)
 		},
 	}
 	return fc, nil
@@ -12648,6 +12745,121 @@ func (ec *executionContext) fieldContext_Summoner_leagueEntries(_ context.Contex
 	return fc, nil
 }
 
+func (ec *executionContext) _SystemStatus_diskUsedPct(ctx context.Context, field graphql.CollectedField, obj *model.SystemStatus) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SystemStatus_diskUsedPct(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DiskUsedPct, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SystemStatus_diskUsedPct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SystemStatus", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _SystemStatus_diskFreeGb(ctx context.Context, field graphql.CollectedField, obj *model.SystemStatus) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SystemStatus_diskFreeGb(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DiskFreeGb, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SystemStatus_diskFreeGb(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SystemStatus", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _SystemStatus_diskTotalGb(ctx context.Context, field graphql.CollectedField, obj *model.SystemStatus) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SystemStatus_diskTotalGb(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DiskTotalGb, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SystemStatus_diskTotalGb(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SystemStatus", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _SystemStatus_memUsedPct(ctx context.Context, field graphql.CollectedField, obj *model.SystemStatus) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SystemStatus_memUsedPct(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MemUsedPct, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SystemStatus_memUsedPct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SystemStatus", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _SystemStatus_ingestPaused(ctx context.Context, field graphql.CollectedField, obj *model.SystemStatus) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SystemStatus_ingestPaused(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.IngestPaused, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SystemStatus_ingestPaused(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SystemStatus", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
 func (ec *executionContext) _TeamObjectives_teamId(ctx context.Context, field graphql.CollectedField, obj *model.TeamObjectives) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -14143,6 +14355,44 @@ func (ec *executionContext) _Admin(ctx context.Context, sel ast.SelectionSet, ob
 					}
 				}()
 				res = ec._Admin_queueStats(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+		case "systemStatus":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Admin_systemStatus(ctx, field, obj)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -17900,6 +18150,64 @@ func (ec *executionContext) _Summoner(ctx context.Context, sel ast.SelectionSet,
 	return out
 }
 
+var systemStatusImplementors = []string{"SystemStatus"}
+
+func (ec *executionContext) _SystemStatus(ctx context.Context, sel ast.SelectionSet, obj *model.SystemStatus) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, systemStatusImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SystemStatus")
+		case "diskUsedPct":
+			out.Values[i] = ec._SystemStatus_diskUsedPct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "diskFreeGb":
+			out.Values[i] = ec._SystemStatus_diskFreeGb(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "diskTotalGb":
+			out.Values[i] = ec._SystemStatus_diskTotalGb(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "memUsedPct":
+			out.Values[i] = ec._SystemStatus_memUsedPct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ingestPaused":
+			out.Values[i] = ec._SystemStatus_ingestPaused(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var teamObjectivesImplementors = []string{"TeamObjectives"}
 
 func (ec *executionContext) _TeamObjectives(ctx context.Context, sel ast.SelectionSet, obj *model.TeamObjectives) graphql.Marshaler {
@@ -19434,6 +19742,20 @@ func (ec *executionContext) marshalNSummoner2ᚖgithubᚗcomᚋtursucuᚋreportg
 		return graphql.Null
 	}
 	return ec._Summoner(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNSystemStatus2githubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐSystemStatus(ctx context.Context, sel ast.SelectionSet, v model.SystemStatus) graphql.Marshaler {
+	return ec._SystemStatus(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNSystemStatus2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐSystemStatus(ctx context.Context, sel ast.SelectionSet, v *model.SystemStatus) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._SystemStatus(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNTeamObjectives2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐTeamObjectivesᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.TeamObjectives) graphql.Marshaler {

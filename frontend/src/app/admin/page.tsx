@@ -77,6 +77,7 @@ const DASH_QUERY = `query($days:Int!){admin{
   analytics(days:$days){sessions pageviews avgDurationSec pagesPerSession}
   topPages(days:$days,limit:6){path count}
   queueStats{pending processing cold}
+  systemStatus{diskUsedPct diskFreeGb diskTotalGb memUsedPct ingestPaused}
   ${BADGE_FIELD}
 }}`;
 
@@ -182,10 +183,19 @@ interface RecentStamp {
   lastSeen: string;
 }
 
+interface SystemStatus {
+  diskUsedPct: number;
+  diskFreeGb: number;
+  diskTotalGb: number;
+  memUsedPct: number;
+  ingestPaused: boolean;
+}
+
 interface DashData {
   analytics: AnalyticsSummary;
   topPages: PageCount[];
   queueStats: QueueStats;
+  systemStatus: SystemStatus;
 }
 
 interface RateBucket {
@@ -330,6 +340,7 @@ export default function AdminPage() {
             analytics: AnalyticsSummary;
             topPages: PageCount[];
             queueStats: QueueStats;
+            systemStatus: SystemStatus;
             recent: RecentStamp[];
           };
         }>(DASH_QUERY, { days });
@@ -337,6 +348,7 @@ export default function AdminPage() {
           analytics: d.admin.analytics,
           topPages: d.admin.topPages,
           queueStats: d.admin.queueStats,
+          systemStatus: d.admin.systemStatus,
         });
         setLiveVisitors(d.admin.liveVisitors);
         applyBadge(d.admin.recent);
@@ -1179,6 +1191,34 @@ export default function AdminPage() {
                 }}
               >
                 <div style={sectionLabelStyle}>{L.queueHealth}</div>
+                {dash.systemStatus && (
+                  <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+                    {[
+                      { label: "Disk", pct: dash.systemStatus.diskUsedPct,
+                        sub: `${dash.systemStatus.diskFreeGb.toFixed(1)} GB boş / ${dash.systemStatus.diskTotalGb.toFixed(0)} GB` },
+                      { label: "RAM", pct: dash.systemStatus.memUsedPct, sub: "" },
+                    ].map((m) => (
+                      <div key={m.label}>
+                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 700, color: V.sub }}>
+                          <span>{m.label}{m.sub ? ` · ${m.sub}` : ""}</span>
+                          <span style={{ fontVariantNumeric: "tabular-nums", color: m.pct >= 85 ? V.loss : m.pct >= 70 ? V.warn : V.win }}>
+                            %{m.pct.toFixed(1)}
+                          </span>
+                        </div>
+                        <div style={{ marginTop: 4, height: 6, borderRadius: 4, background: V.t08, overflow: "hidden" }}>
+                          <div style={{ width: `${Math.min(100, m.pct)}%`, height: "100%", borderRadius: 4,
+                            background: m.pct >= 85 ? V.loss : m.pct >= 70 ? V.warn : V.win }} />
+                        </div>
+                      </div>
+                    ))}
+                    {dash.systemStatus.ingestPaused && (
+                      <div style={{ padding: "6px 10px", borderRadius: 8, background: V.loss + "22",
+                        color: V.loss, fontSize: 12, fontWeight: 800 }}>
+                        ⏸ Disk dolu — arka plan ingest duraklatıldı (kullanıcı akışları sürüyor)
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div
                   style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 11 }}
                 >

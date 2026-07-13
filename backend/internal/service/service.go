@@ -38,6 +38,10 @@ type Service struct {
 	seasonStart int64 // epoch sn; 0 = sezon backfill kapalı (son 20 maç modu)
 	// coldDrain=false: worker cold kuyruğa dokunmaz (dev sessiz modu).
 	coldDrain bool
+	// ingestPaused: disk bekçisi (sysmon) doluysa true döner — YALNIZ arka
+	// plan toplu ingest'i (cold/seed worker, tl backfill) durdurur; interaktif
+	// kuyruk ve kullanıcı akışları bundan hiç etkilenmez. Nil = hep açık.
+	ingestPaused func() bool
 }
 
 func New(rc *riot.Client, cache *storage.Cache, store *storage.Store) *Service {
@@ -47,6 +51,14 @@ func New(rc *riot.Client, cache *storage.Cache, store *storage.Store) *Service {
 // SetColdDrain toggles cold-queue consumption (COLD_DRAIN=off in dev keeps the
 // backlog parked so no continuous match ingestion happens).
 func (s *Service) SetColdDrain(on bool) { s.coldDrain = on }
+
+// SetIngestGuard wires the disk guard (sysmon.Guard.Paused).
+func (s *Service) SetIngestGuard(paused func() bool) { s.ingestPaused = paused }
+
+// backgroundHold reports whether background ingest should wait this tick.
+func (s *Service) backgroundHold() bool {
+	return !s.coldDrain || (s.ingestPaused != nil && s.ingestPaused())
+}
 
 // SetErrLog wires the central error sink (worker/job failures group there).
 func (s *Service) SetErrLog(l *errlog.Logger) { s.errs = l }
@@ -445,8 +457,9 @@ func (s *Service) RunRegionalWorker(ctx context.Context, cluster string, preferS
 	// Arka plan işareti: limiter slot yarışında kullanıcı istekleri önce uyanır.
 	ctx = riot.Background(ctx)
 	for ctx.Err() == nil {
-		if !s.coldDrain {
-			// Dev sessiz modu: cold kuyruklar park halinde bekler.
+		if s.backgroundHold() {
+			// Dev sessiz modu VEYA disk bekçisi: cold kuyruklar park halinde
+			// bekler (interaktif jobs kuyruğu ayrı havuzda akmaya devam eder).
 			select {
 			case <-ctx.Done():
 				return
@@ -486,7 +499,7 @@ func (s *Service) RunTimelineBackfill(ctx context.Context, windowDays, maxBacklo
 	const batch = 2000
 	log.Printf("timeline backfill: starting (pencere %d gün, batch %d, backlog eşiği %d)", windowDays, batch, maxBacklog)
 	for ctx.Err() == nil {
-		if s.coldDrain {
+		if !s.backgroundHold() {
 			if backlog, err := s.store.CountTimelines(ctx); err != nil {
 				s.errs.Capture(ctx, "worker", "tl_backfill_backlog", err, nil)
 			} else if backlog > int64(maxBacklog) {

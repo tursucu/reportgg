@@ -42,6 +42,8 @@ type Config struct {
 	MinTier          string        // lowest sweep tier, default PLATINUM
 	Interval         time.Duration // cycle length, default 15m
 	BackfillPerCycle int           // players queued for season match backfill per platform per cycle
+	// Paused: disk bekçisi (sysmon.Guard.Paused) — true iken cycle başlamaz.
+	Paused func() bool
 }
 
 func DefaultConfig() Config {
@@ -119,6 +121,15 @@ func (c *Crawler) Run(ctx context.Context) {
 
 func (c *Crawler) runPlatform(ctx context.Context, platform string) {
 	for {
+		// Disk bekçisi: dolulukta cycle hiç başlamaz (ladder taraması +
+		// backfill kuyruklaması durur; kullanıcı akışları etkilenmez).
+		for c.cfg.Paused != nil && c.cfg.Paused() {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(30 * time.Second):
+			}
+		}
 		start := time.Now()
 		cycleCtx, cancel := context.WithDeadline(ctx, start.Add(c.cfg.Interval))
 		c.cycle(cycleCtx, platform)

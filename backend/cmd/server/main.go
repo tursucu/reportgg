@@ -25,6 +25,7 @@ import (
 	"github.com/tursucu/reportgg/backend/internal/errlog"
 	"github.com/tursucu/reportgg/backend/internal/riot"
 	"github.com/tursucu/reportgg/backend/internal/service"
+	"github.com/tursucu/reportgg/backend/internal/sysmon"
 	"github.com/tursucu/reportgg/backend/internal/storage"
 )
 
@@ -63,6 +64,12 @@ func main() {
 	}
 	svc.SetErrLog(errs)
 	svc.SetColdDrain(cfg.ColdDrain)
+
+	// Disk bekçisi: dolulukta YALNIZ arka plan ingest'i durur (crawler +
+	// cold/seed + tl backfill); kullanıcı akışları ve kompaksiyon sürer.
+	guard := sysmon.NewGuard(cfg.DiskGuardPct)
+	go guard.Run(ctx)
+	svc.SetIngestGuard(guard.Paused)
 	if !cfg.ColdDrain {
 		log.Println("worker: COLD_DRAIN=off — cold kuyruk park halinde (dev sessiz modu)")
 	}
@@ -154,6 +161,7 @@ func main() {
 		if cfg.CrawlMinTier != "" {
 			ccfg.MinTier = cfg.CrawlMinTier
 		}
+		ccfg.Paused = guard.Paused
 		go crawler.New(rc, store, cache, errs, ccfg).Run(riot.Background(ctx))
 	} else {
 		log.Println("crawler: CRAWL_ENABLED=false — ladder taraması kapalı")
@@ -167,6 +175,7 @@ func main() {
 			Ads:        adsSvc,
 			Errs:       errs,
 			Agg:        agg,
+			Sys:        guard,
 			AdminToken: cfg.AdminToken,
 		},
 	}))

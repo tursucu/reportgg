@@ -22,6 +22,7 @@ import (
 	"github.com/tursucu/reportgg/backend/internal/errlog"
 	"github.com/tursucu/reportgg/backend/internal/riot"
 	"github.com/tursucu/reportgg/backend/internal/service"
+	"github.com/tursucu/reportgg/backend/internal/sysmon"
 	"github.com/tursucu/reportgg/backend/internal/storage"
 	"go.mongodb.org/mongo-driver/bson"
 )
@@ -32,6 +33,7 @@ type Resolver struct {
 	Ads        *ads.Service
 	Errs       *errlog.Logger
 	Agg        *aggregate.Service
+	Sys        *sysmon.Guard // disk/RAM göstergesi + ingest bekçisi durumu
 	AdminToken string // boşsa admin API tamamen kapalı
 
 	memo sync.Map // championStats/championDetail yanıt cache'i (kısa TTL)

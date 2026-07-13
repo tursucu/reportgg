@@ -64,6 +64,8 @@ type Config struct {
 	// backfill yeni fetch_timeline kuyruklamaz (2026-07-09: katlama indirmeye
 	// yetişemeyince 65k doc / 9.2GB birikti, disk %94'e vurdu). TL_MAX_BACKLOG.
 	TimelineMaxBacklog int
+	// Disk bekçisi eşiği (%%; DISK_GUARD_PCT, default 85; hysteresis -5).
+	DiskGuardPct float64
 }
 
 // Load reads configuration from the environment, optionally seeding it from a
@@ -112,6 +114,7 @@ func Load() Config {
 		TimelineIngest:     envDefault("TL_INGEST", "on") != "off",
 		TimelineDays:       atoiDefault(envDefault("TL_WINDOW_DAYS", "28"), 28),
 		TimelineMaxBacklog: atoiDefault(envDefault("TL_MAX_BACKLOG", "5000"), 5000),
+		DiskGuardPct:       parseFloat(envDefault("DISK_GUARD_PCT", "85"), 85),
 	}
 }
 

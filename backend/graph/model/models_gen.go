@@ -489,6 +489,18 @@ type Summoner struct {
 	LeagueEntries []*LeagueEntry `json:"leagueEntries"`
 }
 
+// Sunucu kaynak durumu — admin Overview'daki sistem kartı.
+type SystemStatus struct {
+	// Kök dosya sisteminin doluluk yüzdesi.
+	DiskUsedPct float64 `json:"diskUsedPct"`
+	DiskFreeGb  float64 `json:"diskFreeGb"`
+	DiskTotalGb float64 `json:"diskTotalGb"`
+	// Host RAM kullanımı (%). Dev'de (darwin) 0 dönebilir.
+	MemUsedPct float64 `json:"memUsedPct"`
+	// Disk bekçisi arka plan ingest'i duraklatmış mı (kullanıcı akışları sürer).
+	IngestPaused bool `json:"ingestPaused"`
+}
+
 type TeamObjectives struct {
 	TeamID         int  `json:"teamId"`
 	Win            bool `json:"win"`

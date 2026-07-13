@@ -36,6 +36,18 @@ func (r *adminResolver) QueueStats(ctx context.Context, obj *custom.AdminModel) 
 	return &model.QueueStats{Pending: int(pending), Processing: int(processing), Cold: int(cold)}, nil
 }
 
+// SystemStatus is the resolver for the systemStatus field.
+func (r *adminResolver) SystemStatus(ctx context.Context, obj *custom.AdminModel) (*model.SystemStatus, error) {
+	s := r.Sys.Snapshot()
+	return &model.SystemStatus{
+		DiskUsedPct:  s.DiskUsedPct,
+		DiskFreeGb:   s.DiskFreeGB,
+		DiskTotalGb:  s.DiskTotalGB,
+		MemUsedPct:   s.MemUsedPct,
+		IngestPaused: s.IngestPaused,
+	}, nil
+}
+
 // LiveVisitors is the resolver for the liveVisitors field.
 func (r *adminResolver) LiveVisitors(ctx context.Context, obj *custom.AdminModel) (int, error) {
 	return r.An.LiveVisitors(ctx)

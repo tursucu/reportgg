@@ -361,9 +361,23 @@ input AdSlotInput {
 
 # ---- admin (X-Admin-Token başlığı zorunlu) ----
 
+"""Sunucu kaynak durumu — admin Overview'daki sistem kartı."""
+type SystemStatus {
+  """Kök dosya sisteminin doluluk yüzdesi."""
+  diskUsedPct: Float!
+  diskFreeGb: Float!
+  diskTotalGb: Float!
+  """Host RAM kullanımı (%). Dev'de (darwin) 0 dönebilir."""
+  memUsedPct: Float!
+  """Disk bekçisi arka plan ingest'i duraklatmış mı (kullanıcı akışları sürer)."""
+  ingestPaused: Boolean!
+}
+
 type Admin {
   """Kuyruk durumu: bekleyen + işlenmekte + soğuk (crawler) iş sayısı."""
   queueStats: QueueStats!
+  """Disk/RAM doluluğu + ingest bekçisi durumu."""
+  systemStatus: SystemStatus!
   """Şu an sitede olan ziyaretçi (son 2 dakikada sinyal gönderenler)."""
   liveVisitors: Int!
   """Oturum analitiği özeti (son N gün)."""
