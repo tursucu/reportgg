@@ -304,7 +304,11 @@ type Participant struct {
 	// 10. dakika koridor CS farkı (aynı pozisyondaki rakiple, challenges verisinden).
 	CsDiff10 *float64 `json:"csDiff10,omitempty"`
 	// Maç içi performans skoru 1-10 (KDA + hasar payı + KP + görüş bileşimi).
+	//   Skor v2 (phaseScore) varken UI onu tercih eder; bu alan fallback.
 	MvpScore *float64 `json:"mvpScore,omitempty"`
+	// Skor v2: timeline-faz tabanlı ŞEFFAF puan (1-10). Maçın timeline türevi
+	//   (derivedTl, sv≥2) henüz inmemişse null — mvpScore'a düş.
+	PhaseScore *PhaseScore `json:"phaseScore,omitempty"`
 	// Maçın LP etkisi — yalnızca subject için ve ranked kuyruklarda çözülür;
 	//   snapshot serisi maçı tek başına kapsamıyorsa null.
 	Lp *LpChange `json:"lp,omitempty"`
@@ -322,6 +326,22 @@ type PerkCount struct {
 	Perk  int `json:"perk"`
 	Games int `json:"games"`
 	Wins  int `json:"wins"`
+}
+
+// Skor v2 faz kırılımı (1-10). Oynanmamış faz null (20dk biten maçta late yok);
+// kırılım UI'da aynen gösterilir — şeffaflık rakip farkımız.
+type PhaseScore struct {
+	// Laning fazı (0-14dk): koridor altın/xp farkı + erken agresyon/roam +
+	//   hayatta kalma + erken objektif; ağırlıklar role göre.
+	Laning *float64 `json:"laning,omitempty"`
+	// Orta oyun (14-25dk): kill katkısı + ölüm cezası + objektif katkısı.
+	Mid *float64 `json:"mid,omitempty"`
+	// Geç oyun (25dk+): aynı bileşenler + geri dönüş bonusu.
+	Late *float64 `json:"late,omitempty"`
+	// Geri dönüş bonusu (takım 3k+ altın geriden kazandıysa; 0 yerine null).
+	Comeback *float64 `json:"comeback,omitempty"`
+	// Fazların gerçek süreleriyle ağırlıklı toplam.
+	Total float64 `json:"total"`
 }
 
 // Bir oyuncunun bir şampiyondaki alışkanlık build'i (top-players seçimi —

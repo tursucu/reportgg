@@ -23,6 +23,7 @@ const MATCH_FIELDS = `matchId queueId gameDurationSec gameEndTs
   teams{teamId win championKills towerKills inhibitorKills baronKills dragonKills heraldKills}
   participants{${PARTICIPANT_FIELDS}}
   subject{${PARTICIPANT_FIELDS} kp cspm csDiff10 mvpScore
+    phaseScore{laning mid late comeback total}
     lp{diff beforeLp beforeTier beforeRank afterLp afterTier afterRank promoted demoted}}`;
 
 export const GQL_OPS: Record<string, string> = {

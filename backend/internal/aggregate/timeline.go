@@ -23,6 +23,7 @@ import (
 	"log"
 	"runtime"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 
@@ -188,7 +189,9 @@ type tlPartFrame struct {
 		X int `bson:"x"`
 		Y int `bson:"y"`
 	} `bson:"position"`
-	Level int `bson:"level"`
+	Level     int `bson:"level"`
+	TotalGold int `bson:"totalGold"` // skor v2: gd10/gd15 + takım açığı
+	Xp        int `bson:"xp"`        // skor v2: xd10/xd15
 }
 
 type tlEvent struct {
@@ -199,6 +202,15 @@ type tlEvent struct {
 	SkillSlot     int    `bson:"skillSlot"`
 	LevelUpType   string `bson:"levelUpType"`
 	Timestamp     int64  `bson:"timestamp"` // ms, maç başından
+	// Skor v2 olayları (CHAMPION_KILL / ELITE_MONSTER_KILL / BUILDING_KILL /
+	// TURRET_PLATE_DESTROYED).
+	KillerID int   `bson:"killerId"`
+	VictimID int   `bson:"victimId"`
+	Assists  []int `bson:"assistingParticipantIds"`
+	Position struct {
+		X int `bson:"x"`
+		Y int `bson:"y"`
+	} `bson:"position"`
 }
 
 type tlPurchase struct {
@@ -251,6 +263,43 @@ func (s *Service) foldTimeline(ctx context.Context, tl storage.TimelineDoc, matc
 		}
 	}
 
+	// Skor v2 faz özellikleri: pid başına faz-indeksli K/D/A + objektif + roam.
+	// Faz sınırları enrich ile aynı (laning <14dk, mid <25dk, late sonrası).
+	type pFeat struct {
+		k, d, a, ob [4]int // 1..3 faz indeksli
+		rk          int
+	}
+	feats := map[int]*pFeat{}
+	feat := func(pid int) *pFeat {
+		f, ok := feats[pid]
+		if !ok {
+			f = &pFeat{}
+			feats[pid] = f
+		}
+		return f
+	}
+	phaseOf := func(ts int64) int {
+		switch {
+		case ts < 840_000:
+			return 1
+		case ts < 1_500_000:
+			return 2
+		}
+		return 3
+	}
+	// Oyuncunun "kendi koridoru" (roam tespiti): TOP→T, MID→M, BOT+SUP→B.
+	ownLane := func(pid int) byte {
+		switch byPid[pid].TeamPosition {
+		case "TOP":
+			return 'T'
+		case "MIDDLE":
+			return 'M'
+		case "BOTTOM", "UTILITY":
+			return 'B'
+		}
+		return 0 // jungle/bilinmeyen: roam sayılmaz
+	}
+
 	// Olayları katılımcı başına topla.
 	purchases := make(map[int][]tlPurchase) // pid → alımlar (undo işlenmiş)
 	skills := make(map[int][]int)           // pid → seviye sırasıyla slotlar
@@ -276,8 +325,71 @@ func (s *Service) foldTimeline(ctx context.Context, tl storage.TimelineDoc, matc
 				if ev.LevelUpType == "NORMAL" && ev.SkillSlot >= 1 && ev.SkillSlot <= 4 {
 					skills[ev.ParticipantID] = append(skills[ev.ParticipantID], ev.SkillSlot)
 				}
+			case "CHAMPION_KILL":
+				ph := phaseOf(ev.Timestamp)
+				if ev.KillerID > 0 {
+					feat(ev.KillerID).k[ph]++
+				}
+				if ev.VictimID > 0 {
+					feat(ev.VictimID).d[ph]++
+				}
+				for _, aid := range ev.Assists {
+					feat(aid).a[ph]++
+				}
+				// Roam: laning fazında kendi koridoru dışındaki kill/asist.
+				if ph == 1 {
+					zone := laneZone(ev.Position.X, ev.Position.Y)
+					credit := append([]int{}, ev.Assists...)
+					if ev.KillerID > 0 {
+						credit = append(credit, ev.KillerID)
+					}
+					for _, pid := range credit {
+						if l := ownLane(pid); l != 0 && l != zone {
+							feat(pid).rk++
+						}
+					}
+				}
+			case "ELITE_MONSTER_KILL", "BUILDING_KILL", "TURRET_PLATE_DESTROYED":
+				ph := phaseOf(ev.Timestamp)
+				if ev.KillerID > 0 {
+					feat(ev.KillerID).ob[ph]++
+				}
+				for _, aid := range ev.Assists {
+					feat(aid).ob[ph]++
+				}
 			}
 		}
+	}
+
+	// Dakika frame'lerinden altın/xp anlık görüntüleri (10/15 dk; 10dk'dan kısa
+	// maçta son frame) + takımın en büyük toplam altın açığı (geri dönüş ölçüsü).
+	var fr10, fr15 map[string]tlPartFrame
+	teamDefMax := map[int]int{}
+	for _, fr := range t.Info.Frames {
+		if len(fr.ParticipantFrames) == 0 {
+			continue
+		}
+		if fr10 == nil && fr.Timestamp >= 600_000 {
+			fr10 = fr.ParticipantFrames
+		}
+		if fr15 == nil && fr.Timestamp >= 900_000 {
+			fr15 = fr.ParticipantFrames
+		}
+		gold := map[int]int{}
+		for key, pf := range fr.ParticipantFrames {
+			pid, _ := strconv.Atoi(key)
+			if p, ok := byPid[pid]; ok {
+				gold[p.TeamID] += pf.TotalGold
+			}
+		}
+		for _, pair := range [2][2]int{{100, 200}, {200, 100}} {
+			if def := gold[pair[1]] - gold[pair[0]]; def > teamDefMax[pair[0]] {
+				teamDefMax[pair[0]] = def
+			}
+		}
+	}
+	if fr10 == nil && len(t.Info.Frames) > 0 {
+		fr10 = t.Info.Frames[len(t.Info.Frames)-1].ParticipantFrames
 	}
 
 	pInc := func(id, field string, by int64) {
@@ -435,6 +547,56 @@ func (s *Service) foldTimeline(ctx context.Context, tl storage.TimelineDoc, matc
 				perPlayer["route"] = route
 			}
 		}
+		// Skor v2 özellik bloğu (enrich.TlFeatures ile aynı bson anahtarları;
+		// sıfır değerler yazılmaz — okumada zaten sıfır çözülür).
+		perPlayer["sv"] = 2
+		setNZ := func(k string, v int) {
+			if v != 0 {
+				perPlayer[k] = v
+			}
+		}
+		if ft := feats[pid]; ft != nil {
+			setNZ("k1", ft.k[1])
+			setNZ("d1", ft.d[1])
+			setNZ("a1", ft.a[1])
+			setNZ("k2", ft.k[2])
+			setNZ("d2", ft.d[2])
+			setNZ("a2", ft.a[2])
+			setNZ("k3", ft.k[3])
+			setNZ("d3", ft.d[3])
+			setNZ("a3", ft.a[3])
+			setNZ("ob1", ft.ob[1])
+			setNZ("ob2", ft.ob[2])
+			setNZ("ob3", ft.ob[3])
+			setNZ("rk", ft.rk)
+		}
+		setNZ("td", teamDefMax[p.TeamID])
+		// Koridor rakibi: karşı takımda aynı teamPosition. Çözülürse gd/xd
+		// farkları frame anlık görüntülerinden.
+		if role != "UNKNOWN" && tlPid > 0 && fr10 != nil {
+			for _, opp := range m.Info.Participants {
+				if opp.TeamID == p.TeamID || opp.TeamPosition != p.TeamPosition {
+					continue
+				}
+				oppPid := pidOf[opp.PUUID]
+				own, okA := fr10[strconv.Itoa(tlPid)]
+				their, okB := fr10[strconv.Itoa(oppPid)]
+				if oppPid > 0 && okA && okB {
+					perPlayer["lok"] = true
+					setNZ("gd10", own.TotalGold-their.TotalGold)
+					setNZ("xd10", own.Xp-their.Xp)
+					if fr15 != nil {
+						if o15, ok := fr15[strconv.Itoa(tlPid)]; ok {
+							if t15, ok := fr15[strconv.Itoa(oppPid)]; ok {
+								setNZ("gd15", o15.TotalGold-t15.TotalGold)
+								setNZ("xd15", o15.Xp-t15.Xp)
+							}
+						}
+					}
+				}
+				break
+			}
+		}
 		if len(perPlayer) > 0 && p.PUUID != "" {
 			embed[p.PUUID] = perPlayer
 		}
@@ -501,6 +663,34 @@ func absInt(v int) int {
 		return -v
 	}
 	return v
+}
+
+// laneZone classifies a map point into a lane corridor (roam tespiti —
+// jungleTrace'in aynadan farklı: taraf-bağımsız, koridor yolu esaslı).
+// Üst koridor sol+üst kenar boyunca koşar (x küçük VEYA y büyük), alt koridor
+// tersi, orta çapraz bant. Hiçbirine 2000 birimden yakın değilse orman/nehir.
+func laneZone(x, y int) byte {
+	dTop := minInt(x, 14800-y)
+	dBot := minInt(y, 14800-x)
+	dMid := absInt(x-y) * 10 / 14 // çaprazın dik uzaklığı ≈ |x-y|/√2
+	best, zone := dTop, byte('T')
+	if dBot < best {
+		best, zone = dBot, 'B'
+	}
+	if dMid < best {
+		best, zone = dMid, 'M'
+	}
+	if best > 2000 {
+		return 'J'
+	}
+	return zone
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 // PlayerBuild is one player's habitual setup on a champion, derived on demand

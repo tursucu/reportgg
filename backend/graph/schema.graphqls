@@ -53,11 +53,31 @@ type Participant {
   cspm: Float!
   """10. dakika koridor CS farkı (aynı pozisyondaki rakiple, challenges verisinden)."""
   csDiff10: Float
-  """Maç içi performans skoru 1-10 (KDA + hasar payı + KP + görüş bileşimi)."""
+  """Maç içi performans skoru 1-10 (KDA + hasar payı + KP + görüş bileşimi).
+  Skor v2 (phaseScore) varken UI onu tercih eder; bu alan fallback."""
   mvpScore: Float
+  """Skor v2: timeline-faz tabanlı ŞEFFAF puan (1-10). Maçın timeline türevi
+  (derivedTl, sv≥2) henüz inmemişse null — mvpScore'a düş."""
+  phaseScore: PhaseScore
   """Maçın LP etkisi — yalnızca subject için ve ranked kuyruklarda çözülür;
   snapshot serisi maçı tek başına kapsamıyorsa null."""
   lp: LpChange
+}
+
+"""Skor v2 faz kırılımı (1-10). Oynanmamış faz null (20dk biten maçta late yok);
+kırılım UI'da aynen gösterilir — şeffaflık rakip farkımız."""
+type PhaseScore {
+  """Laning fazı (0-14dk): koridor altın/xp farkı + erken agresyon/roam +
+  hayatta kalma + erken objektif; ağırlıklar role göre."""
+  laning: Float
+  """Orta oyun (14-25dk): kill katkısı + ölüm cezası + objektif katkısı."""
+  mid: Float
+  """Geç oyun (25dk+): aynı bileşenler + geri dönüş bonusu."""
+  late: Float
+  """Geri dönüş bonusu (takım 3k+ altın geriden kazandıysa; 0 yerine null)."""
+  comeback: Float
+  """Fazların gerçek süreleriyle ağırlıklı toplam."""
+  total: Float!
 }
 
 """Bir maçın oyuncuya LP etkisi (lp_snapshots serisinden bir kez çözülür, maça gömülür)."""

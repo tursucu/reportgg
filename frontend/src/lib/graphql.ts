@@ -117,7 +117,19 @@ export interface Participant {
   cspm?: number;
   csDiff10?: number | null;
   mvpScore?: number | null;
+  /** Skor v2: timeline-faz kırılımlı puan; timeline türevi inmemişse null. */
+  phaseScore?: PhaseScore | null;
   lp?: LpChange | null;
+}
+
+/** Skor v2 faz kırılımı (1-10) — oynanmamış faz null. */
+export interface PhaseScore {
+  laning?: number | null;
+  mid?: number | null;
+  late?: number | null;
+  /** Geri dönüş bonusu (yalnız 3k+ geriden kazanılan maçta). */
+  comeback?: number | null;
+  total: number;
 }
 
 export interface TeamObjectives {

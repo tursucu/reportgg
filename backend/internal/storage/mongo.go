@@ -97,6 +97,9 @@ type DerivedTlBlock struct {
 	CoreSec int64  `bson:"coreSec,omitempty"`
 	L4      int64  `bson:"l4,omitempty"`
 	Route   string `bson:"route,omitempty"`
+	// Skor v2 faz özellikleri (sv=2 işaretli bloklarda dolu; eski kayıtlarda
+	// yok → PhaseScoresFor nil döner, okuyucu mvpScore'a düşer).
+	enrich.TlFeatures `bson:",inline"`
 }
 
 // RankAt is a participant's rank near match time (scoreboard display).

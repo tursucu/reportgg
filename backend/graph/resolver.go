@@ -688,6 +688,18 @@ func toModelMatch(doc storage.MatchDoc, subjectPuuid string) (*model.Match, erro
 			CsDiff10:          csDiff10,
 			MvpScore:          mvpScore,
 		}
+		// Skor v2: timeline türevi inmişse (derivedTl sv≥2) faz kırılımlı
+		// puan; formül yalnız enrich'te yaşar. Yoksa alan null → UI mvpScore'a düşer.
+		if dtl, ok := doc.DerivedTl[pp.PUUID]; ok {
+			if ps := enrich.PhaseScoresFor(dtl.TlFeatures, pp.TeamPosition, pp.Win, p.Info.GameDuration); ps != nil {
+				m := &model.PhaseScore{Laning: ps.Laning, Mid: ps.Mid, Late: ps.Late, Total: ps.Total}
+				if ps.Comeback > 0 {
+					cb := ps.Comeback
+					m.Comeback = &cb
+				}
+				parts[i].PhaseScore = m
+			}
+		}
 		if subjectPuuid != "" && pp.PUUID == subjectPuuid {
 			subject = parts[i]
 		}

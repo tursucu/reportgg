@@ -2,7 +2,13 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { op, type Match, type Participant, type ParticipantRank } from "@/lib/graphql";
+import {
+  op,
+  type Match,
+  type Participant,
+  type ParticipantRank,
+  type PhaseScore,
+} from "@/lib/graphql";
 import { usePrefs } from "@/lib/prefs";
 import {
   championIcon,
@@ -29,6 +35,25 @@ import type { TeamObjectives } from "@/lib/graphql";
 function kdaRatio(p: Participant): string {
   const r = (p.kills + p.assists) / Math.max(1, p.deaths);
   return p.deaths === 0 ? "Perfect" : r.toFixed(2);
+}
+
+// Skor v2 rozet rengi: 1-10 ölçeğinde bantlar (accent = olağanüstü maç).
+function scoreColor(v: number): string {
+  if (v >= 8) return "#BC5A3C";
+  if (v >= 6) return "var(--win)";
+  if (v >= 4) return "var(--sub)";
+  return "var(--loss)";
+}
+
+// Faz kırılımı tooltip metni — şeffaflık farkımız: puanın NEDEN o olduğu
+// fazlarıyla gösterilir ("Laning 7.2 · Mid 5.8 · Late 8.1").
+function phaseBreakdown(ps: PhaseScore, L: Record<string, string>): string {
+  const parts: string[] = [];
+  if (ps.laning != null) parts.push(`${L.scoreLaning} ${ps.laning.toFixed(1)}`);
+  if (ps.mid != null) parts.push(`${L.scoreMid} ${ps.mid.toFixed(1)}`);
+  if (ps.late != null) parts.push(`${L.scoreLate} ${ps.late.toFixed(1)}`);
+  if (ps.comeback) parts.push(`${L.scoreComeback} +${ps.comeback.toFixed(1)}`);
+  return parts.join(" · ");
 }
 
 // Objective glyphs from the prototype (stroke paths, 16x16 viewBox).
@@ -433,6 +458,34 @@ export default function MatchCard({
           <div style={{ fontSize: 11.5, color: "var(--faint)", marginTop: 2 }}>
             {kdaRatio(me)} KDA
           </div>
+          {/* Skor v2: faz kırılımlı şeffaf puan — kırılım hover'da. Timeline
+              türevi inmemiş eski maçta rozet çıkmaz (mvpScore'a düşmüyoruz:
+              iki farklı ölçeği aynı rozette karıştırmamak bilinçli karar). */}
+          {me.phaseScore && (
+            <div
+              {...tipHandlers(phaseBreakdown(me.phaseScore, L))}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                marginTop: 4,
+                padding: "1px 7px",
+                borderRadius: 999,
+                fontSize: 10.5,
+                fontWeight: 800,
+                letterSpacing: ".02em",
+                cursor: "default",
+                color: scoreColor(me.phaseScore.total),
+                background: "var(--t05)",
+                border: `1px solid ${scoreColor(me.phaseScore.total)}44`,
+              }}
+            >
+              {me.phaseScore.total.toFixed(1)}
+              <span style={{ fontWeight: 600, color: "var(--faint)" }}>
+                {L.scoreLabel}
+              </span>
+            </div>
+          )}
         </div>
         <div
           className="match-sub"

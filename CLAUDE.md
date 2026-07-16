@@ -535,6 +535,42 @@ cepheler: zayıf rekabetli diller (TR/VI/TH/PL facet sayfaları), tazelik
 backlog #13 + skor v2 #4). Topluluk dağıtımı (Reddit/Discord'da veri
 hikâyeleri) SEO'dan önce gelir.
 
+## Skor v2 — timeline-faz tabanlı ŞEFFAF puan (2026-07-16, roadmap #4 ✅)
+
+Rakip farkının merkezi: op.gg'nin kapalı kutusu yerine faz kırılımı gösterilen
+puan. Uçtan uca doğrulandı (DK Nevid#동두천왕, kr — rozet + tooltip preview'da).
+
+- **Özellik çıkarımı** (`internal/aggregate/timeline.go`, foldTimeline): ham
+  timeline silinmeden önce her katılımcının `derivedTl` bloğuna skor v2
+  özellikleri gömülür (`sv:2` işaretli): koridor rakibine karşı `gd10/xd10/
+  gd15/xd15` (dakika frame'lerinden; rakip = karşı takımda aynı teamPosition,
+  çözülürse `lok:true`), faz başına `k1-3/d1-3/a1-3` (CHAMPION_KILL),
+  objektif katkısı `ob1-3` (ELITE_MONSTER/BUILDING/TURRET_PLATE'te killer|
+  asist), `rk` (laning'de kendi koridoru dışı kill/asist — laneZone
+  sınıflaması, testli), `td` (takımın maç içi en büyük altın açığı).
+  Sıfır değerler yazılmaz (omitempty simetrisi).
+- **Formül TEK yerde:** `internal/enrich/score.go` `PhaseScoresFor(features,
+  role, win, durSec)` → laning (0-14dk) / mid (14-25) / late (25+) her biri
+  1-10; bileşenler faz başına diff/agresyon/hayatta-kalma/objektif, ağırlıklar
+  rol sınıfına göre (LANER/JUNGLE/UTILITY tabloları). Geri dönüş bonusu:
+  kazanılan maçta td≥3k → son faza +1.5×min(1,td/8k). Total = fazların GERÇEK
+  süreleriyle ağırlıklı ortalama. 8 testli (`score_test.go`); ağırlık ayarı
+  yalnız bu dosyada yapılır.
+- **Okuma yolu:** `Participant.phaseScore{laning,mid,late,comeback,total}`
+  (GraphQL PhaseScore tipi; resolver toModelMatch doc.DerivedTl sv≥2 ise
+  hesaplar, yoksa null → UI mvpScore'a düşmez, rozeti hiç göstermez — iki
+  ölçeği karıştırmama kararı). `storage.DerivedTlBlock` artık
+  `enrich.TlFeatures`'ı inline gömer.
+- **UI:** MatchCard KDA kolonunda renk bantlı "N.N Skor" rozeti (≥8 accent,
+  ≥6 win, ≥4 sub, <4 loss); hover tooltip faz kırılımı: "Koridor 6.1 · Orta
+  oyun 8.7 · Geç oyun 5.9 (· Geri dönüş +1.2)". i18n anahtarları scoreLabel/
+  scoreLaning/scoreMid/scoreLate/scoreComeback (en+tr; 12 dil EN'e düşer).
+- **Geriye dönük doldurma:** eski maçların derivedTl'inde sv yok → skor null.
+  İstenirse desen bilinen reset: timeline türev alanlarını unset + tla/tlq
+  false → yeniden indirme (Riot bütçesi maç başına +1 istek). Yeni katlanan
+  her timeline skoru otomatik taşır. derivedTl doc kökünde — kompaksiyon
+  `data`'yı budar, skoru ETKİLEMEZ.
+
 ## Sıradaki işler (öncelik sırasıyla)
 
 ~~1. Eski maç kompaksiyonu~~ ✅ 2026-07-08: `internal/compact`, 310k maç işlendi,
@@ -545,19 +581,10 @@ hikâyeleri) SEO'dan önce gelir.
    taradığı her kimliksiz oyuncuyu kuyruklar (yalnız top-100 değil, tüm ladder
    zamanla çözülür); E2E doğrulandı (kr #1 "Calix"). Dolum, crawler+drain açık
    olduğunda doğal olarak ilerler.
-4. **Skor v2 — timeline-faz tabanlı puanlama (rakip farkının merkezi; kullanıcı
-   vizyonu: op.gg/mobalytics'ten İYİ olmak, kopyalamak değil).** Mevcut skor
-   maç-sonu istatistik karışımı (KDA %35 + hasar payı %30 + KP %20 + görüş %15,
-   1-10). v2 planı: ingestion'da timeline'dan oyuncu başına kompakt özellik
-   bloğu çıkar (`derivedTl`): goldDiff@10/@15, xpDiff@10/@15, erken ölümler,
-   koridor-dışı kill/asist (roam), objektif anı katkısı, geri dönüş ağırlığı.
-   Skor = faz ağırlıklı (laning 0-14 / mid 14-25 / late) × rol matrisi (destek:
-   vision+KP↑ dmg↓; orman: objektif↑). ŞEFFAFLIK farkı: UI'da faz kırılımı
-   göster ("Laning 7.2 · Mid 5.8 · Late 8.1") — rakiplerin yapmadığı şey.
-   Maliyet: timeline maç başına +1 istek (bütçe yarıya iner) → kademeli: önce
-   ziyaret edilen profillerin maçlarına, prod'da bütçe doluluğuna göre cold
-   pipeline'a. Ham timeline TTL'le uçar, derivedTl kalır (kompaksiyon
-   whitelist'ine de eklenmeli!). Formül tek yerde (enrich) yaşamaya devam eder.
+~~4. Skor v2 — timeline-faz tabanlı puanlama~~ ✅ 2026-07-16 (v1 canlı kod
+   tabanında; detay aşağıda "Skor v2" bölümünde). Kalan: eski maçlara geriye
+   dönük skor için tla/tlq reset + timeline yeniden indirme kararı (Riot
+   bütçesi; yeni inen maçlar zaten skorlu doğar).
 5. Profil okuma yolu stale-while-revalidate: 30dk'dan bayat profilde eskiyi hemen
    dön, Riot tazelemesini arka plana at. (Maç backfill'i artık her profil
    yenilemesinde otomatik + asenkron kuyruklanıyor — 2026-07-08.)

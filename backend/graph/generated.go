@@ -297,6 +297,7 @@ type ComplexityRoot struct {
 		Kp                func(childComplexity int) int
 		Lp                func(childComplexity int) int
 		MvpScore          func(childComplexity int) int
+		PhaseScore        func(childComplexity int) int
 		Puuid             func(childComplexity int) int
 		Spell1Id          func(childComplexity int) int
 		Spell2Id          func(childComplexity int) int
@@ -320,6 +321,14 @@ type ComplexityRoot struct {
 		Games func(childComplexity int) int
 		Perk  func(childComplexity int) int
 		Wins  func(childComplexity int) int
+	}
+
+	PhaseScore struct {
+		Comeback func(childComplexity int) int
+		Laning   func(childComplexity int) int
+		Late     func(childComplexity int) int
+		Mid      func(childComplexity int) int
+		Total    func(childComplexity int) int
 	}
 
 	Player struct {
@@ -1735,6 +1744,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Participant.MvpScore(childComplexity), true
+	case "Participant.phaseScore":
+		if e.ComplexityRoot.Participant.PhaseScore == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Participant.PhaseScore(childComplexity), true
 	case "Participant.puuid":
 		if e.ComplexityRoot.Participant.Puuid == nil {
 			break
@@ -1839,6 +1854,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PerkCount.Wins(childComplexity), true
+
+	case "PhaseScore.comeback":
+		if e.ComplexityRoot.PhaseScore.Comeback == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PhaseScore.Comeback(childComplexity), true
+	case "PhaseScore.laning":
+		if e.ComplexityRoot.PhaseScore.Laning == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PhaseScore.Laning(childComplexity), true
+	case "PhaseScore.late":
+		if e.ComplexityRoot.PhaseScore.Late == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PhaseScore.Late(childComplexity), true
+	case "PhaseScore.mid":
+		if e.ComplexityRoot.PhaseScore.Mid == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PhaseScore.Mid(childComplexity), true
+	case "PhaseScore.total":
+		if e.ComplexityRoot.PhaseScore.Total == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PhaseScore.Total(childComplexity), true
 
 	case "Player.activity":
 		if e.ComplexityRoot.Player.Activity == nil {
@@ -3345,6 +3391,8 @@ func (ec *executionContext) childFields_Participant(ctx context.Context, field g
 		return ec.fieldContext_Participant_csDiff10(ctx, field)
 	case "mvpScore":
 		return ec.fieldContext_Participant_mvpScore(ctx, field)
+	case "phaseScore":
+		return ec.fieldContext_Participant_phaseScore(ctx, field)
 	case "lp":
 		return ec.fieldContext_Participant_lp(ctx, field)
 	}
@@ -3375,6 +3423,22 @@ func (ec *executionContext) childFields_PerkCount(ctx context.Context, field gra
 		return ec.fieldContext_PerkCount_wins(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type PerkCount", field.Name)
+}
+
+func (ec *executionContext) childFields_PhaseScore(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "laning":
+		return ec.fieldContext_PhaseScore_laning(ctx, field)
+	case "mid":
+		return ec.fieldContext_PhaseScore_mid(ctx, field)
+	case "late":
+		return ec.fieldContext_PhaseScore_late(ctx, field)
+	case "comeback":
+		return ec.fieldContext_PhaseScore_comeback(ctx, field)
+	case "total":
+		return ec.fieldContext_PhaseScore_total(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type PhaseScore", field.Name)
 }
 
 func (ec *executionContext) childFields_Player(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -9327,6 +9391,38 @@ func (ec *executionContext) fieldContext_Participant_mvpScore(_ context.Context,
 	return graphql.NewScalarFieldContext("Participant", field, false, false, errors.New("field of type Float does not have child fields"))
 }
 
+func (ec *executionContext) _Participant_phaseScore(ctx context.Context, field graphql.CollectedField, obj *model.Participant) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Participant_phaseScore(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PhaseScore, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.PhaseScore) graphql.Marshaler {
+			return ec.marshalOPhaseScore2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐPhaseScore(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Participant_phaseScore(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Participant",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PhaseScore(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Participant_lp(ctx context.Context, field graphql.CollectedField, obj *model.Participant) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -9518,6 +9614,121 @@ func (ec *executionContext) _PerkCount_wins(ctx context.Context, field graphql.C
 }
 func (ec *executionContext) fieldContext_PerkCount_wins(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("PerkCount", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _PhaseScore_laning(ctx context.Context, field graphql.CollectedField, obj *model.PhaseScore) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PhaseScore_laning(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Laning, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *float64) graphql.Marshaler {
+			return ec.marshalOFloat2ᚖfloat64(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PhaseScore_laning(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PhaseScore", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _PhaseScore_mid(ctx context.Context, field graphql.CollectedField, obj *model.PhaseScore) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PhaseScore_mid(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Mid, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *float64) graphql.Marshaler {
+			return ec.marshalOFloat2ᚖfloat64(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PhaseScore_mid(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PhaseScore", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _PhaseScore_late(ctx context.Context, field graphql.CollectedField, obj *model.PhaseScore) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PhaseScore_late(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Late, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *float64) graphql.Marshaler {
+			return ec.marshalOFloat2ᚖfloat64(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PhaseScore_late(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PhaseScore", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _PhaseScore_comeback(ctx context.Context, field graphql.CollectedField, obj *model.PhaseScore) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PhaseScore_comeback(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Comeback, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *float64) graphql.Marshaler {
+			return ec.marshalOFloat2ᚖfloat64(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PhaseScore_comeback(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PhaseScore", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _PhaseScore_total(ctx context.Context, field graphql.CollectedField, obj *model.PhaseScore) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PhaseScore_total(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Total, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PhaseScore_total(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PhaseScore", field, false, false, errors.New("field of type Float does not have child fields"))
 }
 
 func (ec *executionContext) _Player_profile(ctx context.Context, field graphql.CollectedField, obj *custom.PlayerModel) (ret graphql.Marshaler) {
@@ -16398,6 +16609,11 @@ func (ec *executionContext) _Participant(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
+		case "phaseScore":
+			out.Values[i] = ec._Participant_phaseScore(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "lp":
 			out.Values[i] = ec._Participant_lp(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
@@ -16501,6 +16717,64 @@ func (ec *executionContext) _PerkCount(ctx context.Context, sel ast.SelectionSet
 			}
 		case "wins":
 			out.Values[i] = ec._PerkCount_wins(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var phaseScoreImplementors = []string{"PhaseScore"}
+
+func (ec *executionContext) _PhaseScore(ctx context.Context, sel ast.SelectionSet, obj *model.PhaseScore) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, phaseScoreImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("PhaseScore")
+		case "laning":
+			out.Values[i] = ec._PhaseScore_laning(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "mid":
+			out.Values[i] = ec._PhaseScore_mid(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "late":
+			out.Values[i] = ec._PhaseScore_late(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "comeback":
+			out.Values[i] = ec._PhaseScore_comeback(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "total":
+			out.Values[i] = ec._PhaseScore_total(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -20009,6 +20283,13 @@ func (ec *executionContext) marshalOParticipant2ᚖgithubᚗcomᚋtursucuᚋrepo
 		return graphql.Null
 	}
 	return ec._Participant(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOPhaseScore2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐPhaseScore(ctx context.Context, sel ast.SelectionSet, v *model.PhaseScore) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._PhaseScore(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOPlayer2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋcustomᚐPlayerModel(ctx context.Context, sel ast.SelectionSet, v *custom.PlayerModel) graphql.Marshaler {
