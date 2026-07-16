@@ -457,7 +457,19 @@ OG/twitter + BreadcrumbList JSON-LD; champions/tiers/leaderboard'da canonical.
 rozeti, lastMeta expand + grubu-JSON-kopyala. `lib/adminApi.ts` (:8081 + X-Admin-Token).
 Nav ve AnalyticsBeacon `/admin`'de devre dışı. Console token'ları globals.css'te `--rlc-*`.
 
-## Oturum durumu (2026-07-12 — SİTE CANLIDA; yeni oturuma devir)
+## Oturum durumu (2026-07-13 — SİTE CANLIDA; yeni oturuma devir)
+
+**Disk bekçisi CANLIDA (2026-07-13, backlog Faz-0 ✅):** `internal/sysmon`
+(Statfs + /proc/meminfo; Guard 30sn örnekler, DISK_GUARD_PCT=85 default,
+hysteresis -5). Dolulukta YALNIZ arka plan toplu ingest durur (crawler
+cycle'ları [ccfg.Paused], bölgesel cold/seed worker'ları ve tl backfill
+[Service.backgroundHold]); kullanıcı akışları + interaktif kuyruk +
+agregasyon + kompaksiyon + timeline katla-sil HİÇ durmaz (kullanıcı kararı).
+Admin GraphQL `admin.systemStatus` (gqlgen generate temiz geçti: 40→41
+fonksiyon) + kontrol Overview'da disk/RAM barları (%70 sarı, %85 kırmızı)
+ve "⏸ ingest duraklatıldı" rozeti. Canlıda doğrulandı: disk %35, RAM %78
+(CX23 4GB — büyük sunucu gerekçesi, izlemede). Sunucu durumu tek komut:
+`ssh root@49.12.198.104 "df -h / && free -h"`.
 
 **🚀 https://report.gg YAYINDA** (2026-07-11 canlıya alındı, uçtan uca doğrulanmış):
 - **Sunucu:** Hetzner CX23, `root@49.12.198.104` — SSH anahtarı
