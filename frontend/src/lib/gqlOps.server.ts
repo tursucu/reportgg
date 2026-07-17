@@ -27,6 +27,11 @@ const MATCH_FIELDS = `matchId queueId gameDurationSec gameEndTs
     lp{diff beforeLp beforeTier beforeRank afterLp afterTier afterRank promoted demoted}}`;
 
 export const GQL_OPS: Record<string, string> = {
+  // Sitemap champions-vs.xml + vs sayfası iç linkleri: yüksek örneklemli çiftler.
+  matchupPairs: `query($min:Int!,$per:Int!){
+    matchupPairs(minGames:$min,perChamp:$per){champion opponent games}
+  }`,
+
   // Profil ilk yükü: sunucu bileşeni (SSR/SEO) doğrudan bu gövdeyle çağırır.
   playerBootstrap: `query($g:String!,$t:String!,$r:String!,$top:Int!){
     player(gameName:$g,tagLine:$t,region:$r){

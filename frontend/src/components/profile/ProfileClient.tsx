@@ -355,16 +355,17 @@ export default function ProfileClient({
         />
         <div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-            <span
+            <h1
               style={{
                 fontFamily: "var(--font-lora), serif",
                 fontSize: 27,
                 fontWeight: 600,
                 letterSpacing: "-.01em",
+                margin: 0,
               }}
             >
               {summoner.gameName}
-            </span>
+            </h1>
             <span style={{ fontSize: 15, color: "var(--faint)", fontWeight: 600 }}>
               #{summoner.tagLine}
             </span>

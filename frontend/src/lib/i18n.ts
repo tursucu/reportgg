@@ -91,6 +91,21 @@ const en = {
   scoreMid: "Mid game",
   scoreLate: "Late game",
   scoreComeback: "Comeback",
+  vsSubtitle: "Matchup statistics · Patch {patch}",
+  vsVerdictWin: "{name} is favored",
+  vsVerdictEven: "Even matchup",
+  vsWinrateVs: "win rate vs {opp}",
+  vsByRole: "By role",
+  vsSeasonRow: "This patch: {wr}% WR · {pr}% pick · {games} games",
+  vsOther: "Other {name} matchups",
+  vsFullBuild: "{name} build & runes",
+  vsCountersLink: "All {name} counters",
+  vsTipFav:
+    "{name} wins {wr}% of {games} analyzed games against {opp} in {role}. A comfortable matchup — play your standard game and press the advantage in lane.",
+  vsTipUnfav:
+    "{name} wins only {wr}% of {games} analyzed games against {opp} in {role}. Respect the lane: trade carefully, track the enemy jungler and play for scaling.",
+  vsTipEven:
+    "{name} vs {opp} is a skill matchup: {wr}% win rate over {games} games in {role}. Small leads decide it — win the first trades and control the wave.",
   tabOverview: "Overview",
   sbScore: "Score",
   sbKda: "KDA",
@@ -377,6 +392,21 @@ const tr: Strings = {
   scoreMid: "Orta oyun",
   scoreLate: "Geç oyun",
   scoreComeback: "Geri dönüş",
+  vsSubtitle: "Eşleşme istatistikleri · Yama {patch}",
+  vsVerdictWin: "{name} avantajlı",
+  vsVerdictEven: "Dengeli eşleşme",
+  vsWinrateVs: "{opp} karşısında kazanma oranı",
+  vsByRole: "Role göre",
+  vsSeasonRow: "Bu yama: %{wr} KO · %{pr} seçim · {games} maç",
+  vsOther: "Diğer {name} eşleşmeleri",
+  vsFullBuild: "{name} build ve rünleri",
+  vsCountersLink: "Tüm {name} counterları",
+  vsTipFav:
+    "{name}, {role} pozisyonunda {opp} karşısında analiz edilen {games} maçın %{wr}'sini kazanıyor. Rahat bir eşleşme — standart oyununu oyna ve koridor avantajını büyüt.",
+  vsTipUnfav:
+    "{name}, {role} pozisyonunda {opp} karşısında {games} maçta yalnızca %{wr} kazanıyor. Koridora saygı duy: dikkatli takasla, rakip ormancıyı takip et ve geç oyuna oyna.",
+  vsTipEven:
+    "{name} vs {opp} bir beceri eşleşmesi: {role} pozisyonunda {games} maçta %{wr} kazanma oranı. Küçük avantajlar belirleyici — ilk takasları kazan ve dalgayı kontrol et.",
   tabOverview: "Genel Bakış",
   sbScore: "Skor",
   sbKda: "KDA",

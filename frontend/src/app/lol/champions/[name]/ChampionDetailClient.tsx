@@ -827,9 +827,9 @@ export default function ChampionDetailClient({
         />
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span className="serif" style={{ fontSize: 30, letterSpacing: "-.01em" }}>
+            <h1 className="serif" style={{ fontSize: 30, letterSpacing: "-.01em", margin: 0 }}>
               {displayName}
-            </span>
+            </h1>
             {band && (
               <span
                 style={{
@@ -2197,7 +2197,7 @@ export default function ChampionDetailClient({
                   {ov.champs.map((oc) => (
                     <Link
                       key={`${oc.opponent}-${oc.role}`}
-                      href={`/lol/champions/${oc.opponent}`}
+                      href={`/lol/champions/${champId}/vs/${oc.opponent}`}
                       style={{
                         display: "flex",
                         flexDirection: "column",
@@ -2268,7 +2268,7 @@ export default function ChampionDetailClient({
                       return (
                         <Link
                           key={`${mu.opponent}-${mu.role}`}
-                          href={`/lol/champions/${mu.opponent}`}
+                          href={`/lol/champions/${champId}/vs/${mu.opponent}`}
                           style={{ display: "flex", alignItems: "center", gap: 11, color: "inherit", textDecoration: "none" }}
                         >
                           <div

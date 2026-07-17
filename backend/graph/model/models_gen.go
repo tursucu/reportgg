@@ -248,6 +248,13 @@ type MatchPage struct {
 	HasNext bool     `json:"hasNext"`
 }
 
+// Sitemap/iç link envanteri: şampiyon-rakip çifti (roller birleşik örneklem).
+type MatchupPair struct {
+	Champion string `json:"champion"`
+	Opponent string `json:"opponent"`
+	Games    int    `json:"games"`
+}
+
 type MatchupStat struct {
 	Opponent string  `json:"opponent"`
 	Role     string  `json:"role"`

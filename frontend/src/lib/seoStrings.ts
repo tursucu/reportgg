@@ -14,6 +14,9 @@ export interface SeoSet {
   items_d: string;
   skills_t: string;
   skills_d: string;
+  /** "X vs Y" matchup sayfası — ekstra placeholder: {opp}=rakip. */
+  vs_t: string;
+  vs_d: string;
 }
 
 const en: SeoSet = {
@@ -27,6 +30,8 @@ const en: SeoSet = {
   items_d: "Best {name} items for patch {patch}: starters, core build order, situational items and 4th/5th/6th item options with real purchase timings.",
   skills_t: "{name} Skill Order — Ability Leveling Guide — LoL {patch} | report.gg",
   skills_d: "Best {name} skill order for patch {patch}: level-by-level ability matrix and max order (Q/W/E) with win rates from {games} matches.",
+  vs_t: "{name} vs {opp} — Who Wins? Matchup Stats — LoL {patch} | report.gg",
+  vs_d: "{name} vs {opp} matchup stats for patch {patch}: {name} wins {wr}% of {games} analyzed games. Lane tips, build and runes for the matchup.",
 };
 
 export const SEO: Record<string, SeoSet> = {
@@ -42,6 +47,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "Yama {patch} için en iyi {name} eşyaları: başlangıç, çekirdek build sırası, durumsal itemler ve 4./5./6. eşya seçenekleri — gerçek alım zamanlamalarıyla.",
     skills_t: "{name} Yetenek Sırası — Skill Order Rehberi — LoL {patch} | report.gg",
     skills_d: "Yama {patch} için en iyi {name} yetenek sırası: seviye seviye matris ve max sırası (Q/W/E), {games} maçtan kazanma oranlarıyla.",
+    vs_t: "{name} vs {opp} — Kim Kazanır? Eşleşme İstatistikleri — LoL {patch} | report.gg",
+    vs_d: "Yama {patch} {name} vs {opp} eşleşmesi: {games} analiz edilen maçta {name} %{wr} kazanıyor. Koridor ipuçları, build ve rünler.",
   },
   ko: {
     build_t: "{name} 빌드, 룬, 카운터 — LoL {patch} | report.gg",
@@ -54,6 +61,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "패치 {patch} 최고의 {name} 아이템: 시작 아이템, 코어 빌드 순서, 상황별 아이템과 4/5/6번째 아이템 — 실제 구매 타이밍 포함.",
     skills_t: "{name} 스킬 순서 — 스킬 마스터 가이드 — LoL {patch} | report.gg",
     skills_d: "패치 {patch} 최고의 {name} 스킬 순서: 레벨별 스킬 매트릭스와 선마 순서(Q/W/E), {games} 게임 승률 기준.",
+    vs_t: "{name} vs {opp} — 상대 전적과 매치업 통계 — LoL {patch} | report.gg",
+    vs_d: "패치 {patch} {name} vs {opp} 매치업: 분석된 {games} 게임에서 {name} 승률 {wr}%. 라인전 팁, 빌드와 룬.",
   },
   ja: {
     build_t: "{name} ビルド・ルーン・カウンター — LoL {patch} | report.gg",
@@ -66,6 +75,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "パッチ{patch}の最強{name}アイテム:スターター、コアビルド順、状況別アイテム、4/5/6番目の選択肢 — 実際の購入タイミング付き。",
     skills_t: "{name} スキルオーダー — スキル上げガイド — LoL {patch} | report.gg",
     skills_d: "パッチ{patch}の最適な{name}スキルオーダー:レベル別マトリクスと優先順(Q/W/E)、{games}試合の勝率データ。",
+    vs_t: "{name} vs {opp} — どちらが勝つ?マッチアップ統計 — LoL {patch} | report.gg",
+    vs_d: "パッチ{patch}の{name} vs {opp}:分析済み{games}試合で{name}の勝率{wr}%。レーン戦のコツ、ビルドとルーン。",
   },
   de: {
     build_t: "{name} Build, Runen & Konter — LoL {patch} | report.gg",
@@ -78,6 +89,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "Beste {name} Items für Patch {patch}: Start-Items, Core-Build-Reihenfolge, situative Items und 4./5./6. Item-Optionen mit echten Kaufzeiten.",
     skills_t: "{name} Skill-Reihenfolge — Leitfaden — LoL {patch} | report.gg",
     skills_d: "Beste {name} Skill-Reihenfolge für Patch {patch}: Level-Matrix und Max-Reihenfolge (Q/W/E) mit Siegesraten aus {games} Spielen.",
+    vs_t: "{name} vs {opp} — Wer gewinnt? Matchup-Statistiken — LoL {patch} | report.gg",
+    vs_d: "{name} vs {opp} Matchup für Patch {patch}: {name} gewinnt {wr}% von {games} analysierten Spielen. Lane-Tipps, Build und Runen.",
   },
   fr: {
     build_t: "{name} Build, Runes et Counters — LoL {patch} | report.gg",
@@ -90,6 +103,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "Meilleurs objets {name} pour le patch {patch} : objets de départ, ordre du build, objets situationnels et options 4e/5e/6e objet avec timings réels.",
     skills_t: "{name} Ordre des compétences — Guide — LoL {patch} | report.gg",
     skills_d: "Meilleur ordre de compétences {name} pour le patch {patch} : matrice niveau par niveau et ordre de max (A/Z/E) avec taux de victoire sur {games} parties.",
+    vs_t: "{name} vs {opp} — Qui gagne ? Statistiques du matchup — LoL {patch} | report.gg",
+    vs_d: "Matchup {name} vs {opp} pour le patch {patch} : {name} gagne {wr}% de {games} parties analysées. Conseils de lane, build et runes.",
   },
   es: {
     build_t: "{name} Build, Runas y Counters — LoL {patch} | report.gg",
@@ -102,6 +117,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "Mejores objetos de {name} para el parche {patch}: iniciales, orden del build principal, situacionales y opciones de 4.º/5.º/6.º objeto con tiempos reales de compra.",
     skills_t: "{name} Orden de habilidades — Guía — LoL {patch} | report.gg",
     skills_d: "Mejor orden de habilidades de {name} para el parche {patch}: matriz nivel a nivel y orden de maximización (Q/W/E) con winrate de {games} partidas.",
+    vs_t: "{name} vs {opp} — ¿Quién gana? Estadísticas del enfrentamiento — LoL {patch} | report.gg",
+    vs_d: "Enfrentamiento {name} vs {opp} en el parche {patch}: {name} gana el {wr}% de {games} partidas analizadas. Consejos de línea, build y runas.",
   },
   it: {
     build_t: "{name} Build, Rune e Counter — LoL {patch} | report.gg",
@@ -114,6 +131,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "Migliori oggetti di {name} per la patch {patch}: iniziali, ordine del core build, situazionali e opzioni 4°/5°/6° oggetto con tempi di acquisto reali.",
     skills_t: "{name} Ordine abilità — Guida — LoL {patch} | report.gg",
     skills_d: "Miglior ordine abilità di {name} per la patch {patch}: matrice livello per livello e ordine di max (Q/W/E) con winrate da {games} partite.",
+    vs_t: "{name} vs {opp} — Chi vince? Statistiche del matchup — LoL {patch} | report.gg",
+    vs_d: "Matchup {name} vs {opp} per la patch {patch}: {name} vince il {wr}% di {games} partite analizzate. Consigli di corsia, build e rune.",
   },
   pt: {
     build_t: "{name} Build, Runas e Counters — LoL {patch} | report.gg",
@@ -126,6 +145,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "Melhores itens de {name} para o patch {patch}: iniciais, ordem do build principal, situacionais e opções de 4º/5º/6º item com tempos reais de compra.",
     skills_t: "{name} Ordem de habilidades — Guia — LoL {patch} | report.gg",
     skills_d: "Melhor ordem de habilidades de {name} para o patch {patch}: matriz nível a nível e ordem de maximização (Q/W/E) com taxa de vitória de {games} partidas.",
+    vs_t: "{name} vs {opp} — Quem vence? Estatísticas do confronto — LoL {patch} | report.gg",
+    vs_d: "Confronto {name} vs {opp} no patch {patch}: {name} vence {wr}% de {games} partidas analisadas. Dicas de rota, build e runas.",
   },
   ru: {
     build_t: "{name} Сборка, Руны и Контрпики — LoL {patch} | report.gg",
@@ -138,6 +159,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "Лучшие предметы {name} для патча {patch}: стартовые, порядок ключевой сборки, ситуативные и варианты 4/5/6 предмета с реальным временем покупки.",
     skills_t: "{name} Порядок умений — Гайд по прокачке — LoL {patch} | report.gg",
     skills_d: "Лучший порядок умений {name} для патча {patch}: матрица по уровням и порядок максимизации (Q/W/E) с винрейтом из {games} матчей.",
+    vs_t: "{name} против {opp} — Кто побеждает? Статистика матчапа — LoL {patch} | report.gg",
+    vs_d: "Матчап {name} против {opp} в патче {patch}: {name} побеждает в {wr}% из {games} проанализированных игр. Советы по линии, сборка и руны.",
   },
   pl: {
     build_t: "{name} Build, Runy i Kontry — LoL {patch} | report.gg",
@@ -150,6 +173,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "Najlepsze przedmioty {name} na patch {patch}: startowe, kolejność core buildu, sytuacyjne i opcje 4./5./6. przedmiotu z realnymi czasami zakupu.",
     skills_t: "{name} Kolejność umiejętności — Poradnik — LoL {patch} | report.gg",
     skills_d: "Najlepsza kolejność umiejętności {name} na patch {patch}: macierz poziom po poziomie i kolejność maksowania (Q/W/E) z winrate z {games} gier.",
+    vs_t: "{name} vs {opp} — Kto wygrywa? Statystyki matchupu — LoL {patch} | report.gg",
+    vs_d: "Matchup {name} vs {opp} na patchu {patch}: {name} wygrywa {wr}% z {games} przeanalizowanych gier. Porady na alei, build i runy.",
   },
   "zh-tw": {
     build_t: "{name} 出裝、符文與剋制 — LoL {patch} | report.gg",
@@ -162,6 +187,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "{patch} 版本最佳 {name} 裝備:起始裝、核心出裝順序、情境裝與第4/5/6件選擇 — 附真實購買時間。",
     skills_t: "{name} 技能加點 — 加點順序指南 — LoL {patch} | report.gg",
     skills_d: "{patch} 版本最佳 {name} 技能加點:逐等級矩陣與主升順序(Q/W/E),依 {games} 場勝率。",
+    vs_t: "{name} vs {opp} — 誰會贏?對線數據 — LoL {patch} | report.gg",
+    vs_d: "{patch} 版本 {name} vs {opp} 對線:{games} 場分析中 {name} 勝率 {wr}%。對線技巧、出裝與符文。",
   },
   vi: {
     build_t: "{name} Lên Đồ, Ngọc và Khắc Chế — LoL {patch} | report.gg",
@@ -174,6 +201,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "Trang bị {name} tốt nhất bản {patch}: đồ khởi đầu, thứ tự đồ cốt lõi, đồ tình huống và lựa chọn món 4/5/6 với thời điểm mua thực tế.",
     skills_t: "{name} Thứ Tự Kỹ Năng — Hướng dẫn nâng kỹ năng — LoL {patch} | report.gg",
     skills_d: "Thứ tự kỹ năng {name} tốt nhất bản {patch}: ma trận từng cấp và thứ tự nâng tối đa (Q/W/E) với tỉ lệ thắng từ {games} trận.",
+    vs_t: "{name} vs {opp} — Ai thắng? Thống kê kèo đấu — LoL {patch} | report.gg",
+    vs_d: "Kèo {name} vs {opp} bản {patch}: {name} thắng {wr}% trong {games} trận phân tích. Mẹo đi đường, lên đồ và bảng ngọc.",
   },
   th: {
     build_t: "{name} บิลด์ รูน และเคาน์เตอร์ — LoL {patch} | report.gg",
@@ -186,6 +215,8 @@ export const SEO: Record<string, SeoSet> = {
     items_d: "ไอเทม {name} ที่ดีที่สุดแพตช์ {patch}: ไอเทมเริ่มต้น ลำดับไอเทมหลัก ไอเทมตามสถานการณ์ และตัวเลือกชิ้นที่ 4/5/6 พร้อมเวลาซื้อจริง",
     skills_t: "{name} ลำดับสกิล — คู่มืออัปสกิล — LoL {patch} | report.gg",
     skills_d: "ลำดับสกิล {name} ที่ดีที่สุดแพตช์ {patch}: เมทริกซ์รายเลเวลและลำดับอัปสูงสุด (Q/W/E) พร้อมอัตราชนะจาก {games} เกม",
+    vs_t: "{name} vs {opp} — ใครชนะ? สถิติแมตช์อัป — LoL {patch} | report.gg",
+    vs_d: "แมตช์อัป {name} vs {opp} แพตช์ {patch}: {name} ชนะ {wr}% จาก {games} เกมที่วิเคราะห์ เคล็ดลับเลน บิลด์ และรูน",
   },
 };
 

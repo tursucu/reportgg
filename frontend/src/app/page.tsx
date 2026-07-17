@@ -68,7 +68,7 @@ export default function Home() {
         width: "100%",
       }}
     >
-      <div
+      <h1
         style={{
           fontFamily: "var(--font-lora), serif",
           fontSize: 46,
@@ -76,10 +76,11 @@ export default function Home() {
           letterSpacing: "-.02em",
           textAlign: "center",
           lineHeight: 1.15,
+          margin: 0,
         }}
       >
         {L.heroTitle}
-      </div>
+      </h1>
       <div
         style={{
           marginTop: 14,

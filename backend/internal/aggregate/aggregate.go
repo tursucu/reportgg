@@ -915,6 +915,59 @@ func (s *Service) WorstMatchups(ctx context.Context, patch string, queue int, mi
 	return byChamp, nil
 }
 
+// MatchupPair is one champion-vs-opponent pair (roles combined) — the SEO
+// sitemap's /champions/X/vs/Y URL envanteri. WorstMatchups gibi tek koleksiyon
+// taramasıyla üretilir; resolver memoize eder.
+type MatchupPair struct {
+	Champion string
+	Opponent string
+	Games    int64
+}
+
+// TopMatchupPairs lists each champion's highest-sample opponents on one patch.
+// Çift yönlü sayılır (A vs B ve B vs A ayrı URL'ler — op.gg paritesi).
+func (s *Service) TopMatchupPairs(ctx context.Context, patch string, queue int, minGames int64, perChamp int) ([]MatchupPair, error) {
+	cur, err := s.matchups.Find(ctx, bson.M{
+		"patch": patch, "queue": queue, "games": bson.M{"$gte": minGames},
+	})
+	if err != nil {
+		return nil, err
+	}
+	var raw []struct {
+		ChampA string `bson:"champA"`
+		ChampB string `bson:"champB"`
+		Games  int64  `bson:"games"`
+	}
+	if err := cur.All(ctx, &raw); err != nil {
+		return nil, err
+	}
+	// Rol kırılımlarını çift bazında topla (URL rol taşımaz).
+	sum := map[[2]string]int64{}
+	for _, r := range raw {
+		sum[[2]string{r.ChampA, r.ChampB}] += r.Games
+		sum[[2]string{r.ChampB, r.ChampA}] += r.Games
+	}
+	byChamp := map[string][]MatchupPair{}
+	for k, g := range sum {
+		byChamp[k[0]] = append(byChamp[k[0]], MatchupPair{Champion: k[0], Opponent: k[1], Games: g})
+	}
+	out := make([]MatchupPair, 0, len(byChamp)*perChamp)
+	for _, rows := range byChamp {
+		sort.Slice(rows, func(i, j int) bool { return rows[i].Games > rows[j].Games })
+		if len(rows) > perChamp {
+			rows = rows[:perChamp]
+		}
+		out = append(out, rows...)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Champion != out[j].Champion {
+			return out[i].Champion < out[j].Champion
+		}
+		return out[i].Games > out[j].Games
+	})
+	return out, nil
+}
+
 // TopPlayerRow is one high-sample player of a champion (career aggregate +
 // resolved identity + current ladder tier).
 type TopPlayerRow struct {

@@ -3,6 +3,7 @@ import ChampionDetailClient from "./ChampionDetailClient";
 import { fetchDetail, LANE_ROLE } from "./detail";
 import { championDisplayName, championIcon } from "@/lib/ddragon";
 import { SITE_URL } from "@/lib/site";
+import { hreflangAlternates } from "@/lib/locales";
 import { seoFor } from "@/lib/seoStrings";
 import { requestLang } from "@/lib/i18nServer";
 import { tpl } from "@/lib/i18n";
@@ -49,7 +50,10 @@ export async function generateMetadata({
       "lol build",
       `lol ${patch}`,
     ],
-    alternates: { canonical: `/lol/champions/${champId}` },
+    alternates: {
+      canonical: `/lol/champions/${champId}`,
+      languages: hreflangAlternates(`/lol/champions/${champId}`),
+    },
     openGraph: {
       title,
       description,
@@ -79,8 +83,8 @@ export default async function Page({
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Champions", item: `${SITE_URL}/champions` },
-      { "@type": "ListItem", position: 2, name: display, item: `${SITE_URL}/champions/${champId}` },
+      { "@type": "ListItem", position: 1, name: "Champions", item: `${SITE_URL}/lol/champions` },
+      { "@type": "ListItem", position: 2, name: display, item: `${SITE_URL}/lol/champions/${champId}` },
     ],
   });
 

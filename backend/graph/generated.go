@@ -253,6 +253,12 @@ type ComplexityRoot struct {
 		Items   func(childComplexity int) int
 	}
 
+	MatchupPair struct {
+		Champion func(childComplexity int) int
+		Games    func(childComplexity int) int
+		Opponent func(childComplexity int) int
+	}
+
 	MatchupStat struct {
 		Games    func(childComplexity int) int
 		Opponent func(childComplexity int) int
@@ -420,6 +426,7 @@ type ComplexityRoot struct {
 		MatchRanks          func(childComplexity int, matchID string) int
 		MatchTimeline       func(childComplexity int, region string, matchID string) int
 		Matches             func(childComplexity int, puuid string, region string, count int) int
+		MatchupPairs        func(childComplexity int, queue int, minGames int, perChamp int) int
 		Patches             func(childComplexity int) int
 		Player              func(childComplexity int, gameName string, tagLine string, region string) int
 		PlayerChampionBuild func(childComplexity int, puuid string, champion string, queue int) int
@@ -560,6 +567,7 @@ type QueryResolver interface {
 	ChampionDetail(ctx context.Context, champion string, queue int, tier string, patch *string, region string, role *string) (*model.ChampionDetail, error)
 	PlayerChampionBuild(ctx context.Context, puuid string, champion string, queue int) (*model.PlayerChampionBuild, error)
 	Patches(ctx context.Context) ([]string, error)
+	MatchupPairs(ctx context.Context, queue int, minGames int, perChamp int) ([]*model.MatchupPair, error)
 	AdSlots(ctx context.Context, keys []string) ([]*model.AdSlot, error)
 	Admin(ctx context.Context) (*custom.AdminModel, error)
 	Summoner(ctx context.Context, gameName string, tagLine string, region string) (*model.Summoner, error)
@@ -1534,6 +1542,25 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.MatchPage.Items(childComplexity), true
 
+	case "MatchupPair.champion":
+		if e.ComplexityRoot.MatchupPair.Champion == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchupPair.Champion(childComplexity), true
+	case "MatchupPair.games":
+		if e.ComplexityRoot.MatchupPair.Games == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchupPair.Games(childComplexity), true
+	case "MatchupPair.opponent":
+		if e.ComplexityRoot.MatchupPair.Opponent == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchupPair.Opponent(childComplexity), true
+
 	case "MatchupStat.games":
 		if e.ComplexityRoot.MatchupStat.Games == nil {
 			break
@@ -2378,6 +2405,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Matches(childComplexity, args["puuid"].(string), args["region"].(string), args["count"].(int)), true
+	case "Query.matchupPairs":
+		if e.ComplexityRoot.Query.MatchupPairs == nil {
+			break
+		}
+
+		args, err := ec.field_Query_matchupPairs_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.MatchupPairs(childComplexity, args["queue"].(int), args["minGames"].(int), args["perChamp"].(int)), true
 	case "Query.patches":
 		if e.ComplexityRoot.Query.Patches == nil {
 			break
@@ -3299,6 +3337,18 @@ func (ec *executionContext) childFields_MatchPage(ctx context.Context, field gra
 		return ec.fieldContext_MatchPage_hasNext(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type MatchPage", field.Name)
+}
+
+func (ec *executionContext) childFields_MatchupPair(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "champion":
+		return ec.fieldContext_MatchupPair_champion(ctx, field)
+	case "opponent":
+		return ec.fieldContext_MatchupPair_opponent(ctx, field)
+	case "games":
+		return ec.fieldContext_MatchupPair_games(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MatchupPair", field.Name)
 }
 
 func (ec *executionContext) childFields_MatchupStat(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -4436,6 +4486,36 @@ func (ec *executionContext) field_Query_matches_args(ctx context.Context, rawArg
 		return nil, err
 	}
 	args["count"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_matchupPairs_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "queue",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["queue"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "minGames",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["minGames"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "perChamp",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["perChamp"] = arg2
 	return args, nil
 }
 
@@ -8387,6 +8467,75 @@ func (ec *executionContext) fieldContext_MatchPage_hasNext(_ context.Context, fi
 	return graphql.NewScalarFieldContext("MatchPage", field, false, false, errors.New("field of type Boolean does not have child fields"))
 }
 
+func (ec *executionContext) _MatchupPair_champion(ctx context.Context, field graphql.CollectedField, obj *model.MatchupPair) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchupPair_champion(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Champion, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchupPair_champion(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchupPair", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _MatchupPair_opponent(ctx context.Context, field graphql.CollectedField, obj *model.MatchupPair) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchupPair_opponent(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Opponent, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchupPair_opponent(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchupPair", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _MatchupPair_games(ctx context.Context, field graphql.CollectedField, obj *model.MatchupPair) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchupPair_games(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Games, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchupPair_games(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchupPair", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
 func (ec *executionContext) _MatchupStat_opponent(ctx context.Context, field graphql.CollectedField, obj *model.MatchupStat) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -11508,6 +11657,50 @@ func (ec *executionContext) _Query_patches(ctx context.Context, field graphql.Co
 }
 func (ec *executionContext) fieldContext_Query_patches(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Query", field, true, true, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _Query_matchupPairs(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_matchupPairs(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().MatchupPairs(ctx, fc.Args["queue"].(int), fc.Args["minGames"].(int), fc.Args["perChamp"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchupPair) graphql.Marshaler {
+			return ec.marshalNMatchupPair2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐMatchupPairᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_matchupPairs(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchupPair(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_matchupPairs_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Query_adSlots(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -16247,6 +16440,54 @@ func (ec *executionContext) _MatchPage(ctx context.Context, sel ast.SelectionSet
 	return out
 }
 
+var matchupPairImplementors = []string{"MatchupPair"}
+
+func (ec *executionContext) _MatchupPair(ctx context.Context, sel ast.SelectionSet, obj *model.MatchupPair) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, matchupPairImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MatchupPair")
+		case "champion":
+			out.Values[i] = ec._MatchupPair_champion(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "opponent":
+			out.Values[i] = ec._MatchupPair_opponent(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "games":
+			out.Values[i] = ec._MatchupPair_games(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var matchupStatImplementors = []string{"MatchupStat"}
 
 func (ec *executionContext) _MatchupStat(ctx context.Context, sel ast.SelectionSet, obj *model.MatchupStat) graphql.Marshaler {
@@ -17651,6 +17892,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_patches(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "matchupPairs":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_matchupPairs(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -19482,6 +19745,32 @@ func (ec *executionContext) marshalNMatchPage2ᚖgithubᚗcomᚋtursucuᚋreport
 		return graphql.Null
 	}
 	return ec._MatchPage(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNMatchupPair2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐMatchupPairᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MatchupPair) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNMatchupPair2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐMatchupPair(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNMatchupPair2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐMatchupPair(ctx context.Context, sel ast.SelectionSet, v *model.MatchupPair) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._MatchupPair(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNMatchupStat2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐMatchupStatᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MatchupStat) graphql.Marshaler {

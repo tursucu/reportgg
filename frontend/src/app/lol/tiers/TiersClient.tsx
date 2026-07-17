@@ -111,7 +111,7 @@ export default function TiersClient({
       <DropCloser show={openDrop !== null} onClose={() => setOpenDrop(null)} />
 
       <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-        <span className="serif" style={{ fontSize: 27 }}>{L.tierList}</span>
+        <h1 className="serif" style={{ fontSize: 27, margin: 0 }}>{L.tierList}</h1>
         <span style={{ fontSize: 13, color: "var(--faint)" }}>{subLine}</span>
       </div>
 

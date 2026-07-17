@@ -136,7 +136,7 @@ export default function ChampionsClient({
       <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div style={{ flex: 1, minWidth: 280 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-            <span className="serif" style={{ fontSize: 27 }}>{L.champsTitle}</span>
+            <h1 className="serif" style={{ fontSize: 27, margin: 0 }}>{L.champsTitle}</h1>
             <span style={{ fontSize: 13, color: "var(--faint)" }}>{patchLine}</span>
           </div>
           <div style={{ marginTop: 8, fontSize: 13.5, lineHeight: 1.6, color: "var(--mut)", maxWidth: 520 }}>

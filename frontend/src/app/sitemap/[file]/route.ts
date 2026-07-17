@@ -1,5 +1,6 @@
 import { SITE_URL } from "@/lib/site";
 import { REGIONS } from "@/lib/regions";
+import { serverOp } from "@/lib/serverGql";
 import {
   championFacetUrlset,
   championIds,
@@ -33,6 +34,25 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
   if (facet) {
     const ids = await championIds();
     return xmlResponse(championFacetUrlset(ids, facet.suffix, facet.priority));
+  }
+
+  // "X vs Y" matchup sayfaları: yalnız yeterli örneklemli çiftler (ince/doorway
+  // sayfa üretmemek için envanter backend'in gördüğü gerçek eşleşmelerden gelir).
+  if (file === "champions-vs.xml") {
+    const data = await serverOp<{
+      matchupPairs: { champion: string; opponent: string }[];
+    }>("matchupPairs", { min: 50, per: 20 });
+    const now = new Date().toISOString();
+    return xmlResponse(
+      urlset(
+        (data?.matchupPairs ?? []).map((p) => ({
+          loc: `${SITE_URL}/lol/champions/${p.champion}/vs/${p.opponent}`,
+          lastmod: now,
+          changefreq: "daily" as const,
+          priority: 0.7,
+        })),
+      ),
+    );
   }
 
   if (file === "common.xml") {

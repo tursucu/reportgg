@@ -30,6 +30,17 @@ export const LOCALES: LocaleDef[] = [
   { code: "th", htmlLang: "th", label: "ไทย", dd: "th_TH" },
 ];
 
+/** İçerik sayfası hreflang kümesi: dilsiz x-default + 14 dil varyantı.
+ * (Şimdiye dek yalnız ana sayfadaydı; SEO denetimi bulgusuyla 2026-07-17'de
+ * şampiyon/facet/vs/index sayfalarına da açıldı — lokalize aramalarda
+ * doğru dil varyantının sıralanması için.) */
+export function hreflangAlternates(path: string): Record<string, string> {
+  return Object.fromEntries([
+    ["x-default", path],
+    ...LOCALES.map((l) => [l.htmlLang, l.code === "en" ? path : `/${l.code}${path}`]),
+  ]);
+}
+
 export const DEFAULT_LOCALE = "en";
 export const LOCALE_CODES = LOCALES.map((l) => l.code);
 

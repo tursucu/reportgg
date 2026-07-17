@@ -452,6 +452,37 @@ OG/twitter + BreadcrumbList JSON-LD; champions/tiers/leaderboard'da canonical.
 **AdSense lansman notu:** pub id alınınca `public/ads.txt` + layout'a
 `google-adsense-account` meta eklenecek (robots hazır).
 
+**SEO denetim turu (2026-07-17 — kullanıcı: "vs aramalarında görünmüyoruz"):**
+- **"X vs Y" matchup sayfaları AÇILDI:** `/lol/champions/[name]/vs/[opponent]`
+  (page.tsx + VsClient.tsx) — hüküm banner'ı (≥51.5 avantajlı / ≤48.5 rakip /
+  arası dengeli), rol kırılımı barları, iki şampiyonun yama özeti + derin
+  linkler, "diğer eşleşmeler" pill'leri (iç link ağı). Veri championDetail.
+  matchups'tan (fetchDetail cache paylaşımlı); örneklem yoksa notFound —
+  ama Next 16 metadata'yı STREAM ettiğinden status 200 + gövdede noindex
+  meta + 404 UI kalır (soft-404; sitemap zaten yalnız gerçek çiftleri
+  listelediği için sorun değil). Patch başı incelik: hem sayfa hem envanter
+  en yeni 3 patch'ten ilk dolu olana düşer (backend matchupPairs resolver +
+  loadVs fallback; fetchDetail artık opsiyonel patch alır).
+- **Sitemap:** `champions-vs.xml` (matchupPairs GraphQL: min 50 maç, şampiyon
+  başına ilk 20 rakip; çift yönlü — dev DB'de 2.772 URL). Backend:
+  `aggregate.TopMatchupPairs` (tek koleksiyon taraması, WorstMatchups deseni),
+  resolver 1 saat memoize. SEO şablonları `seoStrings.ts` vs_t/vs_d (14 dil),
+  UI metinleri i18n vs* anahtarları (en+tr).
+- **Semantik başlıklar:** sitede HİÇ h1/h2 yoktu (denetim araçlarının ana
+  şikâyeti). Ana başlıklar h1 oldu (görsel birebir: .serif zaten 600, sadece
+  margin:0 eklendi): home hero, champions index, şampiyon detay (displayName),
+  tiers, leaderboard, profil (gameName), vs sayfası. VsClient'ta section h2'leri
+  var; workbench'in SECTION_LABEL div'leri riskli olduğundan h2'ye çevrilmedi.
+- **hreflang genişletildi:** yalnız ana sayfadaydı → şampiyon detay + 4 facet +
+  vs + champions/tiers/leaderboard index'lerine `hreflangAlternates(path)`
+  (lib/locales.ts; x-default + 14 dil). Next çıktısında attribute "hrefLang"
+  görünür — HTML case-insensitive, geçerli.
+- **JSON-LD düzeltmesi:** breadcrumb'lar eski `/champions` URL'lerini
+  gösteriyordu (308'e düşüyordu) → `/lol/champions`.
+- **Bağlam (kullanıcıya anlatıldı):** site 6 günlük; GSC domain property +
+  sitemap gönderimi hâlâ kullanıcıda (BEKLEYENLER #2) — indekslenmeden
+  sıralama olmaz; "vs" sorguları artık hedeflenebilir yüzeye sahip.
+
 **Admin konsolu** (`/admin`, Riftline Console): token login (localStorage `rlc_token`),
 5 bölüm (Overview/Crawler/Errors/Ads/Players), 10sn polling, offline banner, hata
 rozeti, lastMeta expand + grubu-JSON-kopyala. `lib/adminApi.ts` (:8081 + X-Admin-Token).

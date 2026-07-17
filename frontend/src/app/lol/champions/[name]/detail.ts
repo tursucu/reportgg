@@ -22,11 +22,11 @@ export interface DetailPageData {
   championStats: { items: ChampionStat[] };
 }
 
-export const fetchDetail = cache(async (champId: string, role: string | null) =>
+export const fetchDetail = cache(async (champId: string, role: string | null, patch: string | null = null) =>
   serverOp<DetailPageData>("championDetailPage", {
     champ: champId,
     tier: "ALL",
-    patch: null,
+    patch,
     region: "GLOBAL",
     role,
   }),

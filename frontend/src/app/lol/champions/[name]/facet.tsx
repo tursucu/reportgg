@@ -3,6 +3,7 @@ import ChampionDetailClient from "./ChampionDetailClient";
 import { fetchDetail, LANE_ROLE, type LaneParam } from "./detail";
 import { championDisplayName, championIcon } from "@/lib/ddragon";
 import { SITE_URL } from "@/lib/site";
+import { hreflangAlternates } from "@/lib/locales";
 import { seoFor } from "@/lib/seoStrings";
 import { requestLang } from "@/lib/i18nServer";
 import { tpl } from "@/lib/i18n";
@@ -44,7 +45,7 @@ export function facetMetadata(def: FacetDef) {
     return {
       title,
       description,
-      alternates: { canonical: path },
+      alternates: { canonical: path, languages: hreflangAlternates(path) },
       openGraph: {
         title,
         description,
@@ -75,13 +76,13 @@ export function facetPage(def: FacetDef) {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Champions", item: `${SITE_URL}/champions` },
-        { "@type": "ListItem", position: 2, name: display, item: `${SITE_URL}/champions/${champId}` },
+        { "@type": "ListItem", position: 1, name: "Champions", item: `${SITE_URL}/lol/champions` },
+        { "@type": "ListItem", position: 2, name: display, item: `${SITE_URL}/lol/champions/${champId}` },
         {
           "@type": "ListItem",
           position: 3,
           name: def.breadcrumb,
-          item: `${SITE_URL}/champions/${champId}/${def.slug}`,
+          item: `${SITE_URL}/lol/champions/${champId}/${def.slug}`,
         },
       ],
     });

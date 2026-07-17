@@ -262,6 +262,8 @@ type ItemCount { itemId: Int!, games: Int!, wins: Int! }
 type RuneCount { keystone: Int!, subStyle: Int!, games: Int!, wins: Int! }
 type SpellPair { spell1: Int!, spell2: Int!, games: Int!, wins: Int! }
 type MatchupStat { opponent: String!, role: String!, games: Int!, wins: Int!, winrate: Float! }
+"""Sitemap/iç link envanteri: şampiyon-rakip çifti (roller birleşik örneklem)."""
+type MatchupPair { champion: String!, opponent: String!, games: Int! }
 """Tekil rün seçimi sayacı (keystone + primary minor + secondary minor)."""
 type PerkCount { perk: Int!, games: Int!, wins: Int! }
 """Çekirdek build üçlüsü (ilk üç envanter slotu, id sıralı)."""
@@ -508,6 +510,10 @@ type Query {
 
   """Agregat verisi olan patch'ler, en yenisi önce."""
   patches: [String!]!
+
+  """Şampiyon başına en yüksek örneklemli rakip çiftleri (güncel patch, roller
+  birleşik) — /champions/X/vs/Y sitemap envanteri ve iç linkler için."""
+  matchupPairs(queue: Int! = 420, minGames: Int! = 50, perChamp: Int! = 20): [MatchupPair!]!
 
   """Aktif reklam alanları (yalnızca enabled + tarih aralığında olanlar)."""
   adSlots(keys: [String!]!): [AdSlot!]!

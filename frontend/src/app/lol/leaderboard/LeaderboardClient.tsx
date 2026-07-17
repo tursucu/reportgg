@@ -51,9 +51,9 @@ export default function LeaderboardClient({
   return (
     <main style={{ maxWidth: 860, margin: "0 auto", padding: "34px 24px 80px" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-        <span style={{ fontFamily: "var(--font-lora), serif", fontSize: 27, fontWeight: 600 }}>
+        <h1 style={{ fontFamily: "var(--font-lora), serif", fontSize: 27, fontWeight: 600, margin: 0 }}>
           {L.leaderboard}
-        </span>
+        </h1>
         <span style={{ fontSize: 13, color: "var(--faint)" }}>
           {REGIONS.find((r) => r.slug === platform)?.code} · {L.boardSub}
         </span>

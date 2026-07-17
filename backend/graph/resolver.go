@@ -176,6 +176,35 @@ func (r *Resolver) championStats(ctx context.Context, queue int, tier string, pa
 	return page, nil
 }
 
+// matchupPairs is the memoized body of Query.matchupPairs: sitemap'in
+// /champions/X/vs/Y URL envanteri. Patch başında güncel patch'in örneklemi
+// henüz ince olur — envanter boşalmasın diye en yeni 3 patch'ten ilk dolu
+// olanı kullanılır (sitemap URL'leri patch'siz, içerik zaten hep günceli okur).
+func (r *Resolver) matchupPairs(ctx context.Context, queue, minGames, perChamp int) ([]*model.MatchupPair, error) {
+	patches, err := r.Agg.Patches(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(patches) > 3 {
+		patches = patches[:3]
+	}
+	for _, p := range patches {
+		rows, err := r.Agg.TopMatchupPairs(ctx, p, queue, int64(minGames), perChamp)
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) == 0 {
+			continue
+		}
+		out := make([]*model.MatchupPair, len(rows))
+		for i, mu := range rows {
+			out[i] = &model.MatchupPair{Champion: mu.Champion, Opponent: mu.Opponent, Games: int(mu.Games)}
+		}
+		return out, nil
+	}
+	return []*model.MatchupPair{}, nil
+}
+
 // championDetail is the memoized body of Query.championDetail: roles + builds
 // for one champion. Matchups are stored globally (cardinality), so no region.
 // role filters builds/runes/perks/spells/matchups/topPlayers; roles stays full.

@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"sort"
 	"strconv"
@@ -426,6 +427,17 @@ func (r *queryResolver) PlayerChampionBuild(ctx context.Context, puuid string, c
 // Patches is the resolver for the patches field.
 func (r *queryResolver) Patches(ctx context.Context) ([]string, error) {
 	return r.Agg.Patches(ctx)
+}
+
+// MatchupPairs is the resolver for the matchupPairs field.
+func (r *queryResolver) MatchupPairs(ctx context.Context, queue int, minGames int, perChamp int) ([]*model.MatchupPair, error) {
+	v, err := r.memoized(fmt.Sprintf("mupairs|%d|%d|%d", queue, minGames, perChamp), time.Hour, func() (any, error) {
+		return r.Resolver.matchupPairs(ctx, queue, minGames, perChamp)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.([]*model.MatchupPair), nil
 }
 
 // AdSlots is the resolver for the adSlots field.

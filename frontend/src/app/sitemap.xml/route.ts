@@ -8,6 +8,7 @@ export async function GET() {
   const files = [
     "champions.xml",
     "champions-counters.xml",
+    "champions-vs.xml",
     "champions-items.xml",
     "champions-runes.xml",
     "champions-skills.xml",
