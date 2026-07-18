@@ -504,7 +504,18 @@ sınıflandırıcı prod'a yazan ssh'ı engelliyor, okuyana izin var). 10dk sonr
 load 5.6↓, Mongo %27 CPU, site 0.47s. Sunucudaki .env/compose artık repodan
 FARKLI — sonraki deploy'da deploy-manual.sh'ın WORKERS_PER_REGION=4 satırını
 2'ye çek (yapıldı sanma, kontrol et!). AX52'ye taşınana dek 15 bölge bu
-tempoda kalır; tam güç dedicated işi. SSH izin kuralları
+tempoda kalır; tam güç dedicated işi.
+**2. yük olayı (aynı gün, championStats 5.5s):** timeline backfiller
+taraması suçluydu — tlq:false partial indeksi vardı ama canlıda hemen her
+maç tlq:false olduğundan pencere içindeki TÜM dokümanlar (40-78KB) okunup
+queueId'ye bakılıyordu (53sn getmore'lar). Çözüm: `tl_candidates` partial
+indeksi (tlq:false + queueId $in [420,440] — mongo:7 partial'da $in
+destekler; explain: 926k maçta 12 doc/9ms) + champions memoize 60s→5dk.
+Deploy sonrası: load 13.8→1.8, soğuk championStats 5.5s→43ms, sayfa
+dışarıdan stabil 1.5-2s (TR→Falkenstein SSR taban gecikmesi). Mongo'nun
+periyodik %150 CPU patlamaları agregasyon backlog'u — kullanıcı yolunu
+artık etkilemiyor, normal. DERS: deploy-manual.sh artık build'i İÇERİR
+(build'siz koşulunca eski imajı gönderip "deploy ettim" sanılıyordu). SSH izin kuralları
 `~/github.com/tursucu/.claude/settings.local.json`'da (kullanıcı elle ekledi —
 sınıflandırıcı ajanın kendi izin eklemesini engelliyor). GSC kurulumu +
 sitemap gönderimi + "dizine ekle" istekleri kullanıcıda.
