@@ -496,7 +496,15 @@ kullanılabilir):** Skor v2 + SEO turu (vs sayfaları, h1/hreflang, Locke/16.14)
 MIN_TIER=MASTER kaldı — CX23 tam kapsamı kaldırmaz, AX52'ye dek böyle;
 WORKERS_PER_REGION=4). Canlı doğrulandı: h1=1, hreflang=15, Locke sayfa+
 sitemap, champions-vs.xml 164 URL (veri büyüdükçe artar), "Ahri vs Syndra"
-gerçek veriyle 200. Disk %33 (25G boş). SSH izin kuralları
+gerçek veriyle 200. Disk %33 (25G boş).
+**Aynı gün yük olayı:** 13 yeni bölgenin keşif seli CX23'ü boğdu (load 13.8,
+RAM 359MB boş, Mongo 2.5GB+%104). Ayar: WORKERS_PER_REGION=2 +
+compose'da mongod'a `--wiredTigerCacheSizeGB 1.0` (kullanıcı elle çalıştırdı —
+sınıflandırıcı prod'a yazan ssh'ı engelliyor, okuyana izin var). 10dk sonra:
+load 5.6↓, Mongo %27 CPU, site 0.47s. Sunucudaki .env/compose artık repodan
+FARKLI — sonraki deploy'da deploy-manual.sh'ın WORKERS_PER_REGION=4 satırını
+2'ye çek (yapıldı sanma, kontrol et!). AX52'ye taşınana dek 15 bölge bu
+tempoda kalır; tam güç dedicated işi. SSH izin kuralları
 `~/github.com/tursucu/.claude/settings.local.json`'da (kullanıcı elle ekledi —
 sınıflandırıcı ajanın kendi izin eklemesini engelliyor). GSC kurulumu +
 sitemap gönderimi + "dizine ekle" istekleri kullanıcıda.

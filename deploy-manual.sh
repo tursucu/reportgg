@@ -23,9 +23,10 @@ cd /opt/reportgg
 # Tüm platformlar: CRAWL_PLATFORMS satırını kaldır (boş = 15 platformun hepsi).
 # Kapsam Master+ kalır (CX23 tam kapsamı kaldırmaz — AX52 planına dek).
 sed -i 's/^CRAWL_PLATFORMS=/# CRAWL_PLATFORMS=/' .env
+# 2026-07-18 yük olayı: 4 worker CX23'ü boğdu (load 13.8) — AX52'ye dek 2.
 grep -q '^WORKERS_PER_REGION=' .env \
-  && sed -i 's/^WORKERS_PER_REGION=.*/WORKERS_PER_REGION=4/' .env \
-  || echo 'WORKERS_PER_REGION=4' >> .env
+  && sed -i 's/^WORKERS_PER_REGION=.*/WORKERS_PER_REGION=2/' .env \
+  || echo 'WORKERS_PER_REGION=2' >> .env
 docker compose up -d
 docker image prune -f >/dev/null
 rm -f /root/rgg-backend.tar.gz /root/rgg-frontend.tar.gz
