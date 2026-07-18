@@ -1,0 +1,37 @@
+#!/bin/zsh
+# Elle deploy: laptop'ta basılan imajları CX23'e taşır ve tüm bölgeleri açar.
+# Kullanım: ./deploy-manual.sh   (önce imajlar build edilmiş olmalı)
+set -e
+
+KEY=~/.ssh/reportgg_deploy
+HOST=root@49.12.198.104
+
+echo "==> İmajlar paketleniyor (~1-2 dk)..."
+docker save ghcr.io/tursucu/reportgg/backend:latest | gzip > /tmp/rgg-backend.tar.gz
+docker save ghcr.io/tursucu/reportgg/frontend:latest | gzip > /tmp/rgg-frontend.tar.gz
+ls -lh /tmp/rgg-*.tar.gz
+
+echo "==> Sunucuya kopyalanıyor..."
+scp -i $KEY /tmp/rgg-backend.tar.gz /tmp/rgg-frontend.tar.gz $HOST:/root/
+
+echo "==> Sunucuda yükleniyor + tüm bölgeler açılıyor (Master+ kapsam)..."
+ssh -i $KEY $HOST 'bash -s' <<'REMOTE'
+set -e
+gunzip -c /root/rgg-backend.tar.gz | docker load
+gunzip -c /root/rgg-frontend.tar.gz | docker load
+cd /opt/reportgg
+# Tüm platformlar: CRAWL_PLATFORMS satırını kaldır (boş = 15 platformun hepsi).
+# Kapsam Master+ kalır (CX23 tam kapsamı kaldırmaz — AX52 planına dek).
+sed -i 's/^CRAWL_PLATFORMS=/# CRAWL_PLATFORMS=/' .env
+grep -q '^WORKERS_PER_REGION=' .env \
+  && sed -i 's/^WORKERS_PER_REGION=.*/WORKERS_PER_REGION=4/' .env \
+  || echo 'WORKERS_PER_REGION=4' >> .env
+docker compose up -d
+docker image prune -f >/dev/null
+rm -f /root/rgg-backend.tar.gz /root/rgg-frontend.tar.gz
+echo "--- durum ---"
+docker compose ps --format '{{.Name}} {{.Status}}'
+df -h / | tail -1
+REMOTE
+
+echo "==> Bitti. Doğrulama: https://report.gg/lol/champions/Locke"

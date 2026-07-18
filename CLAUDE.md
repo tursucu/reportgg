@@ -488,6 +488,19 @@ OG/twitter + BreadcrumbList JSON-LD; champions/tiers/leaderboard'da canonical.
 rozeti, lastMeta expand + grubu-JSON-kopyala. `lib/adminApi.ts` (:8081 + X-Admin-Token).
 Nav ve AnalyticsBeacon `/admin`'de devre dışı. Console token'ları globals.css'te `--rlc-*`.
 
+## Oturum durumu (2026-07-18 — SEO turu + Skor v2 + 15 bölge CANLIDA)
+
+**2026-07-18 deploy'u (elle, `deploy-manual.sh` — repo kökünde, tekrar
+kullanılabilir):** Skor v2 + SEO turu (vs sayfaları, h1/hreflang, Locke/16.14)
++ **crawler 15 platforma açıldı** (CRAWL_PLATFORMS yorumlandı = hepsi;
+MIN_TIER=MASTER kaldı — CX23 tam kapsamı kaldırmaz, AX52'ye dek böyle;
+WORKERS_PER_REGION=4). Canlı doğrulandı: h1=1, hreflang=15, Locke sayfa+
+sitemap, champions-vs.xml 164 URL (veri büyüdükçe artar), "Ahri vs Syndra"
+gerçek veriyle 200. Disk %33 (25G boş). SSH izin kuralları
+`~/github.com/tursucu/.claude/settings.local.json`'da (kullanıcı elle ekledi —
+sınıflandırıcı ajanın kendi izin eklemesini engelliyor). GSC kurulumu +
+sitemap gönderimi + "dizine ekle" istekleri kullanıcıda.
+
 ## Oturum durumu (2026-07-13 — SİTE CANLIDA; yeni oturuma devir)
 
 **Disk bekçisi CANLIDA (2026-07-13, backlog Faz-0 ✅):** `internal/sysmon`
