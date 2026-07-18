@@ -168,17 +168,19 @@ func main() {
 	}
 
 	// GraphQL server
-	srv := handler.New(graph.NewExecutableSchema(graph.Config{
-		Resolvers: &graph.Resolver{
-			Svc:        svc,
-			An:         an,
-			Ads:        adsSvc,
-			Errs:       errs,
-			Agg:        agg,
-			Sys:        guard,
-			AdminToken: cfg.AdminToken,
-		},
-	}))
+	rsv := &graph.Resolver{
+		Svc:        svc,
+		An:         an,
+		Ads:        adsSvc,
+		Errs:       errs,
+		Agg:        agg,
+		Sys:        guard,
+		AdminToken: cfg.AdminToken,
+	}
+	srv := handler.New(graph.NewExecutableSchema(graph.Config{Resolvers: rsv}))
+	// Deploy sonrası ilk ziyaretçi soğuk sorgu beklemesin: varsayılan kombolar
+	// açılışta ısınır; sonrasını stale-while-revalidate taşır.
+	go rsv.Warm()
 	srv.AddTransport(transport.Options{})
 	srv.AddTransport(transport.GET{})
 	srv.AddTransport(transport.POST{})

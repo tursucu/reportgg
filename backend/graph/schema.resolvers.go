@@ -391,9 +391,9 @@ func (r *queryResolver) Player(ctx context.Context, gameName string, tagLine str
 // ChampionStats is the resolver for the championStats field.
 func (r *queryResolver) ChampionStats(ctx context.Context, queue int, tier string, patch *string, role *string, region string) (*model.ChampionStatsPage, error) {
 	key := "stats|" + strconv.Itoa(queue) + "|" + tier + "|" + deref(patch) + "|" + deref(role) + "|" + region
-	// 5dk TTL (60s'ti): CX23'te soğuk sorgu saniyeler sürüyor; şampiyon
-	// agregatları 2dk'lık batch'lerle değişir, 5dk bayatlık kabul edilebilir.
-	v, err := r.memoized(key, 5*time.Minute, func() (any, error) {
+	// 5dk TTL + stale-while-revalidate: bayat değer anında döner, tazeleme
+	// arka planda (memoized ctx'i verir — istek ctx'i yanıtla birlikte ölür).
+	v, err := r.memoized(key, 5*time.Minute, func(ctx context.Context) (any, error) {
 		return r.championStats(ctx, queue, tier, patch, role, region)
 	})
 	if err != nil {
@@ -405,7 +405,7 @@ func (r *queryResolver) ChampionStats(ctx context.Context, queue int, tier strin
 // ChampionDetail is the resolver for the championDetail field.
 func (r *queryResolver) ChampionDetail(ctx context.Context, champion string, queue int, tier string, patch *string, region string, role *string) (*model.ChampionDetail, error) {
 	key := "detail|" + champion + "|" + strconv.Itoa(queue) + "|" + tier + "|" + deref(patch) + "|" + region + "|" + deref(role)
-	v, err := r.memoized(key, 5*time.Minute, func() (any, error) {
+	v, err := r.memoized(key, 5*time.Minute, func(ctx context.Context) (any, error) {
 		return r.championDetail(ctx, champion, queue, tier, patch, region, role)
 	})
 	if err != nil {
@@ -417,7 +417,7 @@ func (r *queryResolver) ChampionDetail(ctx context.Context, champion string, que
 // PlayerChampionBuild is the resolver for the playerChampionBuild field.
 func (r *queryResolver) PlayerChampionBuild(ctx context.Context, puuid string, champion string, queue int) (*model.PlayerChampionBuild, error) {
 	key := "pbuild|" + puuid + "|" + champion + "|" + strconv.Itoa(queue)
-	v, err := r.memoized(key, time.Minute, func() (any, error) {
+	v, err := r.memoized(key, time.Minute, func(ctx context.Context) (any, error) {
 		return r.playerChampionBuild(ctx, puuid, champion, queue)
 	})
 	if err != nil {
@@ -433,7 +433,7 @@ func (r *queryResolver) Patches(ctx context.Context) ([]string, error) {
 
 // MatchupPairs is the resolver for the matchupPairs field.
 func (r *queryResolver) MatchupPairs(ctx context.Context, queue int, minGames int, perChamp int) ([]*model.MatchupPair, error) {
-	v, err := r.memoized(fmt.Sprintf("mupairs|%d|%d|%d", queue, minGames, perChamp), time.Hour, func() (any, error) {
+	v, err := r.memoized(fmt.Sprintf("mupairs|%d|%d|%d", queue, minGames, perChamp), time.Hour, func(ctx context.Context) (any, error) {
 		return r.Resolver.matchupPairs(ctx, queue, minGames, perChamp)
 	})
 	if err != nil {

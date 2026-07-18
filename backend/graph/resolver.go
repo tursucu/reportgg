@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/tursucu/reportgg/backend/graph/model"
@@ -40,26 +41,62 @@ type Resolver struct {
 }
 
 type memoEntry struct {
-	val any
-	exp time.Time
+	val        any
+	exp        time.Time
+	refreshing *atomic.Bool
 }
 
 // memoized serves hot analytics queries from a short-lived in-memory cache so
-// a traffic spike doesn't multiply identical Mongo aggregations. Aggregates
-// only advance as the background engine folds new matches, so a 60s TTL costs
-// no visible freshness.
-func (r *Resolver) memoized(key string, ttl time.Duration, fill func() (any, error)) (any, error) {
+// a traffic spike doesn't multiply identical Mongo aggregations.
+//
+// STALE-WHILE-REVALIDATE (2026-07-18 canlı olayı): TTL dolduğunda istek
+// SOĞUK hesaplamayı beklemez — bayat değer ANINDA döner, tazeleme tek bir
+// arka plan goroutine'inde koşar. CX23'te Mongo agregasyon backlog'u eritirken
+// (%150+ CPU patlamaları) soğuk championStats 4-5sn sürebiliyor; kullanıcı
+// bunu asla görmemeli. Yalnızca hayattaki İLK hesaplama bloklar (deploy
+// sonrası ilk istek). Agregatlar 2dk'lık batch'lerle ilerlediğinden birkaç
+// dakikalık bayatlık görünür tazelik kaybı değildir.
+func (r *Resolver) memoized(key string, ttl time.Duration, fill func(ctx context.Context) (any, error)) (any, error) {
 	if e, ok := r.memo.Load(key); ok {
-		if me := e.(memoEntry); time.Now().Before(me.exp) {
+		me := e.(memoEntry)
+		if time.Now().Before(me.exp) {
 			return me.val, nil
 		}
+		// Bayat: hemen dön, tazelemeyi (tek sefer) arka plana at.
+		if me.refreshing.CompareAndSwap(false, true) {
+			go func() {
+				defer me.refreshing.Store(false)
+				ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+				defer cancel()
+				if v, err := fill(ctx); err == nil {
+					r.memo.Store(key, memoEntry{val: v, exp: time.Now().Add(ttl), refreshing: me.refreshing})
+				}
+			}()
+		}
+		return me.val, nil
 	}
-	v, err := fill()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	v, err := fill(ctx)
 	if err != nil {
 		return nil, err
 	}
-	r.memo.Store(key, memoEntry{val: v, exp: time.Now().Add(ttl)})
+	r.memo.Store(key, memoEntry{val: v, exp: time.Now().Add(ttl), refreshing: &atomic.Bool{}})
 	return v, nil
+}
+
+// Warm pre-fills the memo for the default filter combos (champions/tiers
+// sayfalarının ilk yükü: ALL ve EMERALD+ × GLOBAL) so even the first visitor
+// after a deploy never waits on a cold aggregation. Key formatı
+// schema.resolvers.go'daki ChampionStats wrapper'ıyla AYNI olmalı.
+func (r *Resolver) Warm() {
+	for _, tier := range []string{"ALL", "EMERALD+"} {
+		tier := tier
+		key := "stats|420|" + tier + "|||GLOBAL"
+		_, _ = r.memoized(key, 5*time.Minute, func(ctx context.Context) (any, error) {
+			return r.championStats(ctx, 420, tier, nil, nil, "GLOBAL")
+		})
+	}
 }
 
 func deref(s *string) string {
