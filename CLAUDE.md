@@ -515,7 +515,17 @@ Deploy sonrası: load 13.8→1.8, soğuk championStats 5.5s→43ms, sayfa
 dışarıdan stabil 1.5-2s (TR→Falkenstein SSR taban gecikmesi). Mongo'nun
 periyodik %150 CPU patlamaları agregasyon backlog'u — kullanıcı yolunu
 artık etkilemiyor, normal. DERS: deploy-manual.sh artık build'i İÇERİR
-(build'siz koşulunca eski imajı gönderip "deploy ettim" sanılıyordu). SSH izin kuralları
+(build'siz koşulunca eski imajı gönderip "deploy ettim" sanılıyordu).
+**3. tur (kullanıcı 4.5s gördü):** 5dk TTL dolduğu ANDA Mongo agregasyon
+patlamasına denk gelen istek soğuk hesaplamayı bekliyordu. Çözüm:
+memoized() artık STALE-WHILE-REVALIDATE (bayat değer anında döner,
+tazeleme CAS-korumalı tek goroutine'de, 60s tavanlı bağımsız ctx) +
+`Resolver.Warm()` açılışta ALL/EMERALD+×GLOBAL ısıtır (main.go'da
+`go rsv.Warm()`). Doğrulama: TTL sınırını kapsayan 7.5dk ölçümde 10/10
+istek 1.5-2.4s bandında, sıçrama yok. Taban 1.5-2s = TR→Falkenstein SSR +
+~1MB HTML — daha iyisi edge cache/HTML diyet işi (backlog). NOT: memoized
+fill imzası artık func(ctx) — yeni memoize eklerken istek ctx'ini DEĞİL
+verilen ctx'i kullan. SSH izin kuralları
 `~/github.com/tursucu/.claude/settings.local.json`'da (kullanıcı elle ekledi —
 sınıflandırıcı ajanın kendi izin eklemesini engelliyor). GSC kurulumu +
 sitemap gönderimi + "dizine ekle" istekleri kullanıcıda.
