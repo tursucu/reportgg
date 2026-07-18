@@ -391,7 +391,9 @@ func (r *queryResolver) Player(ctx context.Context, gameName string, tagLine str
 // ChampionStats is the resolver for the championStats field.
 func (r *queryResolver) ChampionStats(ctx context.Context, queue int, tier string, patch *string, role *string, region string) (*model.ChampionStatsPage, error) {
 	key := "stats|" + strconv.Itoa(queue) + "|" + tier + "|" + deref(patch) + "|" + deref(role) + "|" + region
-	v, err := r.memoized(key, time.Minute, func() (any, error) {
+	// 5dk TTL (60s'ti): CX23'te soğuk sorgu saniyeler sürüyor; şampiyon
+	// agregatları 2dk'lık batch'lerle değişir, 5dk bayatlık kabul edilebilir.
+	v, err := r.memoized(key, 5*time.Minute, func() (any, error) {
 		return r.championStats(ctx, queue, tier, patch, role, region)
 	})
 	if err != nil {
@@ -403,7 +405,7 @@ func (r *queryResolver) ChampionStats(ctx context.Context, queue int, tier strin
 // ChampionDetail is the resolver for the championDetail field.
 func (r *queryResolver) ChampionDetail(ctx context.Context, champion string, queue int, tier string, patch *string, region string, role *string) (*model.ChampionDetail, error) {
 	key := "detail|" + champion + "|" + strconv.Itoa(queue) + "|" + tier + "|" + deref(patch) + "|" + region + "|" + deref(role)
-	v, err := r.memoized(key, time.Minute, func() (any, error) {
+	v, err := r.memoized(key, 5*time.Minute, func() (any, error) {
 		return r.championDetail(ctx, champion, queue, tier, patch, region, role)
 	})
 	if err != nil {

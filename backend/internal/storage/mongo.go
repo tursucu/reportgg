@@ -212,10 +212,21 @@ func NewStore(ctx context.Context, uri, db string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Timeline backfiller: kuyruklanmamış taze maçlar, yeniden eskiye.
+	// Timeline backfiller: kuyruklanmamış RANKED taze maçlar, yeniden eskiye.
+	// Partial filtre queueId'yi DE içerir — 2026-07-18 canlı olayı: yalnız
+	// tlq:false filtreli eski sürümde canlıdaki maçların çoğu tlq:false
+	// olduğundan tarama pencerede ne varsa 40-78KB'lık dokümanı okuyup
+	// queueId'ye bakıyordu (53sn'lik getmore'lar, Mongo %113 CPU,
+	// championStats 5.5s). Eski indeks isimle düşürülür (yoksa hata önemsiz).
+	_, _ = s.matches.Indexes().DropOne(ctx, "gameEndTs_-1")
 	_, err = s.matches.Indexes().CreateOne(ctx, mongo.IndexModel{
-		Keys:    bson.D{{Key: "gameEndTs", Value: -1}},
-		Options: options.Index().SetPartialFilterExpression(bson.M{"tlq": false}),
+		Keys: bson.D{{Key: "gameEndTs", Value: -1}},
+		Options: options.Index().
+			SetName("tl_candidates").
+			SetPartialFilterExpression(bson.M{
+				"tlq":               false,
+				"data.info.queueId": bson.M{"$in": bson.A{420, 440}},
+			}),
 	})
 	if err != nil {
 		return nil, err
