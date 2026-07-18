@@ -1,7 +1,11 @@
 /** Data Dragon / Community Dragon asset URL helpers. */
 import { localeDef } from "./locales";
 
-export const DD_PATCH = "16.13.1";
+// ⚠️ Yeni patch/şampiyon çıkınca burayı güncelle (2026-07-18 Locke olayı:
+// pin 16.13.1'de kalınca yeni şampiyonun sayfası ve sitemap girdisi hiç
+// oluşmadı — "locke build" aramasında yoktuk). Kalıcı çözüm backlog'da:
+// sürümü versions.json'dan otomatik çözmek.
+export const DD_PATCH = "16.14.1";
 const DD = `https://ddragon.leagueoflegends.com/cdn/${DD_PATCH}`;
 
 export const championIcon = (name: string) => `${DD}/img/champion/${name}.png`;

@@ -604,6 +604,16 @@ puan. Uçtan uca doğrulandı (DK Nevid#동두천왕, kr — rozet + tooltip pre
 
 ## Sıradaki işler (öncelik sırasıyla)
 
+0. **DDragon sürümünü otomatikleştir (2026-07-18 Locke olayı):** DD_PATCH
+   elle pinli; 16.13.1'de unutulunca yeni şampiyon Locke sitede HİÇ var
+   olmadı ("locke build" aramasında rakipler pre-release sayfayla bile
+   çıkarken biz sayfasızdık; pin 16.14.1'e güncellendi). Kalıcı çözüm:
+   versions.json'u sunucuda günlük cache'le çöz (client'a prop/env ile in),
+   yeni şampiyon DDragon'a düştüğü ANDA sayfa+sitemap otomatik açılsın.
+   Rakip paritesi için bir adım ötesi: yeni şampiyon çıkışlarında veri
+   birikene dek sayfada "ilk veriler toplanıyor" bandı (boş durum yerine
+   DDragon skill/lore içerikli iskelet) — pre-release SEO cephesi.
+
 ~~1. Eski maç kompaksiyonu~~ ✅ 2026-07-08: `internal/compact`, 310k maç işlendi,
    GraphQL çıktısı birebir doğrulandı, 78KB→12.5KB/belge.
 ~~2. Worker paralelleştirme + bölgesel kuyruklar~~ ✅ 2026-07-08: interaktif havuz
