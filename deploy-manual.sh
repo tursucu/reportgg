@@ -5,6 +5,16 @@ set -e
 
 KEY=~/.ssh/reportgg_deploy
 HOST=root@49.12.198.104
+cd "$(dirname "$0")"
+
+# Build DAİMA script içinde (2026-07-18 dersi: dışarıda build unutulunca
+# script eski :latest'i gönderdi, compose haklı olarak dokunmadı).
+echo "==> İmajlar build ediliyor..."
+docker buildx build --platform linux/amd64 -t ghcr.io/tursucu/reportgg/backend:latest --load backend/
+docker buildx build --platform linux/amd64 \
+  --build-arg NEXT_PUBLIC_GA_ID=G-HG3WRNPNF1 \
+  --build-arg NEXT_PUBLIC_SITE_URL=https://report.gg \
+  -t ghcr.io/tursucu/reportgg/frontend:latest --load frontend/
 
 echo "==> İmajlar paketleniyor (~1-2 dk)..."
 docker save ghcr.io/tursucu/reportgg/backend:latest | gzip > /tmp/rgg-backend.tar.gz
