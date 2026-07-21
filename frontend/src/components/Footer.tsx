@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 // standart feragat metni — İngilizce bırakılır, op.gg dahil sektör pratiği).
 export default function Footer() {
   const pathname = usePathname();
-  if (pathname.startsWith("/admin")) return null;
+  if (pathname.startsWith("/admin") || pathname.startsWith("/member")) return null;
 
   return (
     <footer

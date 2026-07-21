@@ -23,7 +23,7 @@ export default function Nav() {
   const isHome = pathname === "/";
 
   // The admin console (/admin) ships its own sidebar shell — no public nav.
-  if (pathname.startsWith("/admin")) return null;
+  if (pathname.startsWith("/admin") || pathname.startsWith("/member")) return null;
 
   const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;

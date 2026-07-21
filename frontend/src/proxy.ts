@@ -20,6 +20,19 @@ export function proxy(request: NextRequest) {
     return NextResponse.rewrite(url);
   }
 
+  // member.report.gg → üyelik yüzeyi (op.gg deseni: member.op.gg).
+  // Host'taki her yol /member ağacına rewrite edilir: / → /member,
+  // /accounts/login → /member/accounts/login, /oauth/rso/callback →
+  // /member/oauth/rso/callback (RSO redirect URI kaydıyla birebir).
+  if (host.startsWith("member.") && !pathname.startsWith("/member") && !pathname.startsWith("/api")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/member" + (pathname === "/" ? "" : pathname);
+    // x-member: sayfalar iç linkleri /member öneksiz kurar (URL'ler temiz kalır).
+    const headers = new Headers(request.headers);
+    headers.set("x-member", "1");
+    return NextResponse.rewrite(url, { request: { headers } });
+  }
+
   const seg = pathname.split("/")[1];
   if (!isLocale(seg)) return NextResponse.next();
 

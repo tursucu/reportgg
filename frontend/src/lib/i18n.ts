@@ -106,6 +106,14 @@ const en = {
     "{name} wins only {wr}% of {games} analyzed games against {opp} in {role}. Respect the lane: trade carefully, track the enemy jungler and play for scaling.",
   vsTipEven:
     "{name} vs {opp} is a skill matchup: {wr}% win rate over {games} games in {role}. Small leads decide it — win the first trades and control the wave.",
+  memberAccount: "Account",
+  memberSignIn: "Sign in with Riot ID",
+  memberSignInSub:
+    "Link your Riot account to claim your profile, track your progress and unlock personal features.",
+  memberPending: "Riot Sign-On approval is pending — sign-in will be available here soon.",
+  memberNotSigned: "You are not signed in.",
+  memberGoLogin: "Go to sign in",
+  memberBack: "Back to report.gg",
   tabOverview: "Overview",
   sbScore: "Score",
   sbKda: "KDA",
@@ -407,6 +415,14 @@ const tr: Strings = {
     "{name}, {role} pozisyonunda {opp} karşısında {games} maçta yalnızca %{wr} kazanıyor. Koridora saygı duy: dikkatli takasla, rakip ormancıyı takip et ve geç oyuna oyna.",
   vsTipEven:
     "{name} vs {opp} bir beceri eşleşmesi: {role} pozisyonunda {games} maçta %{wr} kazanma oranı. Küçük avantajlar belirleyici — ilk takasları kazan ve dalgayı kontrol et.",
+  memberAccount: "Hesap",
+  memberSignIn: "Riot ID ile giriş yap",
+  memberSignInSub:
+    "Riot hesabını bağla: profilini sahiplen, gelişimini takip et ve kişisel özelliklerin kilidini aç.",
+  memberPending: "Riot Sign-On onayı bekleniyor — giriş yakında burada aktif olacak.",
+  memberNotSigned: "Giriş yapmadın.",
+  memberGoLogin: "Girişe git",
+  memberBack: "report.gg'ye dön",
   tabOverview: "Genel Bakış",
   sbScore: "Skor",
   sbKda: "KDA",
