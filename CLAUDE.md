@@ -727,6 +727,14 @@ puan. Uçtan uca doğrulandı (DK Nevid#동두천왕, kr — rozet + tooltip pre
 14. **Masaüstü app** (web sonrası): Riot client'a en popüler rün sayfası/item
     seti aktarımı — veri sözleşmesi hazır (championDetail.runePages/statShards/
     buildOrders/itemSlots/starterItems).
+15. **RSO (Riot Sign-On) entegrasyonu:** kullanıcı production app kaydını
+    başlattı (App ID 342199, client REPORTGG, 2026-07-19). Yasal sayfalar
+    (/privacy, /terms — sabit İngilizce, `components/legal.tsx`) bu kayıt
+    için açıldı ve canlıda. Kayıtta verilecek redirect URI:
+    `https://report.gg/auth/riot/callback` (henüz İMPLEMENTE DEĞİL — backend
+    OAuth callback + session gerekir; "profilini bağla" + masaüstü app'in
+    temeli). contact@report.gg forwarding'i Cloudflare Email Routing'den
+    kurulmalı [kullanıcıda].
 
 ## Hosting planı (2026-07-07 kararı)
 
