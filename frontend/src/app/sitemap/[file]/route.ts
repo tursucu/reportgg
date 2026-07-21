@@ -63,6 +63,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
         { loc: `${SITE_URL}/lol/champions`, lastmod: now, changefreq: "hourly", priority: 0.9 },
         { loc: `${SITE_URL}/lol/tiers`, lastmod: now, changefreq: "daily", priority: 0.8 },
         { loc: `${SITE_URL}/lol/leaderboard`, lastmod: now, changefreq: "hourly", priority: 0.6 },
+        { loc: `${SITE_URL}/privacy`, lastmod: now, changefreq: "monthly", priority: 0.2 },
+        { loc: `${SITE_URL}/terms`, lastmod: now, changefreq: "monthly", priority: 0.2 },
       ]),
     );
   }

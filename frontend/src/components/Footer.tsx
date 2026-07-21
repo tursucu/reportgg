@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 // Site-geneli yasal footer (Riot "Legal Jibber Jabber" politikası gereği
@@ -25,8 +26,23 @@ export default function Footer() {
           color: "var(--faint2)",
         }}
       >
-        <div style={{ fontWeight: 700, marginBottom: 6, color: "var(--sub)" }}>
-          © 2026 report.gg
+        <div
+          style={{
+            display: "flex",
+            alignItems: "baseline",
+            gap: 14,
+            flexWrap: "wrap",
+            marginBottom: 6,
+          }}
+        >
+          <span style={{ fontWeight: 700, color: "var(--sub)" }}>© 2026 report.gg</span>
+          {/* Yasal linkler feragat gibi sabit İngilizce (RSO kaydı bu URL'leri ister). */}
+          <Link href="/privacy" className="hover-accent" style={{ color: "var(--faint)", textDecoration: "none", fontWeight: 600 }}>
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="hover-accent" style={{ color: "var(--faint)", textDecoration: "none", fontWeight: 600 }}>
+            Terms of Service
+          </Link>
         </div>
         <p style={{ margin: 0, maxWidth: 760 }}>
           report.gg is not endorsed by Riot Games and does not reflect the views or
