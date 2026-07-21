@@ -730,11 +730,15 @@ puan. Uçtan uca doğrulandı (DK Nevid#동두천왕, kr — rozet + tooltip pre
 15. **RSO (Riot Sign-On) entegrasyonu:** kullanıcı production app kaydını
     başlattı (App ID 342199, client REPORTGG, 2026-07-19). Yasal sayfalar
     (/privacy, /terms — sabit İngilizce, `components/legal.tsx`) bu kayıt
-    için açıldı ve canlıda. Kayıtta verilecek redirect URI:
-    `https://report.gg/auth/riot/callback` (henüz İMPLEMENTE DEĞİL — backend
-    OAuth callback + session gerekir; "profilini bağla" + masaüstü app'in
-    temeli). contact@report.gg forwarding'i Cloudflare Email Routing'den
-    kurulmalı [kullanıcıda].
+    için açıldı ve canlıda. **Hesap işleri ayrı subdomain'de (kullanıcı
+    kararı 2026-07-19, op.gg deseni: member.op.gg):** kayıtta verilecek
+    redirect URI `https://member.report.gg/oauth/rso/callback`, post-logout
+    `https://report.gg`. Henüz İMPLEMENTE DEĞİL — RSO fazında: Cloudflare'e
+    member A kaydı (proxied) + Caddy'ye member.report.gg bloğu (şimdilik
+    ana siteye 302; faz gelince /oauth/* backend'e proxy) + backend OAuth
+    callback + session. Scope'lar op.gg ile aynı: openid cpid offline_access.
+    contact@report.gg forwarding'i Cloudflare Email Routing'den kurulmalı
+    [kullanıcıda].
 
 ## Hosting planı (2026-07-07 kararı)
 
