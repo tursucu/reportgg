@@ -733,10 +733,18 @@ puan. Uçtan uca doğrulandı (DK Nevid#동두천왕, kr — rozet + tooltip pre
     için açıldı ve canlıda. **Hesap işleri ayrı subdomain'de (kullanıcı
     kararı 2026-07-19, op.gg deseni: member.op.gg):** kayıtta verilecek
     redirect URI `https://member.report.gg/oauth/rso/callback`, post-logout
-    `https://report.gg`. Henüz İMPLEMENTE DEĞİL — RSO fazında: Cloudflare'e
-    member A kaydı (proxied) + Caddy'ye member.report.gg bloğu (şimdilik
-    ana siteye 302; faz gelince /oauth/* backend'e proxy) + backend OAuth
-    callback + session. Scope'lar op.gg ile aynı: openid cpid offline_access.
+    `https://report.gg`. **Üyelik yüzeyi HAZIR (2026-07-19):**
+    `src/app/member/` — proxy.ts member host'u /member ağacına rewrite eder
+    (x-member başlığı: linkler member host'unda öneksiz), rotalar:
+    `/accounts/login` (op.gg paritesi; redirect_url open-redirect korumalı;
+    NEXT_PUBLIC_RSO_CLIENT_ID env'i YOKSA buton "onay bekleniyor" modunda —
+    onay gelince imaja env vermek yeter, authorize URL'i hazır), hesap kökü
+    (boş durum), `/oauth/rso/callback` stub (302→login). Nav/Footer
+    member'da gizli, sayfalar noindex. KALAN (RSO onayı gelince): backend
+    code→token değişimi + PUUID çözümü + oturum çerezi + hesap sayfasına
+    bağlı profil. Cloudflare member A kaydı + Caddy `member.report.gg {
+    reverse_proxy localhost:3000 }` bloğu [kullanıcıda].
+    Scope'lar op.gg ile aynı: openid cpid offline_access.
     contact@report.gg forwarding'i Cloudflare Email Routing'den kurulmalı
     [kullanıcıda].
 
