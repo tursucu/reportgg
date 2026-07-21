@@ -61,6 +61,19 @@ const websiteJsonLd = JSON.stringify({
     "League of Legends champion builds, runes, counters, tier lists and live-tracked leaderboards.",
 });
 
+// Organization JSON-LD: marka aramalarında ("report.gg") logo gösterimi +
+// Knowledge Graph'a kurumsal kimlik sinyali (bilgi panelinin önkoşullarından;
+// panelin kendisi Wikipedia/kurumsal ayak izi ister — uzun vade).
+// sameAs: sosyal profiller (YouTube/X/Discord) açılınca buraya eklenecek.
+const orgJsonLd = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "report.gg",
+  url: `${SITE_URL}/`,
+  logo: `${SITE_URL}/apple-icon.png`,
+  email: "contact@report.gg",
+});
+
 // Cookie'si olmayan eski kullanıcılar için localStorage teması pre-paint
 // uygulanır (geçiş fallback'i; cookie'li kullanıcıda SSR zaten doğru basar).
 const themeScript = `try{if(!document.cookie.includes('rl-theme=')&&localStorage.getItem('rl-theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}`;
@@ -95,6 +108,7 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: websiteJsonLd }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: orgJsonLd }} />
         <PrefsProvider initialLang={lang} initialTheme={theme} initialStrings={L}>
           <Nav />
           {children}
