@@ -25,12 +25,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
     r: slug,
     n: 500,
   });
-  const now = new Date().toISOString();
   const entries = (data?.leaderboard ?? [])
     .filter((row) => row.gameName && row.tagLine)
     .map((row) => ({
       loc: `${SITE_URL}/lol/${slug}/${riotIdToSlug({ name: row.gameName!, tag: row.tagLine! })}`,
-      lastmod: now,
       changefreq: "daily" as const,
       priority: 0.4,
     }));

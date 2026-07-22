@@ -56,12 +56,14 @@ export async function championIds(): Promise<string[]> {
 }
 
 /** Şampiyon facet sitemap'i: her şampiyon için tek facet URL'i. */
+// lastmod BİLEREK yok (2026-07-20): her istekte "şimdi değişti" damgası
+// basıyorduk — Google tutarsız lastmod'u tespit edince sitemap sinyaline
+// güveni düşürür ("tarandı ama dizine eklenmedi" sorununu besler). Gerçek
+// değişim zamanını URL başına bilmiyorsak yazmamak spec'in önerisi.
 export function championFacetUrlset(ids: string[], facet: string, priority: number): string {
-  const now = new Date().toISOString();
   return urlset(
     ids.map((id) => ({
       loc: `${SITE_URL}/lol/champions/${id}${facet}`,
-      lastmod: now,
       changefreq: "daily",
       priority,
     })),
