@@ -180,6 +180,27 @@ type ComplexityRoot struct {
 		Source      func(childComplexity int) int
 	}
 
+	Fingerprint struct {
+		Archetype func(childComplexity int) int
+		Axes      func(childComplexity int) int
+		Games     func(childComplexity int) int
+		Recipes   func(childComplexity int) int
+	}
+
+	FingerprintAxis struct {
+		Key   func(childComplexity int) int
+		Value func(childComplexity int) int
+	}
+
+	FingerprintRecipe struct {
+		Extra func(childComplexity int) int
+		Kind  func(childComplexity int) int
+		NA    func(childComplexity int) int
+		NB    func(childComplexity int) int
+		WrA   func(childComplexity int) int
+		WrB   func(childComplexity int) int
+	}
+
 	ItemCount struct {
 		Games  func(childComplexity int) int
 		ItemID func(childComplexity int) int
@@ -341,6 +362,7 @@ type ComplexityRoot struct {
 		Activity         func(childComplexity int, days int) int
 		ChampionMatchups func(childComplexity int, champion string, queueID *int, season *string) int
 		ChampionStats    func(childComplexity int, queueID *int, season *string) int
+		Fingerprint      func(childComplexity int) int
 		LadderRank       func(childComplexity int) int
 		LpHistory        func(childComplexity int, queueType string, days int) int
 		Matches          func(childComplexity int, queueID *int, skip int, top int) int
@@ -560,6 +582,7 @@ type PlayerResolver interface {
 	LadderRank(ctx context.Context, obj *custom.PlayerModel) (*model.LadderRank, error)
 	ChampionStats(ctx context.Context, obj *custom.PlayerModel, queueID *int, season *string) ([]*model.PlayerChampionStat, error)
 	ChampionMatchups(ctx context.Context, obj *custom.PlayerModel, champion string, queueID *int, season *string) ([]*model.PlayerMatchupStat, error)
+	Fingerprint(ctx context.Context, obj *custom.PlayerModel) (*model.Fingerprint, error)
 }
 type QueryResolver interface {
 	Player(ctx context.Context, gameName string, tagLine string, region string) (*model.PlayerResult, error)
@@ -1257,6 +1280,81 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ErrorGroup.Source(childComplexity), true
 
+	case "Fingerprint.archetype":
+		if e.ComplexityRoot.Fingerprint.Archetype == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Fingerprint.Archetype(childComplexity), true
+	case "Fingerprint.axes":
+		if e.ComplexityRoot.Fingerprint.Axes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Fingerprint.Axes(childComplexity), true
+	case "Fingerprint.games":
+		if e.ComplexityRoot.Fingerprint.Games == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Fingerprint.Games(childComplexity), true
+	case "Fingerprint.recipes":
+		if e.ComplexityRoot.Fingerprint.Recipes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Fingerprint.Recipes(childComplexity), true
+
+	case "FingerprintAxis.key":
+		if e.ComplexityRoot.FingerprintAxis.Key == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FingerprintAxis.Key(childComplexity), true
+	case "FingerprintAxis.value":
+		if e.ComplexityRoot.FingerprintAxis.Value == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FingerprintAxis.Value(childComplexity), true
+
+	case "FingerprintRecipe.extra":
+		if e.ComplexityRoot.FingerprintRecipe.Extra == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FingerprintRecipe.Extra(childComplexity), true
+	case "FingerprintRecipe.kind":
+		if e.ComplexityRoot.FingerprintRecipe.Kind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FingerprintRecipe.Kind(childComplexity), true
+	case "FingerprintRecipe.nA":
+		if e.ComplexityRoot.FingerprintRecipe.NA == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FingerprintRecipe.NA(childComplexity), true
+	case "FingerprintRecipe.nB":
+		if e.ComplexityRoot.FingerprintRecipe.NB == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FingerprintRecipe.NB(childComplexity), true
+	case "FingerprintRecipe.wrA":
+		if e.ComplexityRoot.FingerprintRecipe.WrA == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FingerprintRecipe.WrA(childComplexity), true
+	case "FingerprintRecipe.wrB":
+		if e.ComplexityRoot.FingerprintRecipe.WrB == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FingerprintRecipe.WrB(childComplexity), true
+
 	case "ItemCount.games":
 		if e.ComplexityRoot.ItemCount.Games == nil {
 			break
@@ -1946,6 +2044,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Player.ChampionStats(childComplexity, args["queueId"].(*int), args["season"].(*string)), true
+	case "Player.fingerprint":
+		if e.ComplexityRoot.Player.Fingerprint == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Player.Fingerprint(childComplexity), true
 	case "Player.ladderRank":
 		if e.ComplexityRoot.Player.LadderRank == nil {
 			break
@@ -3193,6 +3297,48 @@ func (ec *executionContext) childFields_ErrorGroup(ctx context.Context, field gr
 	return nil, fmt.Errorf("no field named %q was found under type ErrorGroup", field.Name)
 }
 
+func (ec *executionContext) childFields_Fingerprint(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "axes":
+		return ec.fieldContext_Fingerprint_axes(ctx, field)
+	case "archetype":
+		return ec.fieldContext_Fingerprint_archetype(ctx, field)
+	case "games":
+		return ec.fieldContext_Fingerprint_games(ctx, field)
+	case "recipes":
+		return ec.fieldContext_Fingerprint_recipes(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type Fingerprint", field.Name)
+}
+
+func (ec *executionContext) childFields_FingerprintAxis(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "key":
+		return ec.fieldContext_FingerprintAxis_key(ctx, field)
+	case "value":
+		return ec.fieldContext_FingerprintAxis_value(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type FingerprintAxis", field.Name)
+}
+
+func (ec *executionContext) childFields_FingerprintRecipe(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "kind":
+		return ec.fieldContext_FingerprintRecipe_kind(ctx, field)
+	case "wrA":
+		return ec.fieldContext_FingerprintRecipe_wrA(ctx, field)
+	case "wrB":
+		return ec.fieldContext_FingerprintRecipe_wrB(ctx, field)
+	case "nA":
+		return ec.fieldContext_FingerprintRecipe_nA(ctx, field)
+	case "nB":
+		return ec.fieldContext_FingerprintRecipe_nB(ctx, field)
+	case "extra":
+		return ec.fieldContext_FingerprintRecipe_extra(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type FingerprintRecipe", field.Name)
+}
+
 func (ec *executionContext) childFields_ItemCount(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "itemId":
@@ -3507,6 +3653,8 @@ func (ec *executionContext) childFields_Player(ctx context.Context, field graphq
 		return ec.fieldContext_Player_championStats(ctx, field)
 	case "championMatchups":
 		return ec.fieldContext_Player_championMatchups(ctx, field)
+	case "fingerprint":
+		return ec.fieldContext_Player_fingerprint(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Player", field.Name)
 }
@@ -7373,6 +7521,300 @@ func (ec *executionContext) fieldContext_ErrorGroup_lastMeta(_ context.Context, 
 	return graphql.NewScalarFieldContext("ErrorGroup", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _Fingerprint_axes(ctx context.Context, field graphql.CollectedField, obj *model.Fingerprint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Fingerprint_axes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Axes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.FingerprintAxis) graphql.Marshaler {
+			return ec.marshalNFingerprintAxis2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprintAxisᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Fingerprint_axes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Fingerprint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_FingerprintAxis(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Fingerprint_archetype(ctx context.Context, field graphql.CollectedField, obj *model.Fingerprint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Fingerprint_archetype(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Archetype, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Fingerprint_archetype(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Fingerprint", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _Fingerprint_games(ctx context.Context, field graphql.CollectedField, obj *model.Fingerprint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Fingerprint_games(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Games, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Fingerprint_games(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Fingerprint", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _Fingerprint_recipes(ctx context.Context, field graphql.CollectedField, obj *model.Fingerprint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Fingerprint_recipes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Recipes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.FingerprintRecipe) graphql.Marshaler {
+			return ec.marshalNFingerprintRecipe2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprintRecipeᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Fingerprint_recipes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Fingerprint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_FingerprintRecipe(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _FingerprintAxis_key(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintAxis) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FingerprintAxis_key(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Key, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FingerprintAxis_key(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FingerprintAxis", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _FingerprintAxis_value(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintAxis) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FingerprintAxis_value(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Value, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FingerprintAxis_value(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FingerprintAxis", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _FingerprintRecipe_kind(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintRecipe) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FingerprintRecipe_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FingerprintRecipe_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FingerprintRecipe", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _FingerprintRecipe_wrA(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintRecipe) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FingerprintRecipe_wrA(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WrA, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FingerprintRecipe_wrA(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FingerprintRecipe", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _FingerprintRecipe_wrB(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintRecipe) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FingerprintRecipe_wrB(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WrB, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FingerprintRecipe_wrB(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FingerprintRecipe", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _FingerprintRecipe_nA(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintRecipe) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FingerprintRecipe_nA(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NA, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FingerprintRecipe_nA(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FingerprintRecipe", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _FingerprintRecipe_nB(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintRecipe) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FingerprintRecipe_nB(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NB, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FingerprintRecipe_nB(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FingerprintRecipe", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _FingerprintRecipe_extra(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintRecipe) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FingerprintRecipe_extra(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Extra, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FingerprintRecipe_extra(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FingerprintRecipe", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
 func (ec *executionContext) _ItemCount_itemId(ctx context.Context, field graphql.CollectedField, obj *model.ItemCount) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -10160,6 +10602,38 @@ func (ec *executionContext) fieldContext_Player_championMatchups(ctx context.Con
 	if fc.Args, err = ec.field_Player_championMatchups_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Player_fingerprint(ctx context.Context, field graphql.CollectedField, obj *custom.PlayerModel) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Player_fingerprint(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Player().Fingerprint(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.Fingerprint) graphql.Marshaler {
+			return ec.marshalOFingerprint2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Player_fingerprint(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Player",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Fingerprint(ctx, field)
+		},
 	}
 	return fc, nil
 }
@@ -15913,6 +16387,165 @@ func (ec *executionContext) _ErrorGroup(ctx context.Context, sel ast.SelectionSe
 	return out
 }
 
+var fingerprintImplementors = []string{"Fingerprint"}
+
+func (ec *executionContext) _Fingerprint(ctx context.Context, sel ast.SelectionSet, obj *model.Fingerprint) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, fingerprintImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("Fingerprint")
+		case "axes":
+			out.Values[i] = ec._Fingerprint_axes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "archetype":
+			out.Values[i] = ec._Fingerprint_archetype(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "games":
+			out.Values[i] = ec._Fingerprint_games(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "recipes":
+			out.Values[i] = ec._Fingerprint_recipes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var fingerprintAxisImplementors = []string{"FingerprintAxis"}
+
+func (ec *executionContext) _FingerprintAxis(ctx context.Context, sel ast.SelectionSet, obj *model.FingerprintAxis) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, fingerprintAxisImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("FingerprintAxis")
+		case "key":
+			out.Values[i] = ec._FingerprintAxis_key(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "value":
+			out.Values[i] = ec._FingerprintAxis_value(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var fingerprintRecipeImplementors = []string{"FingerprintRecipe"}
+
+func (ec *executionContext) _FingerprintRecipe(ctx context.Context, sel ast.SelectionSet, obj *model.FingerprintRecipe) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, fingerprintRecipeImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("FingerprintRecipe")
+		case "kind":
+			out.Values[i] = ec._FingerprintRecipe_kind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "wrA":
+			out.Values[i] = ec._FingerprintRecipe_wrA(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "wrB":
+			out.Values[i] = ec._FingerprintRecipe_wrB(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nA":
+			out.Values[i] = ec._FingerprintRecipe_nA(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nB":
+			out.Values[i] = ec._FingerprintRecipe_nB(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "extra":
+			out.Values[i] = ec._FingerprintRecipe_extra(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var itemCountImplementors = []string{"ItemCount"}
 
 func (ec *executionContext) _ItemCount(ctx context.Context, sel ast.SelectionSet, obj *model.ItemCount) graphql.Marshaler {
@@ -17291,6 +17924,44 @@ func (ec *executionContext) _Player(ctx context.Context, sel ast.SelectionSet, o
 				}()
 				res = ec._Player_championMatchups(ctx, field, obj)
 				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+		case "fingerprint":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Player_fingerprint(ctx, field, obj)
+				if res == graphql.RequiredNull {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
 				return res
@@ -19499,6 +20170,58 @@ func (ec *executionContext) marshalNErrorGroup2ᚖgithubᚗcomᚋtursucuᚋrepor
 	return ec._ErrorGroup(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNFingerprintAxis2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprintAxisᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.FingerprintAxis) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNFingerprintAxis2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprintAxis(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNFingerprintAxis2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprintAxis(ctx context.Context, sel ast.SelectionSet, v *model.FingerprintAxis) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._FingerprintAxis(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNFingerprintRecipe2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprintRecipeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.FingerprintRecipe) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNFingerprintRecipe2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprintRecipe(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNFingerprintRecipe2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprintRecipe(ctx context.Context, sel ast.SelectionSet, v *model.FingerprintRecipe) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._FingerprintRecipe(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNFloat2float64(ctx context.Context, v any) (float64, error) {
 	res, err := graphql.UnmarshalFloatContext(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -20516,6 +21239,13 @@ func (ec *executionContext) marshalOBoolean2ᚖbool(ctx context.Context, sel ast
 	_ = ctx
 	res := graphql.MarshalBoolean(*v)
 	return res
+}
+
+func (ec *executionContext) marshalOFingerprint2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprint(ctx context.Context, sel ast.SelectionSet, v *model.Fingerprint) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._Fingerprint(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalOFloat2ᚖfloat64(ctx context.Context, v any) (*float64, error) {

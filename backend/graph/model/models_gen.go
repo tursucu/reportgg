@@ -170,6 +170,31 @@ type ErrorGroup struct {
 	LastMeta string `json:"lastMeta"`
 }
 
+// Şeffaf davranış analizi — eksen değerleri 0-100, formül UI'da gösterilir.
+type Fingerprint struct {
+	Axes []*FingerprintAxis `json:"axes"`
+	// Baskın iki eksenden türeyen arketip i18n anahtarı (arch_<a>_<b>).
+	Archetype string `json:"archetype"`
+	// Eksenlerin dayandığı timeline-türevli maç sayısı.
+	Games   int                  `json:"games"`
+	Recipes []*FingerprintRecipe `json:"recipes"`
+}
+
+type FingerprintAxis struct {
+	Key   string `json:"key"`
+	Value int    `json:"value"`
+}
+
+// Kanıtlı içgörü: A/B kovalarının winrate + örneklemi; kind'a göre şablonlanır.
+type FingerprintRecipe struct {
+	Kind  string  `json:"kind"`
+	WrA   float64 `json:"wrA"`
+	WrB   float64 `json:"wrB"`
+	NA    int     `json:"nA"`
+	NB    int     `json:"nB"`
+	Extra string  `json:"extra"`
+}
+
 type ItemCount struct {
 	ItemID int `json:"itemId"`
 	Games  int `json:"games"`

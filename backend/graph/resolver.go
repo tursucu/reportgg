@@ -21,6 +21,7 @@ import (
 	"github.com/tursucu/reportgg/backend/internal/analytics"
 	"github.com/tursucu/reportgg/backend/internal/enrich"
 	"github.com/tursucu/reportgg/backend/internal/errlog"
+	"github.com/tursucu/reportgg/backend/internal/insight"
 	"github.com/tursucu/reportgg/backend/internal/riot"
 	"github.com/tursucu/reportgg/backend/internal/service"
 	"github.com/tursucu/reportgg/backend/internal/sysmon"
@@ -211,6 +212,35 @@ func (r *Resolver) championStats(ctx context.Context, queue int, tier string, pa
 		page.Items = append(page.Items, st)
 	}
 	return page, nil
+}
+
+// fingerprint is the memoized body of Player.fingerprint: son 60 ranked solo
+// maçtan Parmak İzi + LP Reçetesi (internal/insight — formüller orada yaşar).
+func (r *Resolver) fingerprint(ctx context.Context, puuid string) (*model.Fingerprint, error) {
+	queue := 420
+	docs, _, err := r.Svc.MatchesPage(ctx, puuid, &queue, 0, 60)
+	if err != nil {
+		return nil, err
+	}
+	fp := insight.FromMatches(docs, puuid)
+	if fp == nil {
+		return nil, nil
+	}
+	out := &model.Fingerprint{
+		Archetype: fp.Archetype,
+		Games:     fp.Games,
+		Axes:      make([]*model.FingerprintAxis, len(fp.Axes)),
+		Recipes:   make([]*model.FingerprintRecipe, len(fp.Recipes)),
+	}
+	for i, a := range fp.Axes {
+		out.Axes[i] = &model.FingerprintAxis{Key: a.Key, Value: a.Value}
+	}
+	for i, rec := range fp.Recipes {
+		out.Recipes[i] = &model.FingerprintRecipe{
+			Kind: rec.Kind, WrA: rec.WrA, WrB: rec.WrB, NA: rec.NA, NB: rec.NB, Extra: rec.Extra,
+		}
+	}
+	return out, nil
 }
 
 // matchupPairs is the memoized body of Query.matchupPairs: sitemap'in

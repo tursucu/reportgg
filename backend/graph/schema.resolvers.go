@@ -369,6 +369,17 @@ func (r *playerResolver) ChampionMatchups(ctx context.Context, obj *custom.Playe
 	return r.playerChampionMatchups(ctx, obj.Stored.PUUID, champion, queueID, season)
 }
 
+// Fingerprint is the resolver for the fingerprint field.
+func (r *playerResolver) Fingerprint(ctx context.Context, obj *custom.PlayerModel) (*model.Fingerprint, error) {
+	v, err := r.memoized("fp|"+obj.Stored.PUUID, 5*time.Minute, func(ctx context.Context) (any, error) {
+		return r.Resolver.fingerprint(ctx, obj.Stored.PUUID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.(*model.Fingerprint), nil // nil olabilir (örneklem yok)
+}
+
 // Player is the resolver for the player field.
 func (r *queryResolver) Player(ctx context.Context, gameName string, tagLine string, region string) (*model.PlayerResult, error) {
 	p, err := r.Svc.GetSummoner(ctx, gameName, tagLine, region)

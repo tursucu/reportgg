@@ -133,7 +133,25 @@ type Player {
   """Bu oyuncunun bir şampiyonuyla koridor rakiplerine karşı performansı
   (ör. senin Yasuo'n vs Akali)."""
   championMatchups(champion: String!, queueId: Int, season: String): [PlayerMatchupStat!]!
+  """Parmak İzi + LP Reçetesi: son ranked solo maçlardan 6 eksenli davranış
+  vektörü (0-100, rol-normalize, formüller açık) + kanıtlı tırmanma
+  içgörüleri. Timeline türevli (sv2) maç yoksa eksenler boş, reçeteler yine
+  hesaplanabilir. Örneklem yetersizse null."""
+  fingerprint: Fingerprint
 }
+
+"""Şeffaf davranış analizi — eksen değerleri 0-100, formül UI'da gösterilir."""
+type Fingerprint {
+  axes: [FingerprintAxis!]!
+  """Baskın iki eksenden türeyen arketip i18n anahtarı (arch_<a>_<b>)."""
+  archetype: String!
+  """Eksenlerin dayandığı timeline-türevli maç sayısı."""
+  games: Int!
+  recipes: [FingerprintRecipe!]!
+}
+type FingerprintAxis { key: String!, value: Int! }
+"""Kanıtlı içgörü: A/B kovalarının winrate + örneklemi; kind'a göre şablonlanır."""
+type FingerprintRecipe { kind: String!, wrA: Float!, wrB: Float!, nA: Int!, nB: Int!, extra: String! }
 
 """Oyuncunun bir şampiyondaki sezonluk karnesi. Ortalamalar koşan
 toplamlardan bölünür — ham maçlar silinse de karne kalır."""
