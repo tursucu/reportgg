@@ -779,3 +779,35 @@ lp_snapshots, analytics) Storage Box'a — ham maç Riot'tan geri gelir.
 - Riftline token'ları globals.css'te CSS değişkeni; inline style + var(--token) deseni
 - Prototipten ekran taşırken Riftline.dc.html'in ilgili satırlarını oku, birebir taşı
 - Her önemli değişiklikte: build + gerçek veriyle curl/preview doğrulaması yap
+
+## Ana Yol Haritası (2026-07-28 — kullanıcıyla revize; tam liste)
+
+**A. Web (aktif geliştirme, lokal — deploy kullanıcı isteyince):**
+A1. DNA faz 2: /dna açıklama sayfası + radar benchmark katmanı (vs tier ort.) + "odaklan" önerisi + marka adı kararı. A2. DDragon sürüm otomasyonu (#0). A3. Maç detay sekmeleri + timeline altın grafiği (#7). A4. Canlı oyun UI (#8). A5. Sihirdar arama önerileri + bölge seçici (nav euw-sabit!). A6. SEO facet'leri (#9b: şampiyon leaderboard'ları en ucuz). A7. Recap UI (#13). A8. Sürekli maç ingesti (#11). A9. 12 dile toplu çeviri turu. A10. Profil stale-while-revalidate (#5).
+
+**B. Masaüstü App (WEB'DEN FARKLI MODEL — kullanıcı tanımı 2026-07-28):
+oyun-içi canlı bağlantı + otomatik/manuel rün-eşya aktarımı.**
+B1. Teknoloji: Tauri (hafif) vs Electron kararı; Windows öncelikli, auto-update.
+B2. LCU entegrasyonu: League Client lockfile auth → champ select tespiti,
+seçilen şampiyon+rakip için rün sayfası/summoner/item seti OTOMATİK yazımı
+(ayarlardan: otomatik | tek-tık manuel | kapalı; kaynak: en popüler | en
+yüksek WR | matchup-özel). Veri sözleşmesi HAZIR: championDetail.runePages/
+statShards/buildOrders/itemSlots/starterItems (#14).
+B3. Canlı maç: Live Client Data API (127.0.0.1:2999) → oyun içi canlı veri,
+maç sonunda otomatik Skor v2 + DNA güncellemesi bildirimi.
+B4. RSO ile hesap bağlama → web profiliyle senkron.
+
+**C. Mobil App (planlamaya alındı 2026-07-28):** Expo/RN (kullanıcının
+Superstone deneyimi). Model: takip yoldaşı — bildirimler (maç analizi hazır,
+LP kilometre taşı, DNA değişimi), build arama, leaderboard, Recap paylaşımı.
+RSO girişi B4 ile ortak. Web'in responsive kopyası DEĞİL.
+
+**D. Altyapı/Ops:** D1. AX52 dedicated taşınma (disk %62↑ — EN ACİL).
+D2. GitHub Actions faturası → CI/CD + DEPLOY_ENABLED (elle deploy biter).
+D3. git push (commit'ler lokalde birikiyor). D4. Yedekleme (Storage Box).
+D5. contact@report.gg routing [kullanıcı].
+
+**E. Büyüme:** E1. GSC günlük ~10 dizin isteği [kullanıcı]. E2. Locke veri
+hikâyesi + Reddit/X hesapları. E3. Creator outreach (TR). E4. AdSense
+incelemesi. E5. Organization sameAs (sosyal hesaplar açılınca). E6. RSO
+onayı gelince: member backend akışı + DNA derin katmanı login'e bağlama.
