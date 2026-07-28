@@ -9,6 +9,7 @@ export async function GET() {
     "champions.xml",
     "champions-counters.xml",
     "champions-vs.xml",
+    "classic.xml",
     "champions-items.xml",
     "champions-runes.xml",
     "champions-skills.xml",

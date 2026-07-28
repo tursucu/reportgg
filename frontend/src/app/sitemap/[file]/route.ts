@@ -53,6 +53,21 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
     );
   }
 
+  // LoL Classic hub + 60 rehber (mod çıkışı 2026-07-29 — taze SEO yüzeyi).
+  if (file === "classic.xml") {
+    const { CLASSIC_CHAMPS, slugOf } = await import("@/lib/classic/guides");
+    return xmlResponse(
+      urlset([
+        { loc: `${SITE_URL}/lol/classic`, changefreq: "daily" as const, priority: 0.9 },
+        ...CLASSIC_CHAMPS.map((c) => ({
+          loc: `${SITE_URL}/lol/classic/${slugOf(c)}`,
+          changefreq: "weekly" as const,
+          priority: 0.7,
+        })),
+      ]),
+    );
+  }
+
   if (file === "common.xml") {
     return xmlResponse(
       urlset([
