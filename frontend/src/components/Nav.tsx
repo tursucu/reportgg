@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePrefs } from "@/lib/prefs";
 import { LOCALES } from "@/lib/locales";
 import { parseRiotId } from "@/lib/riotid";
+import { championDisplayName, championIcon, loadChampionMeta, nameColor } from "@/lib/ddragon";
 
 export default function Nav() {
   const { L, theme, toggleTheme, setLang, lang } = usePrefs();
@@ -13,6 +14,44 @@ export default function Nav() {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [langOpen, setLangOpen] = useState(false);
+
+  // Şampiyon önerileri (2026-07-20 kullanıcı bulgusu: "locke" yazınca hiçbir
+  // şey olmuyordu — kutu yalnız Ad#Tag arıyordu). Harf-duyarsız; hem id hem
+  // lokalize ad eşleşir, startsWith önde gelir. DDragon champion.json
+  // locale-cache'li, ilk tuşta bir kez iner.
+  const [sugs, setSugs] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    const q = search.trim().toLowerCase();
+    if (!q || search.includes("#")) {
+      setSugs([]);
+      return;
+    }
+    let alive = true;
+    loadChampionMeta(lang)
+      .then((meta) => {
+        if (!alive) return;
+        const scored = Object.entries(meta)
+          .map(([id, m]) => {
+            const keys = [id.toLowerCase(), m.name.toLowerCase(), championDisplayName(id).toLowerCase()];
+            const starts = keys.some((k) => k.startsWith(q));
+            const has = starts || keys.some((k) => k.includes(q));
+            return has ? { id, name: m.name, rank: starts ? 0 : 1 } : null;
+          })
+          .filter((x): x is { id: string; name: string; rank: number } => x !== null)
+          .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
+          .slice(0, 5);
+        setSugs(scored);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [search, lang]);
+
+  const goChampion = (id: string) => {
+    router.push(`/lol/champions/${id}`);
+    setSearch("");
+  };
 
   const pages = [
     { href: "/lol/champions", label: L.navChampions },
@@ -26,6 +65,10 @@ export default function Nav() {
   if (pathname.startsWith("/admin") || pathname.startsWith("/member")) return null;
 
   const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      setSugs([]);
+      return;
+    }
     if (e.key !== "Enter") return;
     const parsed = parseRiotId(search);
     if (parsed) {
@@ -33,7 +76,10 @@ export default function Nav() {
         `/lol/euw/${encodeURIComponent(`${parsed.name}-${parsed.tag}`)}`,
       );
       setSearch("");
+      return;
     }
+    // Ad#Tag değilse ilk şampiyon önerisine git — "locke" Enter'da Locke açılır.
+    if (sugs.length > 0) goChampion(sugs[0].id);
   };
 
   return (
@@ -131,23 +177,78 @@ export default function Nav() {
           }}
         >
           {!isHome && (
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={onSearchKey}
-              placeholder={L.searchPh}
-              style={{
-                width: 210,
-                padding: "8px 13px",
-                borderRadius: 10,
-                border: "1px solid var(--t12)",
-                background: "var(--card)",
-                fontFamily: "var(--font-karla), sans-serif",
-                fontSize: 13.5,
-                outline: "none",
-                color: "var(--ink)",
-              }}
-            />
+            <div style={{ position: "relative" }}>
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={onSearchKey}
+                onBlur={() => setTimeout(() => setSugs([]), 150)}
+                placeholder={L.searchPh}
+                style={{
+                  width: 210,
+                  padding: "8px 13px",
+                  borderRadius: 10,
+                  border: "1px solid var(--t12)",
+                  background: "var(--card)",
+                  fontFamily: "var(--font-karla), sans-serif",
+                  fontSize: 13.5,
+                  outline: "none",
+                  color: "var(--ink)",
+                }}
+              />
+              {sugs.length > 0 && (
+                <div
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    top: 40,
+                    zIndex: 60,
+                    background: "var(--card)",
+                    border: "1px solid var(--t10)",
+                    borderRadius: 12,
+                    boxShadow: "0 8px 24px rgba(0,0,0,.12)",
+                    padding: 4,
+                    overflow: "hidden",
+                  }}
+                >
+                  {sugs.map((s, i) => (
+                    <button
+                      key={s.id}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        goChampion(s.id);
+                      }}
+                      style={{
+                        display: "flex",
+                        width: "100%",
+                        alignItems: "center",
+                        gap: 9,
+                        padding: "6px 8px",
+                        borderRadius: 8,
+                        border: "none",
+                        background: i === 0 ? "var(--t06)" : "transparent",
+                        cursor: "pointer",
+                        textAlign: "left",
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 7,
+                          flex: "none",
+                          background: `${nameColor(s.id)} url('${championIcon(s.id)}') center/cover`,
+                        }}
+                      />
+                      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--ink)" }}>
+                        {s.name}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
           <button
             onClick={toggleTheme}

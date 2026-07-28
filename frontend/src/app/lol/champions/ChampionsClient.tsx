@@ -93,7 +93,11 @@ export default function ChampionsClient({
   const rows = useMemo(() => {
     if (!data) return [];
     const min = minGames(data.totalMatches);
-    let items = data.items.filter((s) => s.games >= min);
+    // Arama varken min-maç eşiği ATLANIR (2026-07-20): taze şampiyon (Locke)
+    // eşiğin altında kaldığı için adıyla arandığında bile listeye çıkmıyordu.
+    // Eşik yalnız keşif görünümünün gürültüsünü süzer; arayan kesin sonuç ister.
+    const searching = search.trim().length > 0;
+    let items = searching ? [...data.items] : data.items.filter((s) => s.games >= min);
     const laneDef = LANES.find((l) => l.id === lane);
     if (laneDef?.role) {
       items = items.filter((s) => s.role === laneDef.role);

@@ -193,6 +193,8 @@ export function loadRuneTrees(lang: string): Promise<RuneStyleTree[]> {
 // --- champion.json: unvan + zorluk ("Related champions" kartları) ---
 
 export interface ChampionMeta {
+  /** Lokalize şampiyon adı (arama önerileri bu alanla da eşleşir). */
+  name: string;
   title: string;
   difficulty: number; // info.difficulty 0-10
 }
@@ -205,10 +207,10 @@ export function loadChampionMeta(lang: string): Promise<Record<string, ChampionM
   if (!p) {
     p = fetch(`${DD}/data/${locale}/champion.json`)
       .then((r) => r.json())
-      .then((j: { data: Record<string, { title: string; info: { difficulty: number } }> }) => {
+      .then((j: { data: Record<string, { name: string; title: string; info: { difficulty: number } }> }) => {
         const out: Record<string, ChampionMeta> = {};
         for (const [id, c] of Object.entries(j.data)) {
-          out[id] = { title: c.title, difficulty: c.info.difficulty };
+          out[id] = { name: c.name, title: c.title, difficulty: c.info.difficulty };
         }
         return out;
       });
