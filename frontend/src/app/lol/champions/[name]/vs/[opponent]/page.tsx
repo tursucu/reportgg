@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { canonicalChampion } from "../../slug";
 import VsClient from "./VsClient";
 import { fetchDetail } from "../../detail";
 import { championDisplayName, championIcon } from "@/lib/ddragon";
@@ -89,6 +90,14 @@ export default async function Page({
   params: Promise<{ name: string; opponent: string }>;
 }) {
   const { name, opponent } = await params;
+  // Farklı büyük/küçük yazımlar kanonik çifte 308.
+  const [cName, cOpp] = await Promise.all([canonicalChampion(name), canonicalChampion(opponent)]);
+  if (
+    cName &&
+    cOpp &&
+    (cName !== decodeURIComponent(name) || cOpp !== decodeURIComponent(opponent))
+  )
+    permanentRedirect(`/lol/champions/${cName}/vs/${cOpp}`);
   const { champId, oppId, data, rows } = await loadVs(name, opponent);
   if (!data?.championDetail || rows.length === 0) notFound();
 

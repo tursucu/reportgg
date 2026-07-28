@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { permanentRedirect } from "next/navigation";
 import ChampionDetailClient from "./ChampionDetailClient";
+import { canonicalChampion } from "./slug";
 import { fetchDetail, LANE_ROLE } from "./detail";
 import { championDisplayName, championIcon } from "@/lib/ddragon";
 import { SITE_URL } from "@/lib/site";
@@ -74,6 +76,9 @@ export default async function Page({
   const { name } = await params;
   const { lane } = await searchParams;
   const champId = decodeURIComponent(name);
+  // "locke" gibi farklı yazımlar kanonik id'ye 308 (elle yazılan URL'ler).
+  const canonical = await canonicalChampion(name);
+  if (canonical && canonical !== champId) permanentRedirect(`/lol/champions/${canonical}`);
   const laneId = lane && lane in LANE_ROLE ? lane : "all";
   const initial = await fetchDetail(champId, LANE_ROLE[laneId] ?? null);
   const display = championDisplayName(champId);
