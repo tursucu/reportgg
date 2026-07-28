@@ -57,7 +57,9 @@ export default function Nav() {
     { href: "/lol/champions", label: L.navChampions },
     { href: "/lol/tiers", label: L.navTiers },
     { href: "/lol/leaderboard", label: L.navBoard },
-  ];
+    // Mod adı her dilde "Classic" (marka); NEW rozeti çıkış dönemi için.
+    { href: "/lol/classic", label: "Classic", badge: "NEW" },
+  ] as { href: string; label: string; badge?: string }[];
 
   const isHome = pathname === "/";
 
@@ -163,6 +165,23 @@ export default function Nav() {
                 }}
               >
                 {p.label}
+                {p.badge && (
+                  <span
+                    style={{
+                      marginLeft: 6,
+                      fontSize: 8.5,
+                      fontWeight: 800,
+                      letterSpacing: ".05em",
+                      padding: "2px 5px",
+                      borderRadius: 6,
+                      background: "#BC5A3C",
+                      color: "#FBF9F4",
+                      verticalAlign: "middle",
+                    }}
+                  >
+                    {p.badge}
+                  </span>
+                )}
               </Link>
             );
           })}
