@@ -59,6 +59,7 @@ export default function Nav() {
     { href: "/lol/leaderboard", label: L.navBoard },
     // Mod adı her dilde "Classic" (marka); NEW rozeti çıkış dönemi için.
     { href: "/lol/classic", label: "Classic", badge: "NEW" },
+    { href: "/blog", label: "Blog" },
   ] as { href: string; label: string; badge?: string }[];
 
   const isHome = pathname === "/";

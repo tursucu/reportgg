@@ -43,6 +43,9 @@ export default function Footer() {
           <Link href="/terms" className="hover-accent" style={{ color: "var(--faint)", textDecoration: "none", fontWeight: 600 }}>
             Terms of Service
           </Link>
+          <Link href="/about" className="hover-accent" style={{ color: "var(--faint)", textDecoration: "none", fontWeight: 600 }}>
+            About
+          </Link>
         </div>
         <p style={{ margin: 0, maxWidth: 760 }}>
           report.gg is not endorsed by Riot Games and does not reflect the views or
