@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { op } from "@/lib/graphql";
 import type { Strings } from "@/lib/i18n";
+import { hideTips, showTextTip } from "@/lib/tooltip";
 
 // Parmak İzi + LP Reçetesi kartı (Overview sidebar). Radar SVG + arketip +
 // kanıtlı reçete satırları. Veri yoksa kart hiç görünmez (dürüst sessizlik).
@@ -34,11 +35,24 @@ function Radar({ axes, L }: { axes: Axis[]; L: Strings }) {
       <polygon points={poly} fill="rgba(188,90,60,.25)" stroke="#BC5A3C" strokeWidth="2" />
       {ORDER.map((k, i) => {
         const [x, y] = pt(i, R + 16);
+        const v = byKey.get(k) ?? 0;
+        const [vx, vy] = pt(i, (R * v) / 100);
+        const label = L[("ax_" + k) as keyof Strings] as string;
+        const tip = {
+          onMouseEnter: (e: React.MouseEvent<SVGElement>) =>
+            showTextTip(e.currentTarget as unknown as HTMLElement, `${label}: ${v}/100`),
+          onMouseLeave: hideTips,
+        };
         return (
-          <text key={k} x={x} y={y} textAnchor="middle" dominantBaseline="middle"
-            style={{ fontSize: 9.5, fontWeight: 700, fill: "var(--faint)" }}>
-            {L[("ax_" + k) as keyof Strings] as string}
-          </text>
+          <g key={k}>
+            <circle cx={vx} cy={vy} r={3} fill="#BC5A3C" />
+            {/* görünmez geniş hedef: eksen ucu + köşe hover'ı tooltip verir */}
+            <circle cx={vx} cy={vy} r={11} fill="transparent" style={{ cursor: "default" }} {...tip} />
+            <text x={x} y={y} textAnchor="middle" dominantBaseline="middle" {...tip}
+              style={{ fontSize: 9.5, fontWeight: 700, fill: "var(--faint)", cursor: "default" }}>
+              {label}
+            </text>
+          </g>
         );
       })}
     </svg>
