@@ -23,6 +23,7 @@ import {
 } from "@/lib/ddragon";
 import MatchCard from "@/components/profile/MatchCard";
 import InsightCards from "@/components/profile/InsightCards";
+import FingerprintCard from "@/components/profile/FingerprintCard";
 import LpGainsTab from "@/components/profile/LpGainsTab";
 import ChampionsTab from "@/components/profile/ChampionsTab";
 import EmptyState from "@/components/EmptyState";
@@ -519,6 +520,9 @@ export default function ProfileClient({
                 L={L}
                 lang={lang}
               />
+            )}
+            {riotId && (
+              <FingerprintCard name={riotId.name} tag={riotId.tag} platform={platform} L={L} />
             )}
             <WeekCard matches={all.items} puuid={summoner.puuid} L={L} lang={lang} />
             <PoolCard matches={all.items} puuid={summoner.puuid} L={L} />

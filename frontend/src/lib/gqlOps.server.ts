@@ -27,6 +27,13 @@ const MATCH_FIELDS = `matchId queueId gameDurationSec gameEndTs
     lp{diff beforeLp beforeTier beforeRank afterLp afterTier afterRank promoted demoted}}`;
 
 export const GQL_OPS: Record<string, string> = {
+  // Parmak İzi + LP Reçetesi (profil DNA kartı)
+  playerFingerprint: `query($g:String!,$t:String!,$r:String!){
+    player(gameName:$g,tagLine:$t,region:$r){
+      player{ fingerprint{ games archetype axes{key value} recipes{kind wrA wrB nA nB extra} } }
+    }
+  }`,
+
   // Sitemap champions-vs.xml + vs sayfası iç linkleri: yüksek örneklemli çiftler.
   matchupPairs: `query($min:Int!,$per:Int!){
     matchupPairs(minGames:$min,perChamp:$per){champion opponent games}
