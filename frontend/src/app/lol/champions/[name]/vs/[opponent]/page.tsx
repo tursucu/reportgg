@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, permanentRedirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { canonicalChampion } from "../../slug";
 import VsClient from "./VsClient";
 import { fetchDetail } from "../../detail";
@@ -90,13 +90,12 @@ export default async function Page({
   params: Promise<{ name: string; opponent: string }>;
 }) {
   const { name, opponent } = await params;
-  // Farklı büyük/küçük yazımlar kanonik çifte 308.
+  // Farklı büyük/küçük yazımlar kanonik çifte 308; bilinmeyen ad şampiyon
+  // listesine (rakip bilinmiyorsa bilinen şampiyonun sayfasına) düşer.
   const [cName, cOpp] = await Promise.all([canonicalChampion(name), canonicalChampion(opponent)]);
-  if (
-    cName &&
-    cOpp &&
-    (cName !== decodeURIComponent(name) || cOpp !== decodeURIComponent(opponent))
-  )
+  if (!cName) redirect("/lol/champions");
+  if (!cOpp) redirect(`/lol/champions/${cName}`);
+  if (cName !== decodeURIComponent(name) || cOpp !== decodeURIComponent(opponent))
     permanentRedirect(`/lol/champions/${cName}/vs/${cOpp}`);
   const { champId, oppId, data, rows } = await loadVs(name, opponent);
   if (!data?.championDetail || rows.length === 0) notFound();

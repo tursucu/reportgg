@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { permanentRedirect } from "next/navigation";
+import { permanentRedirect, redirect } from "next/navigation";
 import ChampionDetailClient from "./ChampionDetailClient";
 import { canonicalChampion } from "./slug";
 import { fetchDetail, LANE_ROLE, type LaneParam } from "./detail";
@@ -71,7 +71,8 @@ export function facetPage(def: FacetDef) {
     const { lane } = await searchParams;
     const champId = decodeURIComponent(name);
     const canonical = await canonicalChampion(name);
-    if (canonical && canonical !== champId)
+    if (!canonical) redirect("/lol/champions");
+    if (canonical !== champId)
       permanentRedirect(`/lol/champions/${canonical}/${def.slug}`);
     const laneId = (lane && lane in LANE_ROLE ? lane : "all") as LaneParam;
     const initial = await fetchDetail(champId, LANE_ROLE[laneId] ?? null);
