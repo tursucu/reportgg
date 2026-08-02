@@ -488,6 +488,42 @@ OG/twitter + BreadcrumbList JSON-LD; champions/tiers/leaderboard'da canonical.
 rozeti, lastMeta expand + grubu-JSON-kopyala. `lib/adminApi.ts` (:8081 + X-Admin-Token).
 Nav ve AnalyticsBeacon `/admin`'de devre dışı. Console token'ları globals.css'te `--rlc-*`.
 
+## Oturum durumu (2026-08-02, 2. tur — 4 kullanıcı isteği; CANLIDA DEĞİL)
+
+Bu dört iş DNA deploy'undan SONRA yapıldı, henüz deploy edilmedi:
+
+1. **kontrol.report.gg analitiğe düşmüyor** (commit 91b921f): host rewrite'ı
+   içeride kaldığından tarayıcı yolu "/" görünüyordu → `pathname.startsWith
+   ("/admin")` guard'ları HİÇ tutmuyordu; konsol ziyaretleri canlı ziyaretçi
+   sayılıyor, GA4'e page_view gidiyor, üstelik AdSense + public nav yükleniyordu.
+   proxy artık `x-admin-host` basıyor, layout bileşenleri hiç render etmiyor.
+   **Ders: kontrol/member host'larında istemci-taraflı pathname guard'ı
+   çalışmaz — sunucu başlığı kullan.**
+2. **Rol payı eşiği** (commit 7e91dbc): "Thresh'i topta oynayan birkaç kişi
+   analizlere giriyor". Mutlak eşik (games≥10) bunu ELEYEMİYOR — 16.13
+   ölçümünde 844 satırın 330'u %5 payın altında ama yüzlerce maçlı (Sylas
+   BOTTOM %1.6 → 363 maç). `champstats.MIN_ROLE_SHARE` (=%5) tek kaynak;
+   lane seçiliyken champions index + tier listesinde uygulanır, arama yolu
+   eşiksiz kalır. Min maçı büyütmek işe yaramaz (10→20 aynı 345 satır).
+3. **Blog CMS** (commit 2ae6cc1): `internal/blog` (blog_posts; slug=_id,
+   taslak/yayın, NormalizeSlug testli) + GraphQL (kamu: blogPosts/blogPost;
+   admin: blogPosts + upsert/delete) + konsolda **Blog bölümü**
+   (`admin/BlogSection.tsx` — blok editörü). Frontend `lib/blog/source.ts`
+   panel yazılarını depodaki STATİK yazılarla birleştirir (aynı slug'da DB
+   kazanır; DB boşken blog ayakta kalır). Yeni görsel bloklar: image,
+   champions (DDragon splash şeridi), callout, stats, divider + yazı kapağı
+   (liste kartı, detay, OG summary_large_image). `serverOp` artık opsiyonel
+   revalidate alıyor (blog 60sn). **Tuzak düzeltildi:** upsert tam belge $set
+   olduğundan opsiyonel alan atlanınca minutes/tags/cover/blocks sıfırlanıyordu
+   — artık atlanan alan korunur.
+4. **Maç kartı sekmeleri** (commit e1bd252): Skorbord | Buildler | Takım
+   analizi. İkisi de mevcut maç payload'ından çizilir (ek sorgu yok).
+   **Altın grafiği YAPILMADI** (yol haritası #7'nin diğer yarısı): ham
+   timeline katla-ve-sil ile siliniyor, grafik on-demand yeniden fetch ister.
+   **Sekmelerin tarayıcıdaki görsel doğrulaması yapılmadı** (ortamda tarayıcı
+   otomasyonu yok) — veri sözleşmesi gerçek maçla doğrulandı, tıklama akışı
+   gözle kontrol edilmeli.
+
 ## Oturum durumu (2026-08-02 — DNA faz 2 CANLIDA, 31 commit push'landı)
 
 **Deploy 2026-08-02 11:48 (deploy-manual.sh, exit 0).** Canlı doğrulama:
