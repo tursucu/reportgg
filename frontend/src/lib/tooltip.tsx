@@ -66,7 +66,9 @@ function loadItems(locale: string): Promise<Record<string, ItemData>> {
   let p = itemCache.get(locale);
   if (!p) {
     p = fetch(
-      `https://ddragon.leagueoflegends.com/cdn/${ddPatch()}/data/${locale}/item.json`,
+      // Kendi aynamızdan (app/dd): Cloudflare edge'de önbelleklenir, ~1MB'lık
+      // item.json her ziyaretçi için Riot CDN'ine gitmez.
+      `/dd/${ddPatch()}/data/${locale}/item.json`,
     )
       .then((r) => r.json())
       .then((j) => j.data as Record<string, ItemData>);

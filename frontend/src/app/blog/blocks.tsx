@@ -15,9 +15,9 @@ const CALLOUT_TONES = {
 } as const;
 
 const splash = (name: string) =>
-  `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${name}_0.jpg`;
+  `/dd/img/champion/splash/${name}_0.jpg`;
 const square = (name: string) =>
-  `https://ddragon.leagueoflegends.com/cdn/${ddPatch()}/img/champion/${name}.png`;
+  `/dd/${ddPatch()}/img/champion/${name}.png`;
 
 export function Blocks({ blocks }: { blocks: Block[] }) {
   return (

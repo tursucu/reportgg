@@ -488,6 +488,29 @@ OG/twitter + BreadcrumbList JSON-LD; champions/tiers/leaderboard'da canonical.
 rozeti, lastMeta expand + grubu-JSON-kopyala. `lib/adminApi.ts` (:8081 + X-Admin-Token).
 Nav ve AnalyticsBeacon `/admin`'de devre dışı. Console token'ları globals.css'te `--rlc-*`.
 
+## Varlık aynası + CDN maliyeti (2026-08-02)
+
+**Görseller artık kendi alan adımızdan:** `app/dd/[...path]/route.ts` →
+`ddragon.leagueoflegends.com/cdn/<yol>`. Şampiyon/eşya/rün/splash ikonları ve
+item.json artık `/dd/...` üzerinden gider; üçüncü taraf DNS+TLS el sıkışması
+yok, önbellek başlıkları bizde (yama klasörlü yollar `immutable, max-age=1y`,
+yamasız `img/` yolları 7 gün).
+- **AÇIK RÖLE DEĞİL:** yalnız `(<yama>/)?(img|data)/...(png|jpg|json)` deseni
+  geçer; `..`, farklı uzantı ve rastgele yol 404 (testlendi).
+- **Hidrasyon notu:** görsel URL'leri GÖRELİ (`/dd/...`) — sunucu ve istemci
+  aynı src'yi üretsin diye. Veri (JSON) fetch'lerinde sunucuda göreli yol
+  çözülemeyeceğinden `DD_DATA()` sunucuda doğrudan Riot CDN'ine gider.
+- **Kalıcılık:** origin tarafında Next fetch önbelleği kullanılır; deploy
+  sonrası varlık başına BİR kez Riot'tan çekilir, sonrası Cloudflare edge.
+  Diske kalıcı ayna (volume + Caddy) gerekmedi — gerekirse sonraki adım.
+
+**Cloudflare maliyet araştırması (kullanıcı sorusu):** ihtiyacımız olan şey
+ÜCRETSİZ. Free plan'da kendi origin'imizden servis edilen statik varlıkların
+cache-hit trafiği ölçülmüyor (GB başı ücret yok). **Cloudflare Images ücretli**
+($5/100k saklama + $1/100k teslim) — gerekmiyor, dönüştürme istemiyoruz.
+**R2** (10GB ücretsiz, $0 egress) da gerekmiyor: sunucuda yer var, ek servis
+bağlamaya değmez. Görsel maliyeti bugün $0.
+
 ## Oturum durumu (2026-08-02, 2. tur — 4 kullanıcı isteği; CANLIDA DEĞİL)
 
 Bu dört iş DNA deploy'undan SONRA yapıldı, henüz deploy edilmedi:

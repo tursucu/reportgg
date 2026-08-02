@@ -29,7 +29,19 @@ export function setDdPatch(v: string): void {
   if (v) serverPatch = v;
 }
 
-const DD = () => `https://ddragon.leagueoflegends.com/cdn/${ddPatch()}`;
+// Varlıklar KENDİ alan adımızdan servis edilir (app/dd/[...path]/route.ts) —
+// üçüncü taraf DNS/TLS yok, önbellek başlıkları bizde, Cloudflare ücretsiz
+// planda edge'de dağıtıyor. Göreli yol bilinçli: sunucuda render edilen HTML
+// ile istemci hidrasyonu AYNI src'yi üretir (mutlak URL kullansaydık dev/prod
+// ayrımı hidrasyon farkı doğururdu).
+const DD = () => `/dd/${ddPatch()}`;
+
+// Veri dosyaları fetch ile çekilir (render edilmez): sunucuda göreli URL
+// çözülemeyeceğinden orada doğrudan Riot CDN'ine gidilir.
+const DD_DATA = () =>
+  typeof window === "undefined"
+    ? `https://ddragon.leagueoflegends.com/cdn/${ddPatch()}`
+    : `/dd/${ddPatch()}`;
 
 export const championIcon = (name: string) => `${DD()}/img/champion/${name}.png`;
 export const profileIcon = (id: number) => `${DD()}/img/profileicon/${id}.png`;
@@ -144,7 +156,7 @@ export const spellIcon = (id: number): string | null =>
   SPELL_KEY[id] ? `${DD()}/img/spell/${SPELL_KEY[id]}.png` : null;
 
 /** Rune assets — id → name + icon path (from DDragon runesReforged.json 16.13.1). */
-const RUNE_IMG = "https://ddragon.leagueoflegends.com/cdn/img/";
+const RUNE_IMG = "/dd/img/";
 
 const KEYSTONE: Record<number, [string, string]> = {
   8005: ["Press the Attack", "Styles/Precision/PressTheAttack/PressTheAttack.png"],
@@ -208,7 +220,7 @@ export function loadRuneTrees(lang: string): Promise<RuneStyleTree[]> {
   const key = `${ddPatch()}|${locale}`;
   let p = runesCache.get(key);
   if (!p) {
-    p = fetch(`${DD()}/data/${locale}/runesReforged.json`)
+    p = fetch(`${DD_DATA()}/data/${locale}/runesReforged.json`)
       .then((r) => r.json())
       .then((j: { id: number; name: string; icon: string; slots: { runes: { id: number; name: string; icon: string }[] }[] }[]) =>
         j.map((st) => ({
@@ -241,7 +253,7 @@ export function loadChampionMeta(lang: string): Promise<Record<string, ChampionM
   const key = `${ddPatch()}|${locale}`;
   let p = champMetaCache.get(key);
   if (!p) {
-    p = fetch(`${DD()}/data/${locale}/champion.json`)
+    p = fetch(`${DD_DATA()}/data/${locale}/champion.json`)
       .then((r) => r.json())
       .then((j: { data: Record<string, { name: string; title: string; info: { difficulty: number } }> }) => {
         const out: Record<string, ChampionMeta> = {};
