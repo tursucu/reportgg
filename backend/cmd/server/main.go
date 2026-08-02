@@ -92,7 +92,16 @@ func main() {
 	go agg.RunPlayers(ctx) // oyuncu kariyer agregatları (pagg bayrağı)
 	// DNA benchmark backfill: deploy öncesi katlanmış maçların derivedTl
 	// bloklarından dna.* sayaçlarını BİR kez doldurur (agg_meta işaretli).
-	go agg.RunDnaBackfill(ctx)
+	// DNA_BACKFILL=off kapatır — tek seferlik tarama TÜM tla:true maçları
+	// okur (indeks kurulumu + 12-78KB'lık dokümanlar); dar RAM/cache'li
+	// sunucuda kullanıcı yolunu yavaşlatır (tl_candidates dersi). Kapalıyken
+	// benchmark yine dolar, sadece yavaş: yeni katlanan her timeline dna.*
+	// sayaçlarını fold-time yolundan besler.
+	if os.Getenv("DNA_BACKFILL") == "off" {
+		log.Println("aggregate/dna: DNA_BACKFILL=off — tek seferlik benchmark taraması kapalı")
+	} else {
+		go agg.RunDnaBackfill(ctx)
+	}
 	// Timeline hattı: backfiller taze ranked maçlara fetch_timeline kuyruklar,
 	// agregatör inen timeline'ları champion_stats'a katlar (ability order,
 	// item timing, alım-sıralı buildler). TL_INGEST=off ikisini de kapatır.

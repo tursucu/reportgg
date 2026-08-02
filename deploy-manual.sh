@@ -37,6 +37,13 @@ sed -i 's/^CRAWL_PLATFORMS=/# CRAWL_PLATFORMS=/' .env
 grep -q '^WORKERS_PER_REGION=' .env \
   && sed -i 's/^WORKERS_PER_REGION=.*/WORKERS_PER_REGION=2/' .env \
   || echo 'WORKERS_PER_REGION=2' >> .env
+# DNA benchmark backfill CX23'te KAPALI: tek seferlik tarama 1.5M maçı okur,
+# 1GB WiredTiger cache'ini süpürür (tl_candidates dersi). Benchmark sayaçları
+# fold-time yolundan zaten dolar — yalnız yavaş. AX52'ye taşınınca .env'den
+# satırı kaldır, backend restart'ında tarama kendiliğinden koşar.
+grep -q '^DNA_BACKFILL=' .env \
+  && sed -i 's/^DNA_BACKFILL=.*/DNA_BACKFILL=off/' .env \
+  || echo 'DNA_BACKFILL=off' >> .env
 docker compose up -d
 docker image prune -f >/dev/null
 rm -f /root/rgg-backend.tar.gz /root/rgg-frontend.tar.gz
