@@ -1,5 +1,6 @@
 import { SITE_URL } from "@/lib/site";
-import { DD_PATCH } from "@/lib/ddragon";
+import { isRealChampionId } from "@/lib/ddragon";
+import { resolveDdPatch } from "@/lib/ddVersion";
 
 // Sitemap XML üreticileri (op.gg mimarisi): /sitemap.xml bir sitemapindex,
 // kategoriler /sitemap/<dosya>.xml route handler'larından servis edilir.
@@ -44,12 +45,15 @@ export function xmlResponse(xml: string): Response {
 /** Tüm şampiyon id'leri (DDragon; 24 saat cache — backend'den bağımsız). */
 export async function championIds(): Promise<string[]> {
   try {
+    const patch = await resolveDdPatch();
     const res = await fetch(
-      `https://ddragon.leagueoflegends.com/cdn/${DD_PATCH}/data/en_US/champion.json`,
+      `https://ddragon.leagueoflegends.com/cdn/${patch}/data/en_US/champion.json`,
       { next: { revalidate: 86400 } },
     );
     const json = (await res.json()) as { data: Record<string, unknown> };
-    return Object.keys(json.data);
+    // Mod/etkinlik varyantları (Jade_Ahri gibi) envantere girmemeli: 16.15.1'de
+    // 233 girdinin 60'ı bunlardan — sitemap'e 60 sahte şampiyon URL'i eklerdi.
+    return Object.keys(json.data).filter(isRealChampionId);
   } catch {
     return [];
   }

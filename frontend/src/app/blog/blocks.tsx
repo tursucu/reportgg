@@ -1,5 +1,5 @@
 import type { Block } from "@/lib/blog/posts";
-import { DD_PATCH } from "@/lib/ddragon";
+import { ddPatch } from "@/lib/ddragon";
 
 // Blog blok renderer'ı — yapılandırılmış içerik (markdown parser yok).
 //
@@ -17,7 +17,7 @@ const CALLOUT_TONES = {
 const splash = (name: string) =>
   `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${name}_0.jpg`;
 const square = (name: string) =>
-  `https://ddragon.leagueoflegends.com/cdn/${DD_PATCH}/img/champion/${name}.png`;
+  `https://ddragon.leagueoflegends.com/cdn/${ddPatch()}/img/champion/${name}.png`;
 
 export function Blocks({ blocks }: { blocks: Block[] }) {
   return (

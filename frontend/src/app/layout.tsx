@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { resolveDdPatch } from "@/lib/ddVersion";
+import { setDdPatch } from "@/lib/ddragon";
 import { cookies, headers } from "next/headers";
 import { Lora, Karla } from "next/font/google";
 import "./globals.css";
@@ -102,6 +104,12 @@ export default async function RootLayout({
   // rewrite'ı içeride kaldığından tarayıcının yolu "/" olur, bileşenlerdeki
   // pathname.startsWith("/admin") kontrolü tutmaz (proxy x-admin-host basar).
   const adminHost = hdrs.get("x-admin-host") === "1";
+  // DDragon sürümü: sunucuda günlük çözülür (24 saat önbellek), hem sunucu
+  // yardımcılarına yerleşir hem window.__DD_PATCH ile istemciye iner —
+  // aynı sürüm iki tarafta da kullanılır, hidrasyon farkı olmaz.
+  const ddp = await resolveDdPatch();
+  setDdPatch(ddp);
+  const ddScript = `window.__DD_PATCH=${JSON.stringify(ddp)}`;
 
   return (
     <html
@@ -111,6 +119,7 @@ export default async function RootLayout({
       className={`${lora.variable} ${karla.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <script dangerouslySetInnerHTML={{ __html: ddScript }} />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: websiteJsonLd }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: orgJsonLd }} />

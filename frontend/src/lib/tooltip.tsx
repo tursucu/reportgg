@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DD_PATCH, itemIcon } from "./ddragon";
+import { ddPatch, itemIcon } from "./ddragon";
 import { localeDef } from "./locales";
 
 // --- module-level dispatcher so any component can trigger tooltips ---
@@ -66,7 +66,7 @@ function loadItems(locale: string): Promise<Record<string, ItemData>> {
   let p = itemCache.get(locale);
   if (!p) {
     p = fetch(
-      `https://ddragon.leagueoflegends.com/cdn/${DD_PATCH}/data/${locale}/item.json`,
+      `https://ddragon.leagueoflegends.com/cdn/${ddPatch()}/data/${locale}/item.json`,
     )
       .then((r) => r.json())
       .then((j) => j.data as Record<string, ItemData>);

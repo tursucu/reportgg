@@ -1,16 +1,39 @@
 /** Data Dragon / Community Dragon asset URL helpers. */
 import { localeDef } from "./locales";
 
-// ⚠️ Yeni patch/şampiyon çıkınca burayı güncelle (2026-07-18 Locke olayı:
-// pin 16.13.1'de kalınca yeni şampiyonun sayfası ve sitemap girdisi hiç
-// oluşmadı — "locke build" aramasında yoktuk). Kalıcı çözüm backlog'da:
-// sürümü versions.json'dan otomatik çözmek.
-export const DD_PATCH = "16.14.1";
-const DD = `https://ddragon.leagueoflegends.com/cdn/${DD_PATCH}`;
+// DDragon sürümü ARTIK ELLE PİNLİ DEĞİL (2026-08-02). Locke olayında pin
+// 16.13.1'de unutulunca yeni şampiyonun sayfası ve sitemap girdisi hiç
+// oluşmamıştı; aynı şey 16.14.1 pini ile tekrarlıyordu (canlı 16.15.1).
+// Sürüm sunucuda versions.json'dan günlük çözülür (lib/ddVersion.ts), layout
+// hem sunucu modül değişkenini set eder hem window.__DD_PATCH'i basar —
+// istemci yardımcıları çağrı ANINDA okur, sunucu/istemci URL'leri aynı olur.
+// Buradaki değer yalnız AĞ ERİŞİLEMEZSE kullanılan emniyet ağıdır.
+export const DD_FALLBACK_PATCH = "16.15.1";
 
-export const championIcon = (name: string) => `${DD}/img/champion/${name}.png`;
-export const profileIcon = (id: number) => `${DD}/img/profileicon/${id}.png`;
-export const itemIcon = (id: number) => `${DD}/img/item/${id}.png`;
+let serverPatch = DD_FALLBACK_PATCH;
+
+declare global {
+  interface Window {
+    __DD_PATCH?: string;
+  }
+}
+
+/** Geçerli DDragon sürümü — her varlık URL'i bunu çağrı anında okur. */
+export function ddPatch(): string {
+  if (typeof window !== "undefined") return window.__DD_PATCH ?? DD_FALLBACK_PATCH;
+  return serverPatch;
+}
+
+/** Sunucu tarafında çözülen sürümü yerleştirir (layout'tan çağrılır). */
+export function setDdPatch(v: string): void {
+  if (v) serverPatch = v;
+}
+
+const DD = () => `https://ddragon.leagueoflegends.com/cdn/${ddPatch()}`;
+
+export const championIcon = (name: string) => `${DD()}/img/champion/${name}.png`;
+export const profileIcon = (id: number) => `${DD()}/img/profileicon/${id}.png`;
+export const itemIcon = (id: number) => `${DD()}/img/item/${id}.png`;
 
 export const rankCrest = (tier: string) =>
   `/ranks/${tier.toLowerCase()}.png`; // full emblems bundled from the design handoff
@@ -75,6 +98,16 @@ const CHAMP_DISPLAY: Record<string, string> = {
   Renata: "Renata Glasc",
 };
 
+/**
+ * DDragon champion.json GERÇEK şampiyon olmayan girdiler de taşır: 16.15.1'de
+ * 233 girdinin 60'ı `Jade_Ahri` gibi mod/etkinlik varyantı (16.14.1'de 173
+ * girdi vardı). Sürüm otomatik çözülmeye başlayınca bunlar sitemap'e ve
+ * şampiyon listelerine sızardı — gerçek id'lerde alt çizgi yoktur.
+ */
+export function isRealChampionId(id: string): boolean {
+  return !id.includes("_");
+}
+
 export function championDisplayName(id: string): string {
   return CHAMP_DISPLAY[id] ?? id.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
@@ -108,7 +141,7 @@ const SPELL_NAME: Record<number, string> = {
 
 export const spellName = (id: number) => SPELL_NAME[id] ?? `Spell ${id}`;
 export const spellIcon = (id: number): string | null =>
-  SPELL_KEY[id] ? `${DD}/img/spell/${SPELL_KEY[id]}.png` : null;
+  SPELL_KEY[id] ? `${DD()}/img/spell/${SPELL_KEY[id]}.png` : null;
 
 /** Rune assets — id → name + icon path (from DDragon runesReforged.json 16.13.1). */
 const RUNE_IMG = "https://ddragon.leagueoflegends.com/cdn/img/";
@@ -171,9 +204,11 @@ const runesCache = new Map<string, Promise<RuneStyleTree[]>>();
 /** Rün ağaçları, locale başına tek fetch (item.json deseniyle aynı). */
 export function loadRuneTrees(lang: string): Promise<RuneStyleTree[]> {
   const locale = localeDef(lang).dd;
-  let p = runesCache.get(locale);
+  // Anahtar patch'i içerir: sürüm değişince eski yamanın verisi servis edilmez.
+  const key = `${ddPatch()}|${locale}`;
+  let p = runesCache.get(key);
   if (!p) {
-    p = fetch(`${DD}/data/${locale}/runesReforged.json`)
+    p = fetch(`${DD()}/data/${locale}/runesReforged.json`)
       .then((r) => r.json())
       .then((j: { id: number; name: string; icon: string; slots: { runes: { id: number; name: string; icon: string }[] }[] }[]) =>
         j.map((st) => ({
@@ -185,7 +220,7 @@ export function loadRuneTrees(lang: string): Promise<RuneStyleTree[]> {
           })),
         })),
       );
-    runesCache.set(locale, p);
+    runesCache.set(key, p);
   }
   return p;
 }
@@ -203,18 +238,20 @@ const champMetaCache = new Map<string, Promise<Record<string, ChampionMeta>>>();
 
 export function loadChampionMeta(lang: string): Promise<Record<string, ChampionMeta>> {
   const locale = localeDef(lang).dd;
-  let p = champMetaCache.get(locale);
+  const key = `${ddPatch()}|${locale}`;
+  let p = champMetaCache.get(key);
   if (!p) {
-    p = fetch(`${DD}/data/${locale}/champion.json`)
+    p = fetch(`${DD()}/data/${locale}/champion.json`)
       .then((r) => r.json())
       .then((j: { data: Record<string, { name: string; title: string; info: { difficulty: number } }> }) => {
         const out: Record<string, ChampionMeta> = {};
         for (const [id, c] of Object.entries(j.data)) {
+          if (!isRealChampionId(id)) continue;
           out[id] = { name: c.name, title: c.title, difficulty: c.info.difficulty };
         }
         return out;
       });
-    champMetaCache.set(locale, p);
+    champMetaCache.set(key, p);
   }
   return p;
 }
