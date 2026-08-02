@@ -27,6 +27,7 @@ import FingerprintCard from "@/components/profile/FingerprintCard";
 import LpGainsTab from "@/components/profile/LpGainsTab";
 import ChampionsTab from "@/components/profile/ChampionsTab";
 import EmptyState from "@/components/EmptyState";
+import SummonerNotFound from "@/components/profile/SummonerNotFound";
 
 
 
@@ -258,12 +259,8 @@ export default function ProfileClient({
     }
   };
 
-  if (!riotId)
-    return (
-      <main style={{ maxWidth: 1120, margin: "0 auto", padding: "34px 24px 80px", width: "100%" }}>
-        <EmptyState emoji="🔍" title={L.notFoundTitle} body={L.notFoundBody} dashed />
-      </main>
-    );
+  // Bozuk slug: ad bile çıkarılamıyor — yalnız arama sunulur.
+  if (!riotId) return <SummonerNotFound />;
 
   if (loading)
     return (
@@ -290,12 +287,9 @@ export default function ProfileClient({
       </main>
     );
 
-  if (notFound || !summoner)
-    return (
-      <main style={{ maxWidth: 1120, margin: "0 auto", padding: "34px 24px 80px", width: "100%" }}>
-        <EmptyState emoji="🔍" title={L.notFoundTitle} body={L.notFoundBody} dashed />
-      </main>
-    );
+  // Yanlış tag en sık hata (Assaj#EUWs → Assaj#EUW): aranan ADI arama
+  // servisine verip "bunu mu demek istedin" listesi gösteriyoruz.
+  if (notFound || !summoner) return <SummonerNotFound name={riotId.name} />;
 
   const solo = summoner.leagueEntries.find((e) => e.queueType === "RANKED_SOLO_5x5");
   const flex = summoner.leagueEntries.find((e) => e.queueType === "RANKED_FLEX_SR");

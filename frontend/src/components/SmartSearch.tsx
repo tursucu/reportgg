@@ -9,10 +9,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePrefs } from "@/lib/prefs";
 import { tpl } from "@/lib/i18n";
-import { addRecent } from "@/lib/history";
+import { addRecent, regionStore } from "@/lib/history";
 import { riotIdToSlug, type RiotId } from "@/lib/riotid";
 import { REGIONS, regionByPlatform } from "@/lib/regions";
 import { useSmartSearch, type ChampHit, type PlayerHit } from "@/lib/useSmartSearch";
@@ -214,12 +214,10 @@ export function SuggestionList({
 export default function SmartSearch({
   variant = "hero",
   autoFocus = false,
-  defaultPlatform = "euw",
   placeholder,
 }: {
   variant?: "hero" | "nav";
   autoFocus?: boolean;
-  defaultPlatform?: string;
   placeholder?: string;
 }) {
   const { L, lang } = usePrefs();
@@ -227,7 +225,14 @@ export default function SmartSearch({
   const nav = variant === "nav";
 
   const [q, setQ] = useState("");
-  const [platform, setPlatform] = useState(defaultPlatform);
+  // Bölge tüm arama yüzeyleriyle ORTAK ve kalıcı (localStorage) — nav'ın
+  // "hep EUW" davranışı buydu.
+  const platform = useSyncExternalStore(
+    regionStore.subscribe,
+    regionStore.get,
+    regionStore.getServer,
+  );
+  const setPlatform = regionStore.set;
   const [regionOpen, setRegionOpen] = useState(false);
   // Seçili satır sorguya BAĞLI tutulur (efektle sıfırlamak yerine türetilir):
   // yeni harfte seçim kendiliğinden ilk satıra döner.
@@ -294,26 +299,31 @@ export default function SmartSearch({
           boxShadow: nav ? "none" : "0 2px 10px var(--t05)",
         }}
       >
-        {!nav && (
+        {/* Bölge seçici her iki varyantta da var (nav'da dar): kullanıcı
+            bildirimi — "nav kısmında regionlar eksik, seçim yok". */}
+        {
           <div style={{ position: "relative" }}>
             <button
               type="button"
               onClick={() => setRegionOpen((v) => !v)}
+              aria-label={L.hsRegion}
               style={{
                 height: "100%",
                 display: "flex",
                 alignItems: "center",
-                gap: 7,
-                padding: "0 16px",
+                gap: nav ? 5 : 7,
+                padding: nav ? "0 9px" : "0 16px",
                 border: "none",
                 borderRight: "1px solid var(--t08)",
                 background: "transparent",
-                borderRadius: "16px 0 0 16px",
+                borderRadius: nav ? "10px 0 0 10px" : "16px 0 0 16px",
                 cursor: "pointer",
                 fontFamily: "var(--font-karla), sans-serif",
-                fontSize: 13.5,
-                fontWeight: 700,
+                fontSize: nav ? 11.5 : 13.5,
+                fontWeight: nav ? 800 : 700,
+                letterSpacing: nav ? ".02em" : undefined,
                 color: "var(--ink)",
+                whiteSpace: "nowrap",
               }}
             >
               {region.code}
@@ -386,7 +396,7 @@ export default function SmartSearch({
               </>
             )}
           </div>
-        )}
+        }
 
         <input
           ref={inputRef}
@@ -405,10 +415,12 @@ export default function SmartSearch({
           style={{
             flex: 1,
             minWidth: 0,
-            width: nav ? 210 : undefined,
+            // Bölge düğmesi soldan yer aldığı için nav girişi biraz daraldı;
+            // kutu toplamı yaklaşık aynı kalıyor.
+            width: nav ? 186 : undefined,
             border: "none",
             background: "transparent",
-            padding: nav ? "8px 13px" : "14px 16px",
+            padding: nav ? "8px 12px" : "14px 16px",
             fontFamily: "var(--font-karla), sans-serif",
             fontSize: nav ? 13.5 : 15,
             outline: "none",

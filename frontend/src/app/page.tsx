@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { usePrefs } from "@/lib/prefs";
 import { REGIONS, regionByPlatform } from "@/lib/regions";
@@ -12,6 +12,7 @@ import {
   getFavorites,
   getRecents,
   isFavorite,
+  regionStore,
   removeFavorite,
   removeRecent,
   toggleFavorite,
@@ -22,7 +23,14 @@ export default function Home() {
   const { L, lang } = usePrefs();
   const router = useRouter();
 
-  const [platform, setPlatform] = useState("euw");
+  // Bölge seçimi nav kutusuyla ORTAK ve kalıcı (lib/history regionStore) —
+  // burada TR seçip nav'da yine EUW'de aramak kullanıcıyı şaşırtıyordu.
+  const platform = useSyncExternalStore(
+    regionStore.subscribe,
+    regionStore.get,
+    regionStore.getServer,
+  );
+  const setPlatform = regionStore.set;
   const [regionOpen, setRegionOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [focused, setFocused] = useState(false);

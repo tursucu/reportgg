@@ -55,3 +55,43 @@ export function removeFavorite(e: SearchEntry) {
     JSON.stringify(getFavorites().filter((f) => key(f) !== key(e))),
   );
 }
+
+// --- seçili bölge ---
+//
+// Bölge seçimi kalıcı ve TÜM arama yüzeylerinde ortak: ana sayfada TR seçen
+// biri nav kutusunda yine EUW'de arama yapmasın. useSyncExternalStore ile
+// okunur — sunucu anlık görüntüsü sabit DEFAULT olduğundan hidrasyon
+// uyuşmazlığı olmaz, saklanan değer istemcide bir sonraki render'da gelir
+// (efektle setState etmek zincirleme render doğururdu).
+
+const REGION_KEY = "rl-region";
+const DEFAULT_REGION = "euw";
+const listeners = new Set<() => void>();
+
+export const regionStore = {
+  subscribe(cb: () => void) {
+    listeners.add(cb);
+    // Diğer sekmede değişirse burada da güncellensin.
+    window.addEventListener("storage", cb);
+    return () => {
+      listeners.delete(cb);
+      window.removeEventListener("storage", cb);
+    };
+  },
+  get(): string {
+    try {
+      return localStorage.getItem(REGION_KEY) ?? DEFAULT_REGION;
+    } catch {
+      return DEFAULT_REGION;
+    }
+  },
+  getServer: () => DEFAULT_REGION,
+  set(platform: string) {
+    try {
+      localStorage.setItem(REGION_KEY, platform);
+    } catch {
+      /* özel mod / kota — seçim yalnız bu oturumda geçerli olur */
+    }
+    listeners.forEach((cb) => cb());
+  },
+};

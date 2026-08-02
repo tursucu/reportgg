@@ -566,6 +566,17 @@ kimlik orada çözülür.
   öneriyordu), **ana sayfa hero'su** (yazarken sonuç, boşken geçmiş/favoriler).
   Klavye: ↑/↓ + Enter; seçili satır sorguya bağlı türetilir (efektle
   sıfırlama = zincirleme render, React derleyici lint'i yakalıyor).
+- **Bölge seçici artık nav'da da var + KALICI** (kullanıcı: "nav kısmında
+  regionlar eksik"): `history.ts` `regionStore` (localStorage `rl-region`),
+  `useSyncExternalStore` ile okunur — sunucu anlık görüntüsü sabit "euw"
+  olduğundan hidrasyon uyuşmazlığı yok, efektle setState yapılmaz. Ana sayfa
+  ve nav AYNI seçimi paylaşır (yol haritası A5'teki "nav euw-sabit" kapandı).
+- **"Sihirdar bulunamadı" ölü uç değil** (`components/profile/
+  SummonerNotFound.tsx`): en sık hata YANLIŞ TAG ve doğru hesap zaten
+  veritabanımızda (Assaj#EUWs → Assaj#EUW). Aranan AD searchPlayers'a
+  verilir → "bunu mu demek istedin" listesi + tam arama kutusu. Boş dönerse
+  ad sondan 2 harf kısaltılıp bir kez daha denenir (adın kendisindeki harf
+  hatasını yakalar: "Hide on bushh" → "Hide on bus" → bulundu).
 - **404 (`app/not-found.tsx`):** h1 + açıklama + ortada arama kutusu +
   ana sayfa/şampiyonlar/tier kısayolları, noindex, 14 dilde (`nf*` anahtarları
   en+tr; diğerleri EN'e düşer). Eşleşmeyen rotalarda VE `notFound()` çağıran
