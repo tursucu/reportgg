@@ -542,6 +542,47 @@ cache-hit trafiği ölçülmüyor (GB başı ücret yok). **Cloudflare Images ü
 **R2** (10GB ücretsiz, $0 egress) da gerekmiyor: sunucuda yer var, ek servis
 bağlamaya değmez. Görsel maliyeti bugün $0.
 
+## Çerez onayı + Çerez Politikası (2026-08-02, kullanıcı isteği)
+
+Alt banner (`components/CookieConsent.tsx`) ilk ziyarette çıkar: **Tümünü
+kabul / Yalnızca gerekli / Ayarlar** (kategori anahtarları: zorunlu [kilitli],
+analitik, reklam). Karar `lib/consent.ts`'te (localStorage `rl-consent`,
+`{v,analytics,ads,ts}`), `useSyncExternalStore` ile okunur — sunucu anlık
+görüntüsü boş olduğundan banner SSR'da hiç çizilmez (zıplama/hidrasyon
+uyuşmazlığı yok).
+- **Google Consent Mode v2:** `consentBootScript` layout'ta GA/AdSense'ten
+  ÖNCE çalışır, dört sinyali (`ad_storage`, `ad_user_data`,
+  `ad_personalization`, `analytics_storage`) `denied` yapar ve saklı kararı
+  anında uygular. Kabul edilince `consent update`. Reddedilse bile AdSense
+  kişiselleştirilmemiş reklam gösterir — gelir tamamen kesilmez.
+- **Kendi beacon'ımız da onaya bağlı:** `AnalyticsBeacon` analitik onayı yoksa
+  hiç istek atmaz (birinci-taraf da olsa zorunlu olmayan depolama: `rl-sid`).
+  Sonuç: onay vermeyen ziyaretçi canlı ziyaretçi sayacına düşmez — kasıtlı.
+- **Sürüm alanı (`v`)**: yeni bir çerez kategorisi eklenirse VERSION artırılır,
+  onay yeniden sorulur (eski karar yeni kategoriyi kapsamış sayılmaz).
+- **`/cookies` sayfası**: rakiplerden farkı GERÇEK çerezlerin ad ad tablosu
+  (ad/sağlayıcı/amaç/ömür) — `rl-lang`, `rl-theme`, `__cf_bm`, `_ga`,
+  `rl-sid`, `__gads`… Footer'da "Cookie Policy" linki + `CookieSettingsLink`
+  ("çerez ayarları": kararı SİLMEDEN banner'ı yeniden açar — onayın geri
+  alınabilir olması yasal gereklilik). Sitemap common'a eklendi.
+
+## ⚠️ Fiddlesticks: Riot ↔ DDragon isim uyuşmazlığı (2026-08-02)
+
+Riot'un Match-V5 `championName` alanı **FiddleSticks**, Data Dragon id'si
+**Fiddlesticks**. 16.15.1'de 173 şampiyonun tamamı karşılaştırıldı — **tek
+fark bu**. Agregat anahtarları maç verisinden geldiği için depoda Riot yazımı
+var; DDragon yazımı ise ikon dosya adı + sayfa URL'i demek. Sonuç: şampiyon
+sayfası boş, ikonlar kırık (kullanıcı bildirimi).
+
+Çözüm depoyu yeniden anahtarlamak DEĞİL (`champion_stats._id` bileşik dize;
+dört koleksiyonda _id yeniden yazımı gerekirdi) — **sınır katmanında çeviri**
+(`graph/resolver.go`: `riotChampion` / `ddChampion`): gelen argüman
+DDragon→Riot, giden ad Riot→DDragon. Frontend tuhaf yazımı HİÇ görmez.
+Uygulandığı yerler: championDetail/playerChampionBuild/championLeaderboard/
+playerChampionMatchups argümanları; toChampionStat, toMatchupStat,
+matchupPairs, participant `championName`, player championStats/matchups
+çıktıları. **Yeni bir şampiyon adı çıktığında bu iki haritayı kontrol et.**
+
 ## Anlık arama + 404 sayfası (2026-08-02, kullanıcı isteği)
 
 **Sunucu-taraflı oyuncu araması:** `players.nameLc` (küçük harfli gameName) +

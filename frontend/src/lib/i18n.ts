@@ -155,6 +155,25 @@ const en = {
   hsSummsHead: "Summoner profiles",
   hsChampsHead: "Champions",
   didYouMean: "Did you mean?",
+  ckTitle: "Cookies on report.gg",
+  ckBody:
+    "We use cookies to keep the site working, remember your preferences, measure traffic and show ads. You choose what we may use.",
+  ckAccept: "Accept all",
+  ckReject: "Necessary only",
+  ckSettings: "Settings",
+  ckSave: "Save choices",
+  ckPolicy: "Cookie Policy",
+  ckManage: "Cookie settings",
+  ckNecessary: "Strictly necessary",
+  ckNecessaryD:
+    "Needed for the site to work: your language and theme, security and bot protection. Always on.",
+  ckAnalytics: "Analytics",
+  ckAnalyticsD:
+    "Anonymous usage measurement (which pages are visited, how long) so we can improve the site. Google Analytics plus our own counters.",
+  ckAds: "Advertising",
+  ckAdsD:
+    "Google AdSense may use cookies to make ads more relevant and to limit repetition. Without this you still see ads, just untargeted.",
+
   hsSearching: "Searching…",
   hsOpenProfile: "Open {name} profile",
   hsNoResults: "No results — check the spelling or try another region.",
@@ -500,6 +519,25 @@ const tr: Strings = {
   hsSummsHead: "Sihirdar profilleri",
   hsChampsHead: "Şampiyonlar",
   didYouMean: "Bunu mu demek istedin?",
+  ckTitle: "report.gg'de çerezler",
+  ckBody:
+    "Siteyi çalıştırmak, tercihlerini hatırlamak, trafiği ölçmek ve reklam göstermek için çerez kullanıyoruz. Neyi kullanabileceğimize sen karar ver.",
+  ckAccept: "Tümünü kabul et",
+  ckReject: "Yalnızca gerekli",
+  ckSettings: "Ayarlar",
+  ckSave: "Seçimi kaydet",
+  ckPolicy: "Çerez Politikası",
+  ckManage: "Çerez ayarları",
+  ckNecessary: "Zorunlu",
+  ckNecessaryD:
+    "Sitenin çalışması için gerekli: dil ve tema tercihin, güvenlik ve bot koruması. Her zaman açık.",
+  ckAnalytics: "Analitik",
+  ckAnalyticsD:
+    "Hangi sayfaların ne kadar görüntülendiğini anonim ölçeriz; siteyi buna göre geliştiriyoruz. Google Analytics ve kendi sayaçlarımız.",
+  ckAds: "Reklam",
+  ckAdsD:
+    "Google AdSense reklamları daha alakalı yapmak ve tekrarı sınırlamak için çerez kullanabilir. Kapatırsan reklamları yine görürsün, sadece hedeflenmemiş olur.",
+
   hsSearching: "Aranıyor…",
   hsOpenProfile: "{name} profilini aç",
   hsNoResults: "Sonuç yok — yazımı kontrol et ya da başka bölge dene.",

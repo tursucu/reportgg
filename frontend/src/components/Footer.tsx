@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import CookieSettingsLink from "@/components/CookieSettingsLink";
 
 // Site-geneli yasal footer (Riot "Legal Jibber Jabber" politikası gereği
 // standart feragat metni — İngilizce bırakılır, op.gg dahil sektör pratiği).
@@ -43,9 +44,15 @@ export default function Footer() {
           <Link href="/terms" className="hover-accent" style={{ color: "var(--faint)", textDecoration: "none", fontWeight: 600 }}>
             Terms of Service
           </Link>
+          <Link href="/cookies" className="hover-accent" style={{ color: "var(--faint)", textDecoration: "none", fontWeight: 600 }}>
+            Cookie Policy
+          </Link>
           <Link href="/about" className="hover-accent" style={{ color: "var(--faint)", textDecoration: "none", fontWeight: 600 }}>
             About
           </Link>
+          {/* Onayın geri alınabilir olması yasal gereklilik: banner'ı kararı
+              silmeden yeniden açar. */}
+          <CookieSettingsLink inline />
         </div>
         <p style={{ margin: 0, maxWidth: 760 }}>
           report.gg is not endorsed by Riot Games and does not reflect the views or

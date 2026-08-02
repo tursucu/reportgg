@@ -6,8 +6,9 @@
  * no cookies, no personal data. Powers the admin dashboard's analytics.
  */
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
+import { consentStore, parseConsent } from "@/lib/consent";
 
 // Aynı-origin proxy (app/api/events/route.ts) backend'e iletir — tarayıcıdan
 // backend adresine doğrudan istek yok (CORS/loopback engeli prod'da bunu
@@ -37,14 +38,24 @@ function send(type: "pageview" | "heartbeat", path: string) {
 
 export default function AnalyticsBeacon() {
   const pathname = usePathname();
+  // Birinci-taraf da olsa zorunlu olmayan bir depolama (rl-sid): analitik
+  // onayı verilmeden ölçüm yapılmaz. Onay gelince beacon kendiliğinden
+  // devreye girer (snapshot değişince efektler yeniden koşar).
+  const snapshot = useSyncExternalStore(
+    consentStore.subscribe,
+    consentStore.getSnapshot,
+    consentStore.getServerSnapshot,
+  );
+  const allowed = parseConsent(snapshot).decision?.analytics === true;
 
   useEffect(() => {
     // Admin console visits are not public traffic — keep them out of analytics.
-    if (pathname.startsWith("/admin")) return;
+    if (!allowed || pathname.startsWith("/admin")) return;
     send("pageview", pathname);
-  }, [pathname]);
+  }, [pathname, allowed]);
 
   useEffect(() => {
+    if (!allowed) return;
     const tick = setInterval(() => {
       if (
         document.visibilityState === "visible" &&
@@ -54,7 +65,7 @@ export default function AnalyticsBeacon() {
       }
     }, 30_000);
     return () => clearInterval(tick);
-  }, []);
+  }, [allowed]);
 
   return null;
 }

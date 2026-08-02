@@ -103,6 +103,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
         })),
         { loc: `${SITE_URL}/about`, changefreq: "monthly", priority: 0.4 },
         { loc: `${SITE_URL}/privacy`, changefreq: "monthly", priority: 0.2 },
+        { loc: `${SITE_URL}/cookies`, changefreq: "monthly", priority: 0.2 },
         { loc: `${SITE_URL}/terms`, changefreq: "monthly", priority: 0.2 },
       ]),
     );

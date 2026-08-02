@@ -166,6 +166,38 @@ func normalizeRegion(region string) string {
 	return region
 }
 
+// Riot'un Match-V5 `championName` alanı ile Data Dragon'un şampiyon id'si TEK
+// bir şampiyonda ayrışıyor: maç verisi "FiddleSticks", DDragon "Fiddlesticks"
+// (16.15.1'de 173 şampiyonun tamamı karşılaştırıldı, tek fark bu). Agregat
+// anahtarları maç verisinden geldiği için depoda Riot yazımı var; DDragon
+// yazımı ise ikon/splash dosya adı ve sayfa URL'i demek — yanlış olan
+// tarafta kırık görsel ve boş analiz sayfası çıkıyordu (kullanıcı bildirimi).
+//
+// Çözüm depoyu yeniden anahtarlamak DEĞİL (champion_stats _id'si bileşik bir
+// dize; dört koleksiyonda _id yeniden yazımı gerekirdi): sınır katmanında
+// çeviriyoruz — GELEN argüman DDragon→Riot, GİDEN ad Riot→DDragon. Böylece
+// frontend hiçbir zaman tuhaf yazımı görmez, depo Riot'un verdiğiyle kalır.
+var ddToRiotChampion = map[string]string{"fiddlesticks": "FiddleSticks"}
+var riotToDdChampion = map[string]string{"FiddleSticks": "Fiddlesticks"}
+
+// riotChampion maps an incoming (DDragon-spelled) champion argument to the
+// spelling used in our aggregate keys.
+func riotChampion(name string) string {
+	if v, ok := ddToRiotChampion[strings.ToLower(name)]; ok {
+		return v
+	}
+	return name
+}
+
+// ddChampion maps a stored champion name to its Data Dragon id (asset paths +
+// canonical URLs).
+func ddChampion(name string) string {
+	if v, ok := riotToDdChampion[name]; ok {
+		return v
+	}
+	return name
+}
+
 // resolvePatch defaults an empty patch argument to the newest aggregated one.
 func (r *Resolver) resolvePatch(ctx context.Context, patch *string, queue int) (string, error) {
 	if patch != nil && *patch != "" {
@@ -318,7 +350,7 @@ func (r *Resolver) matchupPairs(ctx context.Context, queue, minGames, perChamp i
 		}
 		out := make([]*model.MatchupPair, len(rows))
 		for i, mu := range rows {
-			out[i] = &model.MatchupPair{Champion: mu.Champion, Opponent: mu.Opponent, Games: int(mu.Games)}
+			out[i] = &model.MatchupPair{Champion: ddChampion(mu.Champion), Opponent: ddChampion(mu.Opponent), Games: int(mu.Games)}
 		}
 		return out, nil
 	}
@@ -330,13 +362,14 @@ func (r *Resolver) matchupPairs(ctx context.Context, queue, minGames, perChamp i
 // role filters builds/runes/perks/spells/matchups/topPlayers; roles stays full.
 func (r *Resolver) championDetail(ctx context.Context, champion string, queue int, tier string, patch *string, region string, role *string) (*model.ChampionDetail, error) {
 	region = normalizeRegion(region)
+	champion = riotChampion(champion)
 	p, err := r.resolvePatch(ctx, patch, queue)
 	if err != nil {
 		return nil, err
 	}
 	rl := deref(role)
 	detail := &model.ChampionDetail{
-		Champion: champion, Patch: p, Tier: tier,
+		Champion: ddChampion(champion), Patch: p, Tier: tier,
 		Roles: []*model.ChampionStat{}, Items: []*model.ItemCount{},
 		Runes: []*model.RuneCount{}, Spells: []*model.SpellPair{},
 		Perks: []*model.PerkCount{}, Builds: []*model.BuildCount{},
@@ -528,6 +561,7 @@ func (r *Resolver) championDetail(ctx context.Context, champion string, queue in
 
 // playerChampionBuild is the memoized body of Query.playerChampionBuild.
 func (r *Resolver) playerChampionBuild(ctx context.Context, puuid, champion string, queue int) (*model.PlayerChampionBuild, error) {
+	champion = riotChampion(champion)
 	pb, err := r.Agg.PlayerChampionBuild(ctx, puuid, champion, queue)
 	if err != nil {
 		return nil, err
@@ -564,7 +598,7 @@ func (r *Resolver) playerChampionBuild(ctx context.Context, puuid, champion stri
 // toMatchupStat projects an aggregate matchup row into the GraphQL model.
 func toMatchupStat(mu aggregate.MatchupRow) *model.MatchupStat {
 	return &model.MatchupStat{
-		Opponent: mu.Opponent, Role: mu.Role,
+		Opponent: ddChampion(mu.Opponent), Role: mu.Role,
 		Games: int(mu.Games), Wins: int(mu.Wins),
 		Winrate: float64(mu.Wins) / float64(max64(1, mu.Games)) * 100,
 	}
@@ -589,7 +623,7 @@ func toChampionStat(row aggregate.ChampionRow, totalMatches int64, bans map[stri
 	}
 	kda := float64(row.K+row.A) / float64(max64(1, row.D))
 	return &model.ChampionStat{
-		Champion:     row.Champ,
+		Champion:     ddChampion(row.Champ),
 		Counters:     []*model.MatchupStat{},
 		Role:         row.Role,
 		Games:        int(row.Games),
@@ -674,6 +708,7 @@ func toModelSummoner(p *storage.Player) *model.Summoner {
 // yüksek ve sonuç kendi anahtarıyla memoize edilir (sayfa SSR'ında soğuk
 // hesap kullanıcıyı bekletmesin).
 func (r *Resolver) championLeaderboard(ctx context.Context, champion string, queue int, role string, limit int) ([]*model.ChampionPlayer, error) {
+	champion = riotChampion(champion)
 	if limit < 1 || limit > 200 {
 		limit = 100
 	}
@@ -959,7 +994,7 @@ func toModelMatch(doc storage.MatchDoc, subjectPuuid string) (*model.Match, erro
 			Puuid:             pp.PUUID,
 			GameName:          pp.RiotIDGameName,
 			TagLine:           pp.RiotIDTagline,
-			ChampionName:      pp.ChampionName,
+			ChampionName:      ddChampion(pp.ChampionName),
 			ChampLevel:        pp.ChampLevel,
 			SummonerLevel:     pp.SummonerLevel,
 			TeamID:            pp.TeamID,
@@ -1087,10 +1122,11 @@ func (r *Resolver) playerChampionStats(ctx context.Context, puuid string, queueI
 		c := toPlayerCareer(row)
 		var opp *string
 		if o, ok := topOpp[row.Champ]; ok {
+			o = ddChampion(o)
 			opp = &o
 		}
 		out[i] = &model.PlayerChampionStat{
-			Champion: row.Champ, Role: row.Role, TopOpponent: opp,
+			Champion: ddChampion(row.Champ), Role: row.Role, TopOpponent: opp,
 			Games: c.games, Wins: c.wins, Winrate: c.winrate,
 			AvgKills: c.avgK, AvgDeaths: c.avgD, AvgAssists: c.avgA, Kda: c.kda,
 			Cspm: c.cspm, GoldPerMin: c.gpm, DamagePerMin: c.dpm, VisionPerGame: c.vpg,
@@ -1104,6 +1140,7 @@ func (r *Resolver) playerChampionStats(ctx context.Context, puuid string, queueI
 
 // playerChampionMatchups is the body of Player.championMatchups.
 func (r *Resolver) playerChampionMatchups(ctx context.Context, puuid, champion string, queueID *int, season *string) ([]*model.PlayerMatchupStat, error) {
+	champion = riotChampion(champion)
 	rows, err := r.Agg.PlayerMatchups(ctx, puuid, champion, queueID, deref(season))
 	if err != nil {
 		return nil, err
@@ -1117,7 +1154,7 @@ func (r *Resolver) playerChampionMatchups(ctx context.Context, puuid, champion s
 	for i, row := range rows {
 		c := toPlayerCareer(row)
 		out[i] = &model.PlayerMatchupStat{
-			Champion: row.Champ, Opponent: row.Opp,
+			Champion: ddChampion(row.Champ), Opponent: ddChampion(row.Opp),
 			Games: c.games, Wins: c.wins, Winrate: c.winrate,
 			AvgKills: c.avgK, AvgDeaths: c.avgD, AvgAssists: c.avgA, Kda: c.kda,
 			Cspm: c.cspm, GoldPerMin: c.gpm, DamagePerMin: c.dpm, VisionPerGame: c.vpg,

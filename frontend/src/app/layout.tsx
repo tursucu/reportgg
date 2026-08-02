@@ -11,6 +11,8 @@ import AdSense from "@/components/AdSense";
 import AnalyticsBeacon from "@/components/AnalyticsBeacon";
 import Footer from "@/components/Footer";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
+import CookieConsent from "@/components/CookieConsent";
+import { consentBootScript } from "@/lib/consent";
 import { SITE_URL } from "@/lib/site";
 import { fromAcceptLanguage, isLocale, localeDef, LOCALES } from "@/lib/locales";
 import { resolveStrings } from "@/lib/i18nServer";
@@ -121,6 +123,10 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col">
         <script dangerouslySetInnerHTML={{ __html: ddScript }} />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* Consent Mode v2 varsayılanları GA/AdSense'ten ÖNCE: onay yokken
+            hiçbir izleme çerezi yazılmaz, saklanmış karar varsa anında
+            uygulanır (bkz. lib/consent.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: consentBootScript }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: websiteJsonLd }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: orgJsonLd }} />
         <PrefsProvider initialLang={lang} initialTheme={theme} initialStrings={L}>
@@ -135,6 +141,7 @@ export default async function RootLayout({
               <AnalyticsBeacon />
               <GoogleAnalytics />
               <AdSense />
+              <CookieConsent />
             </>
           )}
         </PrefsProvider>
