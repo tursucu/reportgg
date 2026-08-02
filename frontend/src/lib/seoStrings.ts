@@ -17,6 +17,13 @@ export interface SeoSet {
   /** "X vs Y" matchup sayfası — ekstra placeholder: {opp}=rakip. */
   vs_t: string;
   vs_d: string;
+  /**
+   * Şampiyon leaderboard'ı ({name}=şampiyon, {games}=listelenen oyuncu sayısı).
+   * OPSİYONEL: yalnız en+tr dolu, diğer 12 dil İngilizce'ye düşer (toplu çeviri
+   * turunda tamamlanır) — eksik anahtar 12 sözlüğü de değiştirmeyi gerektirmesin.
+   */
+  lb_t?: string;
+  lb_d?: string;
 }
 
 const en: SeoSet = {
@@ -32,6 +39,8 @@ const en: SeoSet = {
   skills_d: "Best {name} skill order for patch {patch}: level-by-level ability matrix and max order (Q/W/E) with win rates from {games} matches.",
   vs_t: "{name} vs {opp} — Who Wins? Matchup Stats — LoL {patch} | report.gg",
   vs_d: "{name} vs {opp} matchup stats for patch {patch}: {name} wins {wr}% of {games} analyzed games. Lane tips, build and runes for the matchup.",
+  lb_t: "Best {name} Players — Ranked Leaderboard | report.gg",
+  lb_d: "The top {name} players this season, ranked by games played: win rate, KDA, region and current rank for the {games} highest-volume {name} mains we track.",
 };
 
 export const SEO: Record<string, SeoSet> = {
@@ -49,6 +58,8 @@ export const SEO: Record<string, SeoSet> = {
     skills_d: "Yama {patch} için en iyi {name} yetenek sırası: seviye seviye matris ve max sırası (Q/W/E), {games} maçtan kazanma oranlarıyla.",
     vs_t: "{name} vs {opp} — Kim Kazanır? Eşleşme İstatistikleri — LoL {patch} | report.gg",
     vs_d: "Yama {patch} {name} vs {opp} eşleşmesi: {games} analiz edilen maçta {name} %{wr} kazanıyor. Koridor ipuçları, build ve rünler.",
+    lb_t: "En İyi {name} Oyuncuları — Sıralama | report.gg",
+    lb_d: "Bu sezon en çok {name} oynayan oyuncular: kazanma oranı, KDA, bölge ve güncel rank — takip ettiğimiz {games} {name} oyuncusu arasından.",
   },
   ko: {
     build_t: "{name} 빌드, 룬, 카운터 — LoL {patch} | report.gg",
@@ -221,5 +232,7 @@ export const SEO: Record<string, SeoSet> = {
 };
 
 export function seoFor(lang: string): SeoSet {
-  return SEO[lang] ?? en;
+  const set = SEO[lang] ?? en;
+  // Opsiyonel anahtarlar eksikse İngilizce karşılığı kullanılır.
+  return { ...set, lb_t: set.lb_t ?? en.lb_t, lb_d: set.lb_d ?? en.lb_d };
 }

@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { localePath } from "@/lib/locales";
 import Link from "next/link";
 import { op } from "@/lib/graphql";
 import { usePrefs } from "@/lib/prefs";
@@ -1245,7 +1246,13 @@ export default function ChampionDetailClient({
                   <div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                       <div style={SECTION_LABEL}>{L.topPlayersT}</div>
-                      <span style={{ fontSize: 10, fontWeight: 800, color: "#A84F33" }}>{L.allCaps}</span>
+                      {/* Tam liste ayrı bir SEO yüzeyi: /lol/leaderboard/champions/<ad> */}
+                      <a
+                        href={localePath(lang, `/lol/leaderboard/champions/${champId}`)}
+                        style={{ fontSize: 10, fontWeight: 800, color: "#A84F33", textDecoration: "none" }}
+                      >
+                        {L.allCaps}
+                      </a>
                     </div>
                     <div style={COL_HEAD}>
                       <span>{L.playerNameH}</span>

@@ -128,14 +128,18 @@ type ComplexityRoot struct {
 	}
 
 	ChampionPlayer struct {
-		GameName func(childComplexity int) int
-		Games    func(childComplexity int) int
-		Puuid    func(childComplexity int) int
-		Region   func(childComplexity int) int
-		TagLine  func(childComplexity int) int
-		Tier     func(childComplexity int) int
-		Winrate  func(childComplexity int) int
-		Wins     func(childComplexity int) int
+		AvgAssists func(childComplexity int) int
+		AvgDeaths  func(childComplexity int) int
+		AvgKills   func(childComplexity int) int
+		GameName   func(childComplexity int) int
+		Games      func(childComplexity int) int
+		Kda        func(childComplexity int) int
+		Puuid      func(childComplexity int) int
+		Region     func(childComplexity int) int
+		TagLine    func(childComplexity int) int
+		Tier       func(childComplexity int) int
+		Winrate    func(childComplexity int) int
+		Wins       func(childComplexity int) int
 	}
 
 	ChampionStat struct {
@@ -469,6 +473,7 @@ type ComplexityRoot struct {
 		BlogPost            func(childComplexity int, slug string) int
 		BlogPosts           func(childComplexity int) int
 		ChampionDetail      func(childComplexity int, champion string, queue int, tier string, patch *string, region string, role *string) int
+		ChampionLeaderboard func(childComplexity int, champion string, queue int, role *string, limit int) int
 		ChampionStats       func(childComplexity int, queue int, tier string, patch *string, role *string, region string) int
 		Leaderboard         func(childComplexity int, region string, queue string, limit int) int
 		LiveGame            func(childComplexity int, puuid string, region string) int
@@ -622,6 +627,7 @@ type QueryResolver interface {
 	Patches(ctx context.Context) ([]string, error)
 	MatchupPairs(ctx context.Context, queue int, minGames int, perChamp int) ([]*model.MatchupPair, error)
 	AdSlots(ctx context.Context, keys []string) ([]*model.AdSlot, error)
+	ChampionLeaderboard(ctx context.Context, champion string, queue int, role *string, limit int) ([]*model.ChampionPlayer, error)
 	BlogPosts(ctx context.Context) ([]*model.BlogPost, error)
 	BlogPost(ctx context.Context, slug string) (*model.BlogPost, error)
 	Admin(ctx context.Context) (*custom.AdminModel, error)
@@ -1079,6 +1085,24 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ChampionDetail.TotalMatches(childComplexity), true
 
+	case "ChampionPlayer.avgAssists":
+		if e.ComplexityRoot.ChampionPlayer.AvgAssists == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChampionPlayer.AvgAssists(childComplexity), true
+	case "ChampionPlayer.avgDeaths":
+		if e.ComplexityRoot.ChampionPlayer.AvgDeaths == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChampionPlayer.AvgDeaths(childComplexity), true
+	case "ChampionPlayer.avgKills":
+		if e.ComplexityRoot.ChampionPlayer.AvgKills == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChampionPlayer.AvgKills(childComplexity), true
 	case "ChampionPlayer.gameName":
 		if e.ComplexityRoot.ChampionPlayer.GameName == nil {
 			break
@@ -1091,6 +1115,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ChampionPlayer.Games(childComplexity), true
+	case "ChampionPlayer.kda":
+		if e.ComplexityRoot.ChampionPlayer.Kda == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChampionPlayer.Kda(childComplexity), true
 	case "ChampionPlayer.puuid":
 		if e.ComplexityRoot.ChampionPlayer.Puuid == nil {
 			break
@@ -2617,6 +2647,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.ChampionDetail(childComplexity, args["champion"].(string), args["queue"].(int), args["tier"].(string), args["patch"].(*string), args["region"].(string), args["role"].(*string)), true
+	case "Query.championLeaderboard":
+		if e.ComplexityRoot.Query.ChampionLeaderboard == nil {
+			break
+		}
+
+		args, err := ec.field_Query_championLeaderboard_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.ChampionLeaderboard(childComplexity, args["champion"].(string), args["queue"].(int), args["role"].(*string), args["limit"].(int)), true
 	case "Query.championStats":
 		if e.ComplexityRoot.Query.ChampionStats == nil {
 			break
@@ -3385,6 +3426,14 @@ func (ec *executionContext) childFields_ChampionPlayer(ctx context.Context, fiel
 		return ec.fieldContext_ChampionPlayer_wins(ctx, field)
 	case "winrate":
 		return ec.fieldContext_ChampionPlayer_winrate(ctx, field)
+	case "avgKills":
+		return ec.fieldContext_ChampionPlayer_avgKills(ctx, field)
+	case "avgDeaths":
+		return ec.fieldContext_ChampionPlayer_avgDeaths(ctx, field)
+	case "avgAssists":
+		return ec.fieldContext_ChampionPlayer_avgAssists(ctx, field)
+	case "kda":
+		return ec.fieldContext_ChampionPlayer_kda(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ChampionPlayer", field.Name)
 }
@@ -4734,6 +4783,44 @@ func (ec *executionContext) field_Query_championDetail_args(ctx context.Context,
 		return nil, err
 	}
 	args["role"] = arg5
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_championLeaderboard_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "champion",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["champion"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "queue",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["queue"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "role",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["role"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg3
 	return args, nil
 }
 
@@ -7083,6 +7170,98 @@ func (ec *executionContext) _ChampionPlayer_winrate(ctx context.Context, field g
 	)
 }
 func (ec *executionContext) fieldContext_ChampionPlayer_winrate(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChampionPlayer", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _ChampionPlayer_avgKills(ctx context.Context, field graphql.CollectedField, obj *model.ChampionPlayer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChampionPlayer_avgKills(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AvgKills, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChampionPlayer_avgKills(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChampionPlayer", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _ChampionPlayer_avgDeaths(ctx context.Context, field graphql.CollectedField, obj *model.ChampionPlayer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChampionPlayer_avgDeaths(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AvgDeaths, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChampionPlayer_avgDeaths(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChampionPlayer", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _ChampionPlayer_avgAssists(ctx context.Context, field graphql.CollectedField, obj *model.ChampionPlayer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChampionPlayer_avgAssists(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AvgAssists, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChampionPlayer_avgAssists(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChampionPlayer", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _ChampionPlayer_kda(ctx context.Context, field graphql.CollectedField, obj *model.ChampionPlayer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChampionPlayer_kda(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kda, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChampionPlayer_kda(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ChampionPlayer", field, false, false, errors.New("field of type Float does not have child fields"))
 }
 
@@ -12991,6 +13170,50 @@ func (ec *executionContext) fieldContext_Query_adSlots(ctx context.Context, fiel
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_championLeaderboard(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_championLeaderboard(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().ChampionLeaderboard(ctx, fc.Args["champion"].(string), fc.Args["queue"].(int), fc.Args["role"].(*string), fc.Args["limit"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.ChampionPlayer) graphql.Marshaler {
+			return ec.marshalNChampionPlayer2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐChampionPlayerᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_championLeaderboard(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ChampionPlayer(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_championLeaderboard_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_blogPosts(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -17056,6 +17279,26 @@ func (ec *executionContext) _ChampionPlayer(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "avgKills":
+			out.Values[i] = ec._ChampionPlayer_avgKills(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "avgDeaths":
+			out.Values[i] = ec._ChampionPlayer_avgDeaths(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "avgAssists":
+			out.Values[i] = ec._ChampionPlayer_avgAssists(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "kda":
+			out.Values[i] = ec._ChampionPlayer_kda(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -19744,6 +19987,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_adSlots(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "championLeaderboard":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_championLeaderboard(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}

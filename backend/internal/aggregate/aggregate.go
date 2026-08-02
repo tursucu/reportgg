@@ -978,6 +978,10 @@ type TopPlayerRow struct {
 	Tier     string
 	Games    int64
 	Wins     int64
+	// Kariyer toplamları (şampiyon leaderboard'ı maç-başı ortalamaya çevirir).
+	Kills   int64
+	Deaths  int64
+	Assists int64
 }
 
 // TopChampionPlayers lists the players with the most tracked games on a
@@ -997,6 +1001,9 @@ func (s *Service) TopChampionPlayers(ctx context.Context, champ string, queue in
 		PUUID string `bson:"puuid"`
 		Games int64  `bson:"games"`
 		Wins  int64  `bson:"wins"`
+		K     int64  `bson:"k"`
+		D     int64  `bson:"d"`
+		A     int64  `bson:"a"`
 	}
 	if err := cur.All(ctx, &rows); err != nil {
 		return nil, err
@@ -1008,9 +1015,15 @@ func (s *Service) TopChampionPlayers(ctx context.Context, champ string, queue in
 		if m, ok := merged[r.PUUID]; ok {
 			m.Games += r.Games
 			m.Wins += r.Wins
+			m.Kills += r.K
+			m.Deaths += r.D
+			m.Assists += r.A
 			continue
 		}
-		merged[r.PUUID] = &TopPlayerRow{PUUID: r.PUUID, Games: r.Games, Wins: r.Wins}
+		merged[r.PUUID] = &TopPlayerRow{
+			PUUID: r.PUUID, Games: r.Games, Wins: r.Wins,
+			Kills: r.K, Deaths: r.D, Assists: r.A,
+		}
 		order = append(order, r.PUUID)
 	}
 	names, err := s.store.PlayersByPUUIDs(ctx, order)

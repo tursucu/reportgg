@@ -137,6 +137,12 @@ type ChampionPlayer struct {
 	Games   int     `json:"games"`
 	Wins    int     `json:"wins"`
 	Winrate float64 `json:"winrate"`
+	// Maç başına ortalama kill/death/assist (kariyer toplamından).
+	AvgKills   float64 `json:"avgKills"`
+	AvgDeaths  float64 `json:"avgDeaths"`
+	AvgAssists float64 `json:"avgAssists"`
+	// (K+A)/D — ölümsüz seride payda 1 kabul edilir.
+	Kda float64 `json:"kda"`
 }
 
 type ChampionStat struct {

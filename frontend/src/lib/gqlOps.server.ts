@@ -133,6 +133,15 @@ export const GQL_OPS: Record<string, string> = {
     }
   }`,
 
+  // Şampiyon leaderboard'ı (/lol/leaderboard/champions/<ad>) — player_champion_stats
+  // sezon satırlarından; championDetail.topPlayers ile aynı agregat, uzun hali.
+  championLeaderboard: `query($c:String!,$n:Int!){
+    championLeaderboard(champion:$c,limit:$n){
+      puuid gameName tagLine region tier games wins winrate
+      avgKills avgDeaths avgAssists kda
+    }
+  }`,
+
   // Blog: panelden yazılan yayımlanmış içerik (statik yazılarla birleştirilir,
   // lib/blog/source.ts). Tek sorgu hem index'i hem detayı besler — yazı sayısı
   // küçük, ayrı slug sorgusu ek gecikmeden başka bir şey getirmez.

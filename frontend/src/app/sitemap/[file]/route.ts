@@ -17,6 +17,7 @@ import {
 //   champions-runes.xml      → /champions/{id}/runes
 //   champions-skills.xml     → /champions/{id}/skills
 //   common.xml               → statik sayfalar
+//   champions-leaderboards.xml → /lol/leaderboard/champions/{id}
 //   summoners.xml            → bölge dosyalarının alt-index'i
 export const revalidate = 3600;
 
@@ -30,6 +31,21 @@ const FACETS: Record<string, { suffix: string; priority: number }> = {
 
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
+
+  // Şampiyon leaderboard'ları: /lol/leaderboard/champions/{id}. Facet
+  // fabrikasıyla üretilemez (farklı yol öneki), kendi urlset'i var.
+  if (file === "champions-leaderboards.xml") {
+    const ids = await championIds();
+    return xmlResponse(
+      urlset(
+        ids.map((id) => ({
+          loc: `${SITE_URL}/lol/leaderboard/champions/${id}`,
+          changefreq: "daily" as const,
+          priority: 0.6,
+        })),
+      ),
+    );
+  }
 
   const facet = FACETS[file];
   if (facet) {

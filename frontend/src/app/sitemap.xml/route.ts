@@ -13,6 +13,7 @@ export async function GET() {
     "champions-items.xml",
     "champions-runes.xml",
     "champions-skills.xml",
+    "champions-leaderboards.xml",
     "common.xml",
     "summoners.xml",
   ];

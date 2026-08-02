@@ -490,6 +490,11 @@ func (r *queryResolver) AdSlots(ctx context.Context, keys []string) ([]*model.Ad
 	return out, nil
 }
 
+// ChampionLeaderboard is the resolver for the championLeaderboard field.
+func (r *queryResolver) ChampionLeaderboard(ctx context.Context, champion string, queue int, role *string, limit int) ([]*model.ChampionPlayer, error) {
+	return r.championLeaderboard(ctx, champion, queue, deref(role), limit)
+}
+
 // BlogPosts is the resolver for the blogPosts field.
 func (r *queryResolver) BlogPosts(ctx context.Context) ([]*model.BlogPost, error) {
 	return r.blogList(ctx, true) // kamu yolu: yalnız yayımlananlar

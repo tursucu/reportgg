@@ -520,17 +520,8 @@ func (r *Resolver) championDetail(ctx context.Context, champion string, queue in
 	if err != nil {
 		return nil, err
 	}
-	for _, tp := range players {
-		cp := &model.ChampionPlayer{
-			Puuid: tp.PUUID, GameName: tp.GameName, TagLine: tp.TagLine,
-			Region: riot.Pretty(tp.Region), Games: int(tp.Games), Wins: int(tp.Wins),
-			Winrate: float64(tp.Wins) / float64(max64(1, tp.Games)) * 100,
-		}
-		if tp.Tier != "" {
-			t := tp.Tier
-			cp.Tier = &t
-		}
-		detail.TopPlayers = append(detail.TopPlayers, cp)
+	for i := range players {
+		detail.TopPlayers = append(detail.TopPlayers, toModelChampionPlayer(&players[i]))
 	}
 	return detail, nil
 }
@@ -676,6 +667,53 @@ func toModelSummoner(p *storage.Player) *model.Summoner {
 		UpdatedAt:     p.UpdatedAt.UTC().Format(time.RFC3339),
 		LeagueEntries: entries,
 	}
+}
+
+// championLeaderboard: bir şampiyonun en çok oynayan oyuncuları. Aynı
+// aggregate yolu championDetail.topPlayers ile paylaşılır; burada limit
+// yüksek ve sonuç kendi anahtarıyla memoize edilir (sayfa SSR'ında soğuk
+// hesap kullanıcıyı bekletmesin).
+func (r *Resolver) championLeaderboard(ctx context.Context, champion string, queue int, role string, limit int) ([]*model.ChampionPlayer, error) {
+	if limit < 1 || limit > 200 {
+		limit = 100
+	}
+	key := fmt.Sprintf("champlb|%s|%d|%s|%d", champion, queue, role, limit)
+	v, err := r.memoized(key, 5*time.Minute, func(ctx context.Context) (any, error) {
+		rows, err := r.Agg.TopChampionPlayers(ctx, champion, queue, role, limit)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]*model.ChampionPlayer, 0, len(rows))
+		for i := range rows {
+			out = append(out, toModelChampionPlayer(&rows[i]))
+		}
+		return out, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	rows, _ := v.([]*model.ChampionPlayer)
+	return rows, nil
+}
+
+// toModelChampionPlayer: kariyer toplamlarını maç-başı ortalamaya çevirir
+// (satırlar toplam tutar; UI ortalama gösterir — tek yerde bölünsün).
+func toModelChampionPlayer(tp *aggregate.TopPlayerRow) *model.ChampionPlayer {
+	games := float64(max64(1, tp.Games))
+	cp := &model.ChampionPlayer{
+		Puuid: tp.PUUID, GameName: tp.GameName, TagLine: tp.TagLine,
+		Region: riot.Pretty(tp.Region), Games: int(tp.Games), Wins: int(tp.Wins),
+		Winrate:    float64(tp.Wins) / games * 100,
+		AvgKills:   float64(tp.Kills) / games,
+		AvgDeaths:  float64(tp.Deaths) / games,
+		AvgAssists: float64(tp.Assists) / games,
+		Kda:        float64(tp.Kills+tp.Assists) / math.Max(1, float64(tp.Deaths)),
+	}
+	if tp.Tier != "" {
+		t := tp.Tier
+		cp.Tier = &t
+	}
+	return cp
 }
 
 // --- blog (panelden yönetilen editoryal içerik) ---

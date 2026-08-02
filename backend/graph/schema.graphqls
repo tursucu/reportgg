@@ -345,6 +345,12 @@ type ChampionPlayer {
   games: Int!
   wins: Int!
   winrate: Float!
+  """Maç başına ortalama kill/death/assist (kariyer toplamından)."""
+  avgKills: Float!
+  avgDeaths: Float!
+  avgAssists: Float!
+  """(K+A)/D — ölümsüz seride payda 1 kabul edilir."""
+  kda: Float!
 }
 
 type ChampionDetail {
@@ -586,6 +592,11 @@ type Query {
 
   """Aktif reklam alanları (yalnızca enabled + tarih aralığında olanlar)."""
   adSlots(keys: [String!]!): [AdSlot!]!
+
+  """Bir şampiyonun en çok oynayan oyuncuları (sezon içi, isimleri çözülmüş).
+  championDetail.topPlayers'ın sayfalanabilir/daha uzun hali — /lol/leaderboard/
+  champions/<ad> sayfasını besler."""
+  championLeaderboard(champion: String!, queue: Int! = 420, role: String, limit: Int! = 100): [ChampionPlayer!]!
 
   """Yayımlanmış blog yazıları (yeniden eskiye). Panelden yazılan içerik;
   frontend'deki statik yazılarla slug bazında birleştirilir."""
