@@ -516,6 +516,8 @@ Bu dört iş DNA deploy'undan SONRA yapıldı, henüz deploy edilmedi:
    revalidate alıyor (blog 60sn). **Tuzak düzeltildi:** upsert tam belge $set
    olduğundan opsiyonel alan atlanınca minutes/tags/cover/blocks sıfırlanıyordu
    — artık atlanan alan korunur.
+5. **DDragon sürüm otomasyonu** (commit 5d329d4): yol haritası #0 kapandı —
+   detay yukarıdaki maddede. Pin bir daha bayatlamaz.
 4. **Maç kartı sekmeleri** (commit e1bd252): Skorbord | Buildler | Takım
    analizi. İkisi de mevcut maç payload'ından çizilir (ek sorgu yok).
    **Altın grafiği YAPILMADI** (yol haritası #7'nin diğer yarısı): ham
@@ -723,12 +725,15 @@ puan. Uçtan uca doğrulandı (DK Nevid#동두천왕, kr — rozet + tooltip pre
 
 ## Sıradaki işler (öncelik sırasıyla)
 
-0. **DDragon sürümünü otomatikleştir (2026-07-18 Locke olayı):** DD_PATCH
-   elle pinli; 16.13.1'de unutulunca yeni şampiyon Locke sitede HİÇ var
-   olmadı ("locke build" aramasında rakipler pre-release sayfayla bile
-   çıkarken biz sayfasızdık; pin 16.14.1'e güncellendi). Kalıcı çözüm:
-   versions.json'u sunucuda günlük cache'le çöz (client'a prop/env ile in),
-   yeni şampiyon DDragon'a düştüğü ANDA sayfa+sitemap otomatik açılsın.
+~~0. DDragon sürümünü otomatikleştir~~ ✅ 2026-08-02 (commit 5d329d4):
+   `lib/ddVersion.ts` versions.json'u 24 saat önbellekle çözer, layout
+   `setDdPatch` + `window.__DD_PATCH` ile iki tarafa dağıtır, varlık URL'leri
+   `ddPatch()` ile çağrı anında okur. **Varyant tuzağı:** champion.json'da
+   `Jade_*` gibi mod girdileri var (16.15.1'de 233 girdinin 60'ı) —
+   `isRealChampionId` (alt çizgi yok) filtreler, yoksa sitemap 60 sahte
+   şampiyonla şişerdi. KALAN (rakip paritesi): yeni şampiyonda veri birikene
+   dek "ilk veriler toplanıyor" bandı + DDragon skill/lore iskeleti —
+   pre-release SEO cephesi.
    Rakip paritesi için bir adım ötesi: yeni şampiyon çıkışlarında veri
    birikene dek sayfada "ilk veriler toplanıyor" bandı (boş durum yerine
    DDragon skill/lore içerikli iskelet) — pre-release SEO cephesi.
