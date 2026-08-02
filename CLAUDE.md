@@ -542,6 +542,30 @@ cache-hit trafiği ölçülmüyor (GB başı ücret yok). **Cloudflare Images ü
 **R2** (10GB ücretsiz, $0 egress) da gerekmiyor: sunucuda yer var, ek servis
 bağlamaya değmez. Görsel maliyeti bugün $0.
 
+## Ana sayfa yeniden kuruldu — AdSense "düşük değerli içerik" cevabı (2026-08-02)
+
+**Sorun:** ana sayfa hero + arama kutusu + üç tanıtım kartıydı ve arama kutusu
+İSTEMCİDE çiziliyordu → HTML'de neredeyse hiç içerik yoktu. AdSense incelemesi
+bunu "düşük değerli içerik" diye reddetti; denetçi de ziyaretçi de siteyi
+anlatmayan bir kabuk görüyordu.
+
+**Şimdi `app/page.tsx` SUNUCU bileşeni** (tek istemci parçası
+`components/home/HomeSearch.tsx`). Ölçüm: HTML'de **~1020 görünür kelime**,
+1 h1 + 6 h2 + 13 h3, FAQPage JSON-LD, 14 iç link. Bölümler:
+1. **Bu yamada öne çıkanlar** — championStats(ALL/GLOBAL) skoruna göre ilk 6
+   (rol payı %5 ve 200 maç altı elenir), gerçek patch + toplam maç sayısı.
+2. **Koridor koridor en iyi seçim** — rol başına lider, `?lane=` derin linkli.
+3. **Ladder'ın tepesi** — leaderboard(euw1, 5), profillere link.
+4. **Yöntem metni** — 4 kart, ELLE YAZILMIŞ özgün metin (skor v2 fazları, DNA
+   eksenleri, LP atfı, timeline'dan build üretimi) + /lol/dna linki.
+5. **Blogdan** — son 3 yazı (kapak görselli).
+6. **SSS** — 6 gerçek soru/cevap + FAQPage yapılandırılmış verisi.
+
+`revalidate = 300`; üç veri kaynağı Promise.all ile paralel, biri düşerse o
+bölüm çizilmez (sayfa ayakta kalır). SSR süresi lokalde 0.17s.
+**Not:** AdSense onayı tek sayfayla garanti değil — blog hacmi ve şampiyon
+sayfalarındaki özgün metin de tartılıyor.
+
 ## ⚠️ player_matchups rol kırılımı (2026-08-02, kullanıcı bulgusu)
 
 **Sorun:** matchup anahtarı `puuid|queue|sezon|champ|opp` idi — **rol yoktu**.

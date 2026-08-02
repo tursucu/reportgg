@@ -1,109 +1,157 @@
-"use client";
-
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
-import { usePrefs } from "@/lib/prefs";
-import { REGIONS, regionByPlatform } from "@/lib/regions";
+import Link from "next/link";
+import HomeSearch from "@/components/home/HomeSearch";
+import { allPosts } from "@/lib/blog/source";
+import { championIcon, laneLabel, nameColor, tierLabel, LANE_PATHS } from "@/lib/ddragon";
+import { requestLang, resolveStrings } from "@/lib/i18nServer";
+import { tpl } from "@/lib/i18n";
+import { localePath } from "@/lib/locales";
+import { regionByPlatform } from "@/lib/regions";
 import { riotIdToSlug } from "@/lib/riotid";
-import { useSmartSearch } from "@/lib/useSmartSearch";
-import { SuggestionList, goToPlayer } from "@/components/SmartSearch";
+import { serverOp } from "@/lib/serverGql";
 import {
-  addRecent,
-  getFavorites,
-  getRecents,
-  isFavorite,
-  regionStore,
-  removeFavorite,
-  removeRecent,
-  toggleFavorite,
-  type SearchEntry,
-} from "@/lib/history";
+  championTotals,
+  isMainRole,
+  scoreOf,
+  type ChampionStat,
+  type ChampionStatsPage,
+} from "@/lib/champstats";
 
-export default function Home() {
-  const { L, lang } = usePrefs();
-  const router = useRouter();
+// Ana sayfa 2026-08-02'de SUNUCU bileşenine çevrildi.
+//
+// Neden: sayfa hero + arama kutusu + üç tanıtım kartından ibaretti. Arama
+// kutusu istemci tarafında çizildiğinden HTML'de neredeyse hiç içerik yoktu —
+// AdSense incelemesi bunu "düşük değerli içerik" olarak reddetti ve haklıydı:
+// bir ziyaretçinin de, bir denetçinin de ilk gördüğü sayfa siteyi anlatmıyordu.
+//
+// Şimdi ana sayfa gerçek veriyle geliyor (yamanın meta'sı, koridor seçimleri,
+// ladder'ın tepesi, blog) + siteye özgü, elle yazılmış yöntem metni ve SSS.
+// Hepsi SSR: sayfa kaynağında okunabilir, indekslenebilir ve iç link ağı kurar.
+// Tek istemci parçası arama kutusu (components/home/HomeSearch.tsx).
 
-  // Bölge seçimi nav kutusuyla ORTAK ve kalıcı (lib/history regionStore) —
-  // burada TR seçip nav'da yine EUW'de aramak kullanıcıyı şaşırtıyordu.
-  const platform = useSyncExternalStore(
-    regionStore.subscribe,
-    regionStore.get,
-    regionStore.getServer,
-  );
-  const setPlatform = regionStore.set;
-  const [regionOpen, setRegionOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [focused, setFocused] = useState(false);
-  const [tab, setTab] = useState<"recent" | "fav">("recent");
-  const [entries, setEntries] = useState<SearchEntry[]>([]);
-  const [, forceUpdate] = useState(0);
-  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+export const revalidate = 300;
 
-  const refresh = (t: "recent" | "fav") =>
-    setEntries(t === "recent" ? getRecents() : getFavorites());
+const ROLES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
 
-  useEffect(() => {
-    refresh(tab);
-  }, [tab, focused]);
+interface BoardRow {
+  position: number;
+  puuid: string;
+  gameName: string | null;
+  tagLine: string | null;
+  tier: string;
+  division: string;
+  leaguePoints: number;
+}
 
-  const region = regionByPlatform(platform)!;
-
-  const go = (e: SearchEntry) => {
-    addRecent(e);
-    router.push(`/lol/${e.platform}/${riotIdToSlug({ name: e.name, tag: e.tag })}`);
+async function loadHome() {
+  // Üç kaynak paralel; biri düşerse o bölüm çizilmez, sayfa ayakta kalır.
+  const [stats, board, posts] = await Promise.all([
+    serverOp<{ championStats: ChampionStatsPage }>(
+      "championStatsPage",
+      { tier: "ALL", patch: null, region: "GLOBAL" },
+      300,
+    ).catch(() => null),
+    serverOp<{ leaderboard: BoardRow[] }>("leaderboardTop", { r: "euw1", n: 5 }, 300).catch(
+      () => null,
+    ),
+    allPosts().catch(() => []),
+  ]);
+  return {
+    page: stats?.championStats ?? null,
+    board: (board?.leaderboard ?? []).filter((r) => r.gameName),
+    posts: posts.slice(0, 3),
   };
+}
 
-  // Anlık öneriler (şampiyon + sunucudan sihirdar) — kutu boşken geçmiş/
-  // favoriler paneli, yazarken sonuç paneli açılır.
-  const { champs, players, busy, parsed } = useSmartSearch(search, lang);
-  // Seçili satır sorguya bağlı: yeni harfte kendiliğinden ilk satıra döner
-  // (efektle sıfırlamak zincirleme render doğurur).
-  const [act, setAct] = useState({ q: "", i: 0 });
-  const active = act.q === search ? act.i : 0;
-  const setActive = (i: number) => setAct({ q: search, i });
+/** Ana rol satırları (rol payı %5 altı elenir) skora göre sıralı. */
+function ranked(items: ChampionStat[]): ChampionStat[] {
+  const totals = championTotals(items);
+  return items
+    .filter((r) => isMainRole(r, totals) && r.games >= 200)
+    .sort((a, b) => scoreOf(b) - scoreOf(a));
+}
 
-  const rows = useMemo(() => {
-    const list: (() => void)[] = [];
-    champs.forEach((c) => list.push(() => router.push(`/lol/champions/${c.id}`)));
-    players.forEach((p) => list.push(() => goToPlayer(router, p)));
-    if (parsed) list.push(() => go({ name: parsed.name, tag: parsed.tag, platform }));
-    return list;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [champs, players, parsed?.name, parsed?.tag, platform]);
+export default async function Home() {
+  const lang = await requestLang();
+  const L = resolveStrings(lang);
+  const { page, board, posts } = await loadHome();
 
-  const submit = () => rows[active]?.();
+  const rows = page ? ranked(page.items) : [];
+  const top = rows.slice(0, 6);
+  const perLane = ROLES.map((role) => ({
+    role,
+    pick: rows.find((r) => r.role === role) ?? null,
+  })).filter((x) => x.pick);
 
-  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      if (rows.length === 0) return;
-      e.preventDefault();
-      setActive((active + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length);
-      return;
-    }
-    if (e.key === "Enter") submit();
-  };
+  const faq = [
+    [L.hpQ1, L.hpA1],
+    [L.hpQ2, L.hpA2],
+    [L.hpQ3, L.hpA3],
+    [L.hpQ4, L.hpA4],
+    [L.hpQ5, L.hpA5],
+    [L.hpQ6, L.hpA6],
+  ] as const;
 
-  const showIdle = focused && !search.trim();
-  const showHits = focused && search.trim().length > 0;
+  // FAQPage: soru-cevaplar arama sonucunda açılabilir hale gelir; aynı zamanda
+  // sayfanın gerçek editoryal içerik taşıdığının makine-okunur kanıtı.
+  const faqJsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faq.map(([q, a]) => ({
+      "@type": "Question",
+      name: q,
+      acceptedAnswer: { "@type": "Answer", text: a },
+    })),
+  });
 
-  const features = [
-    { glyph: "◆", tint: "#BC5A3C", title: L.f1t, body: L.f1b },
-    { glyph: "▲", tint: "#4E7A62", title: L.f2t, body: L.f2b },
-    { glyph: "✎", tint: "#8A6B8F", title: L.f3t, body: L.f3b },
+  const methods = [
+    { glyph: "◆", tint: "#BC5A3C", t: L.hpM1t, b: L.hpM1b },
+    { glyph: "▲", tint: "#4E7A62", t: L.hpM2t, b: L.hpM2b },
+    { glyph: "✦", tint: "#8A6B8F", t: L.hpM3t, b: L.hpM3b },
+    { glyph: "✎", tint: "#9A7A4F", t: L.hpM4t, b: L.hpM4b },
   ];
+
+  const section: React.CSSProperties = { width: "100%", marginTop: 74 };
+  const h2: React.CSSProperties = {
+    fontFamily: "var(--font-lora), serif",
+    fontSize: 25,
+    fontWeight: 600,
+    letterSpacing: "-.015em",
+    margin: 0,
+  };
+  const sub: React.CSSProperties = {
+    marginTop: 7,
+    fontSize: 14,
+    lineHeight: 1.6,
+    color: "var(--mut)",
+    maxWidth: 620,
+  };
+  const card: React.CSSProperties = {
+    background: "var(--card)",
+    border: "1px solid var(--t08)",
+    borderRadius: 16,
+  };
+  const more: React.CSSProperties = {
+    fontSize: 13,
+    fontWeight: 700,
+    color: "#BC5A3C",
+    textDecoration: "none",
+    whiteSpace: "nowrap",
+  };
 
   return (
     <main
       style={{
-        maxWidth: 760,
+        maxWidth: 980,
         margin: "0 auto",
-        padding: "96px 24px 80px",
+        padding: "88px 24px 90px",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
         width: "100%",
       }}
     >
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJsonLd }} />
+
       <h1
         style={{
           fontFamily: "var(--font-lora), serif",
@@ -130,443 +178,376 @@ export default function Home() {
         {L.heroSub}
       </div>
 
-      {/* Search box */}
-      <div style={{ marginTop: 38, width: "100%", maxWidth: 640, position: "relative" }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "stretch",
-            background: "var(--card)",
-            border: "1px solid var(--t13)",
-            borderRadius: 16,
-            boxShadow: "0 2px 10px var(--t05)",
-            overflow: "visible",
-          }}
-        >
-          {/* Region selector */}
-          <div style={{ position: "relative" }}>
-            <div
-              onClick={() => setRegionOpen(!regionOpen)}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "center",
-                gap: 2,
-                padding: "11px 18px",
-                cursor: "pointer",
-                borderRight: "1px solid var(--t08)",
-                minWidth: 118,
-                borderRadius: "16px 0 0 16px",
-              }}
-            >
-              <span
+      <HomeSearch />
+
+      {/* --- Bu yamada öne çıkanlar (gerçek agregat) --- */}
+      {top.length > 0 && page && (
+        <section style={section}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
+            <h2 style={h2}>{L.hpMetaTitle}</h2>
+            <Link href={localePath(lang, "/lol/tiers")} style={{ ...more, marginLeft: "auto" }}>
+              {L.hpMore} →
+            </Link>
+          </div>
+          <p style={sub}>
+            {tpl(L.hpMetaSub, {
+              patch: page.patch,
+              games: page.totalMatches.toLocaleString(lang === "tr" ? "tr-TR" : "en-US"),
+            })}
+          </p>
+
+          <div
+            style={{
+              marginTop: 18,
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+              gap: 12,
+            }}
+          >
+            {top.map((r, i) => (
+              <Link
+                key={`${r.champion}|${r.role}`}
+                href={localePath(lang, `/lol/champions/${r.champion}`)}
                 style={{
-                  fontSize: 10.5,
-                  fontWeight: 800,
-                  letterSpacing: ".05em",
-                  textTransform: "uppercase",
-                  color: "var(--faint)",
+                  ...card,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 13,
+                  padding: "13px 15px",
+                  textDecoration: "none",
+                  color: "inherit",
                 }}
               >
-                {L.hsRegion}
-              </span>
-              <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-                <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>
-                  {region.code}
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: "var(--faint2)",
+                    width: 16,
+                    flex: "none",
+                  }}
+                >
+                  {i + 1}
                 </span>
                 <span
                   style={{
-                    fontSize: 8,
-                    color: "var(--faint)",
-                    transform: `rotate(${regionOpen ? 180 : 0}deg)`,
-                    transition: "transform .15s",
+                    width: 42,
+                    height: 42,
+                    borderRadius: 12,
+                    flex: "none",
+                    background: `${nameColor(r.champion)} url('${championIcon(r.champion)}') center/cover`,
                   }}
-                >
-                  ▼
-                </span>
-              </div>
-            </div>
-            {regionOpen && (
-              <>
-                <div
-                  onClick={() => setRegionOpen(false)}
-                  style={{ position: "fixed", inset: 0, zIndex: 89 }}
                 />
-                <div
-                  style={{
-                    position: "absolute",
-                    top: "calc(100% + 8px)",
-                    left: 0,
-                    width: 190,
-                    background: "var(--card)",
-                    border: "1px solid var(--t12)",
-                    borderRadius: 14,
-                    boxShadow: "0 10px 30px rgba(0,0,0,.16)",
-                    padding: 6,
-                    zIndex: 90,
-                  }}
-                >
-                  {REGIONS.map((rg) => {
-                    const sel = rg.slug === platform;
-                    return (
-                      <div
-                        key={rg.slug}
-                        onClick={() => {
-                          setPlatform(rg.slug);
-                          setRegionOpen(false);
-                        }}
-                        className="hover-t06"
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 10,
-                          padding: "8px 11px",
-                          borderRadius: 9,
-                          cursor: "pointer",
-                          fontSize: 13,
-                          fontWeight: sel ? 800 : 600,
-                          color: sel ? "var(--ink)" : "var(--sub)",
-                        }}
-                      >
-                        <span
-                          style={{
-                            width: 30,
-                            height: 19,
-                            borderRadius: 5,
-                            background: rg.color,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: 8.5,
-                            fontWeight: 800,
-                            color: "#FBF9F4",
-                          }}
-                        >
-                          {rg.code}
-                        </span>
-                        <span style={{ flex: 1 }}>{rg.label}</span>
-                        <span style={{ fontSize: 11 }}>{sel ? "✓" : ""}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Input */}
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "center",
-              gap: 2,
-              padding: "11px 18px",
-            }}
-          >
-            <span
-              style={{
-                fontSize: 10.5,
-                fontWeight: 800,
-                letterSpacing: ".05em",
-                textTransform: "uppercase",
-                color: "var(--faint)",
-              }}
-            >
-              {L.searchBtn}
-            </span>
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={onKey}
-              onFocus={() => {
-                clearTimeout(blurTimer.current);
-                setFocused(true);
-              }}
-              onBlur={() => {
-                blurTimer.current = setTimeout(() => setFocused(false), 150);
-              }}
-              placeholder={L.searchPhBig}
-              style={{
-                border: "none",
-                background: "transparent",
-                fontFamily: "var(--font-karla), sans-serif",
-                fontSize: 15,
-                outline: "none",
-                color: "var(--ink)",
-                padding: 0,
-                width: "100%",
-              }}
-            />
-          </div>
-
-          {/* Search button */}
-          <div
-            onClick={submit}
-            className="hover-accent-dark"
-            style={{
-              margin: 8,
-              padding: "0 24px",
-              borderRadius: 11,
-              background: "#BC5A3C",
-              color: "#FBF9F4",
-              fontWeight: 700,
-              fontSize: 14.5,
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-            }}
-          >
-            {L.searchBtn}
-          </div>
-        </div>
-
-        {/* Live suggestions (champions + summoners) */}
-        {showHits && (
-          <div
-            style={{
-              position: "absolute",
-              top: "calc(100% + 8px)",
-              left: 0,
-              right: 0,
-              background: "var(--card)",
-              border: "1px solid var(--t12)",
-              borderRadius: 16,
-              boxShadow: "0 12px 34px rgba(0,0,0,.16)",
-              zIndex: 85,
-              padding: "2px 6px 8px",
-              maxHeight: 430,
-              overflowY: "auto",
-              textAlign: "left",
-            }}
-          >
-            <SuggestionList
-              champs={champs}
-              players={players}
-              parsed={parsed}
-              platform={platform}
-              busy={busy}
-              active={active}
-              setActive={setActive}
-              onGoPlayer={(p) => goToPlayer(router, p)}
-            />
-          </div>
-        )}
-
-        {/* Recent / Favorites panel */}
-        {showIdle && (
-          <div
-            style={{
-              position: "absolute",
-              top: "calc(100% + 8px)",
-              left: 0,
-              right: 0,
-              background: "var(--card)",
-              border: "1px solid var(--t12)",
-              borderRadius: 16,
-              boxShadow: "0 12px 34px rgba(0,0,0,.16)",
-              zIndex: 85,
-              overflow: "hidden",
-            }}
-          >
-            <div style={{ display: "flex", borderBottom: "1px solid var(--t08)" }}>
-              {(["recent", "fav"] as const).map((t) => (
-                <div
-                  key={t}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    setTab(t);
-                  }}
-                  style={{
-                    flex: 1,
-                    textAlign: "center",
-                    padding: 12,
-                    fontSize: 13.5,
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    color: tab === t ? "var(--ink)" : "var(--faint)",
-                    borderBottom: `2px solid ${tab === t ? "#BC5A3C" : "transparent"}`,
-                    marginBottom: -1,
-                  }}
-                >
-                  {t === "recent" ? L.hsRecentTab : L.hsFavTab}
-                </div>
-              ))}
-            </div>
-            <div
-              style={{
-                padding: "8px 10px",
-                display: "flex",
-                flexDirection: "column",
-                gap: 2,
-                maxHeight: 320,
-                overflowY: "auto",
-              }}
-            >
-              {entries.map((hi) => {
-                const rg = regionByPlatform(hi.platform);
-                const fav = isFavorite(hi);
-                return (
-                  <div
-                    key={`${hi.platform}:${hi.name}#${hi.tag}`}
-                    className="hover-t04"
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontWeight: 700, fontSize: 14.5 }}>
+                    {r.champion}
+                  </span>
+                  <span style={{ display: "block", fontSize: 11.5, color: "var(--faint)", marginTop: 1 }}>
+                    {laneLabel(r.role, lang)} · {r.games.toLocaleString("en-US")} {L.games}
+                  </span>
+                </span>
+                <span style={{ textAlign: "right", flex: "none" }}>
+                  <span
                     style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 11,
-                      padding: "8px 10px",
-                      borderRadius: 10,
+                      display: "block",
+                      fontSize: 15,
+                      fontWeight: 800,
+                      color: r.winrate >= 50 ? "var(--win)" : "var(--loss)",
                     }}
                   >
-                    <span
-                      style={{
-                        minWidth: 38,
-                        height: 20,
-                        padding: "0 5px",
-                        borderRadius: 6,
-                        background: rg?.color ?? "#5C7A9E",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: 9,
-                        fontWeight: 800,
-                        color: "#FBF9F4",
-                      }}
-                    >
-                      {rg?.code ?? hi.platform.toUpperCase()}
-                    </span>
-                    <div
-                      onMouseDown={() => go(hi)}
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "baseline",
-                        gap: 6,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 14,
-                          fontWeight: 700,
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
-                      >
-                        {hi.name}
-                      </span>
-                      <span style={{ fontSize: 12.5, color: "var(--faint)", fontWeight: 600 }}>
-                        #{hi.tag}
-                      </span>
-                    </div>
-                    <div
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        toggleFavorite(hi);
-                        refresh(tab);
-                        forceUpdate((n) => n + 1);
-                      }}
-                      title={fav ? L.hsUnfav : L.hsFav}
-                      style={{
-                        fontSize: 15,
-                        cursor: "pointer",
-                        color: fav ? "#E8B34B" : "var(--faint2)",
-                        padding: "2px 4px",
-                      }}
-                    >
-                      {fav ? "★" : "☆"}
-                    </div>
-                    <div
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        if (tab === "recent") removeRecent(hi);
-                        else removeFavorite(hi);
-                        refresh(tab);
-                      }}
-                      className="hover-loss"
-                      style={{
-                        fontSize: 12,
-                        cursor: "pointer",
-                        color: "var(--faint2)",
-                        padding: "2px 4px",
-                      }}
-                    >
-                      ✕
-                    </div>
-                  </div>
-                );
-              })}
-              {entries.length === 0 && (
-                <div
+                    {r.winrate.toFixed(1)}%
+                  </span>
+                  <span style={{ display: "block", fontSize: 11, color: "var(--faint)" }}>
+                    {r.pickrate.toFixed(1)}% pick
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* --- Koridor koridor en iyi seçim --- */}
+      {perLane.length > 0 && (
+        <section style={section}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
+            <h2 style={h2}>{L.hpLaneTitle}</h2>
+            <Link href={localePath(lang, "/lol/champions")} style={{ ...more, marginLeft: "auto" }}>
+              {L.hpMore} →
+            </Link>
+          </div>
+          <p style={sub}>{L.hpLaneSub}</p>
+          <div
+            style={{
+              marginTop: 18,
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(168px, 1fr))",
+              gap: 12,
+            }}
+          >
+            {perLane.map(({ role, pick }) => (
+              <Link
+                key={role}
+                href={localePath(lang, `/lol/champions/${pick!.champion}?lane=${role.toLowerCase()}`)}
+                style={{ ...card, padding: "15px 15px 13px", textDecoration: "none", color: "inherit" }}
+              >
+                <span
                   style={{
-                    padding: 26,
-                    textAlign: "center",
-                    fontSize: 13,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 7,
+                    fontSize: 10.5,
+                    fontWeight: 800,
+                    letterSpacing: ".05em",
+                    textTransform: "uppercase",
                     color: "var(--faint)",
                   }}
                 >
-                  {tab === "recent" ? L.hsNoRecents : L.hsNoFavs}
-                </div>
-              )}
-            </div>
+                  {LANE_PATHS[role] && (
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+                      <path d={LANE_PATHS[role][0]} />
+                      {LANE_PATHS[role][1] && <path d={LANE_PATHS[role][1]} opacity=".4" />}
+                    </svg>
+                  )}
+                  {laneLabel(role, lang)}
+                </span>
+                <span style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 11 }}>
+                  <span
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 10,
+                      flex: "none",
+                      background: `${nameColor(pick!.champion)} url('${championIcon(pick!.champion)}') center/cover`,
+                    }}
+                  />
+                  <span style={{ minWidth: 0 }}>
+                    <span
+                      style={{
+                        display: "block",
+                        fontWeight: 700,
+                        fontSize: 13.5,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {pick!.champion}
+                    </span>
+                    <span
+                      style={{
+                        display: "block",
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        color: pick!.winrate >= 50 ? "var(--win)" : "var(--loss)",
+                      }}
+                    >
+                      {pick!.winrate.toFixed(1)}%
+                    </span>
+                  </span>
+                </span>
+              </Link>
+            ))}
           </div>
-        )}
-      </div>
+        </section>
+      )}
 
-      {/* Feature cards */}
-      <div
-        style={{
-          marginTop: 72,
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr 1fr",
-          gap: 16,
-          width: "100%",
-        }}
-      >
-        {features.map((f) => (
+      {/* --- Ladder'ın tepesi --- */}
+      {board.length > 0 && (
+        <section style={section}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
+            <h2 style={h2}>{L.hpBoardTitle}</h2>
+            <Link href={localePath(lang, "/lol/leaderboard")} style={{ ...more, marginLeft: "auto" }}>
+              {L.hpMore} →
+            </Link>
+          </div>
+          <p style={sub}>{L.hpBoardSub}</p>
+          <div style={{ ...card, marginTop: 18, overflow: "hidden" }}>
+            {board.map((r) => {
+              const rg = regionByPlatform("euw1");
+              return (
+                <Link
+                  key={r.puuid}
+                  href={localePath(
+                    lang,
+                    `/lol/euw/${riotIdToSlug({ name: r.gameName!, tag: r.tagLine! })}`,
+                  )}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    padding: "11px 16px",
+                    borderTop: r.position === 1 ? "none" : "1px solid var(--t05)",
+                    textDecoration: "none",
+                    color: "inherit",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 20,
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      color: r.position <= 3 ? "#BC5A3C" : "var(--faint2)",
+                      flex: "none",
+                    }}
+                  >
+                    {r.position}
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700 }}>
+                    {r.gameName}
+                    <span style={{ color: "var(--faint)", fontWeight: 500 }}>#{r.tagLine}</span>
+                  </span>
+                  <span style={{ fontSize: 12, color: "var(--mut)", flex: "none" }}>
+                    {tierLabel(r.tier, r.division)}
+                  </span>
+                  <span style={{ fontSize: 12.5, fontWeight: 800, flex: "none", width: 62, textAlign: "right" }}>
+                    {r.leaguePoints.toLocaleString("en-US")} LP
+                  </span>
+                  <span
+                    style={{
+                      minWidth: 38,
+                      padding: "2px 6px",
+                      borderRadius: 6,
+                      background: rg?.color ?? "#5C7A9E",
+                      fontSize: 9,
+                      fontWeight: 800,
+                      color: "#FBF9F4",
+                      textAlign: "center",
+                      flex: "none",
+                    }}
+                  >
+                    {rg?.code}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* --- Yöntem: sitenin kendi yazdığı metin --- */}
+      <section style={section}>
+        <h2 style={h2}>{L.hpHowTitle}</h2>
+        <p style={sub}>{L.hpHowSub}</p>
+        <div
+          style={{
+            marginTop: 18,
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+            gap: 14,
+          }}
+        >
+          {methods.map((m) => (
+            <div key={m.t} style={{ ...card, padding: "20px 20px 22px" }}>
+              <div
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  background: m.tint,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 15,
+                  color: "#FBF9F4",
+                  fontFamily: "var(--font-lora), serif",
+                  fontWeight: 700,
+                }}
+              >
+                {m.glyph}
+              </div>
+              <h3 style={{ margin: "13px 0 0", fontSize: 15.5, fontWeight: 700 }}>{m.t}</h3>
+              <p style={{ margin: "7px 0 0", fontSize: 13.5, lineHeight: 1.68, color: "var(--mut)" }}>
+                {m.b}
+              </p>
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: 14, fontSize: 13.5 }}>
+          <Link href={localePath(lang, "/lol/dna")} style={more}>
+            {L.fpHow} →
+          </Link>
+        </div>
+      </section>
+
+      {/* --- Blog --- */}
+      {posts.length > 0 && (
+        <section style={section}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
+            <h2 style={h2}>{L.hpBlogTitle}</h2>
+            <Link href={localePath(lang, "/blog")} style={{ ...more, marginLeft: "auto" }}>
+              {L.hpMore} →
+            </Link>
+          </div>
+          <p style={sub}>{L.hpBlogSub}</p>
           <div
-            key={f.title}
             style={{
-              background: "var(--card)",
-              border: "1px solid var(--t08)",
-              borderRadius: 16,
-              padding: "22px 20px",
+              marginTop: 18,
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+              gap: 14,
             }}
           >
-            <div
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 10,
-                background: f.tint,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 16,
-                color: "#FBF9F4",
-                fontFamily: "var(--font-lora), serif",
-                fontWeight: 700,
-              }}
-            >
-              {f.glyph}
-            </div>
-            <div style={{ marginTop: 14, fontWeight: 700, fontSize: 15 }}>{f.title}</div>
-            <div
-              style={{
-                marginTop: 6,
-                fontSize: 13.5,
-                lineHeight: 1.55,
-                color: "var(--mut)",
-              }}
-            >
-              {f.body}
-            </div>
+            {posts.map((p) => (
+              <Link
+                key={p.slug}
+                href={localePath(lang, `/blog/${p.slug}`)}
+                style={{ ...card, overflow: "hidden", textDecoration: "none", color: "inherit" }}
+              >
+                {p.cover && (
+                  <span
+                    style={{
+                      display: "block",
+                      height: 108,
+                      background: `var(--t06) url('${p.cover}') center/cover`,
+                    }}
+                  />
+                )}
+                <span style={{ display: "block", padding: "14px 16px 17px" }}>
+                  <span style={{ display: "block", fontSize: 10.5, fontWeight: 800, color: "var(--faint)" }}>
+                    {p.date}
+                    {p.minutes ? ` · ${p.minutes} min` : ""}
+                  </span>
+                  <h3 style={{ margin: "6px 0 0", fontSize: 15, fontWeight: 700, lineHeight: 1.35 }}>
+                    {p.title}
+                  </h3>
+                  <span
+                    style={{
+                      display: "block",
+                      marginTop: 6,
+                      fontSize: 13,
+                      lineHeight: 1.6,
+                      color: "var(--mut)",
+                    }}
+                  >
+                    {p.description}
+                  </span>
+                </span>
+              </Link>
+            ))}
           </div>
-        ))}
-      </div>
+        </section>
+      )}
+
+      {/* --- SSS --- */}
+      <section style={section}>
+        <h2 style={h2}>{L.hpFaqTitle}</h2>
+        <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+          {faq.map(([q, a]) => (
+            <div key={q} style={{ ...card, padding: "16px 18px 18px" }}>
+              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 700 }}>{q}</h3>
+              <p style={{ margin: "6px 0 0", fontSize: 13.5, lineHeight: 1.7, color: "var(--mut)" }}>
+                {a}
+              </p>
+            </div>
+          ))}
+        </div>
+        <p style={{ marginTop: 16, fontSize: 12.5, lineHeight: 1.7 }}>
+          <Link href={localePath(lang, "/about")} style={{ color: "var(--faint)", fontWeight: 600 }}>
+            {L.hpAbout} →
+          </Link>
+        </p>
+      </section>
     </main>
   );
 }

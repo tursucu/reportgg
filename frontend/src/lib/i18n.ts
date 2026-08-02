@@ -155,6 +155,52 @@ const en = {
   hsSummsHead: "Summoner profiles",
   hsChampsHead: "Champions",
   didYouMean: "Did you mean?",
+  hpMetaTitle: "This patch, right now",
+  hpMetaSub:
+    "Ranked solo games we processed on patch {patch} — {games} matches so far. Ordered by a score that mixes win rate with how often a champion is actually picked, so a 60% champion nobody plays doesn't outrank a real meta pick.",
+  hpLaneTitle: "Best pick per lane",
+  hpLaneSub: "Highest-scoring champion in each role on the current patch.",
+  hpBoardTitle: "Top of the ladder",
+  hpBoardSub: "Live Challenger and Grandmaster standings from the ladder we track.",
+  hpBlogTitle: "From the blog",
+  hpBlogSub: "Data stories, patch notes and how we compute what you see.",
+  hpMore: "See all",
+  hpAbout: "About report.gg",
+  hpHowTitle: "How report.gg reads a game",
+  hpHowSub:
+    "Most stats sites hand you a number and ask you to trust it. We show the arithmetic — every score on this site can be traced back to the events it came from.",
+  hpM1t: "A score you can argue with",
+  hpM1b:
+    "Instead of one opaque rating, every match is split into laning (0-14 min), mid game (14-25) and late game (25+). Each phase is scored from gold and XP difference against your direct lane opponent, kill participation, deaths, and objective involvement, weighted by what your role is actually supposed to do. Hover the badge on any match and you see the three numbers that produced the total.",
+  hpM2t: "Playstyle DNA, not vibes",
+  hpM2b:
+    "Six axes — aggression, tempo, objectives, discipline, economy and vision — computed from timeline events, then compared against the average player in your own rank and role. The formulas are published in full: if you disagree with a weighting, you can see exactly which one to disagree with.",
+  hpM3t: "LP attributed match by match",
+  hpM3b:
+    "We snapshot the ranked ladder continuously. When two snapshots around a game differ by exactly one match, that LP change belongs to that game — so your history shows real gains and losses, not an estimate. Games we can't attribute honestly are left blank instead of guessed.",
+  hpM4t: "Builds from finished games",
+  hpM4b:
+    "Item orders, rune pages, skill maxes and jungle routes come from match timelines, folded into per-patch counters. Nothing is hand-curated and nothing is copied from another site: if a build shows a 54% win rate over 2,000 games, those are 2,000 games we downloaded and processed.",
+  hpFaqTitle: "Questions people actually ask",
+  hpQ1: "Where does the data come from?",
+  hpA1:
+    "The official Riot Games API. We continuously crawl the ranked ladder across all 15 regions, download the matches those players finish, and fold them into per-patch aggregates. Nothing is scraped from other sites.",
+  hpQ2: "How fresh are the numbers?",
+  hpA2:
+    "Champion statistics update within minutes of matches being processed — the timestamp on the champions page is real, not decorative. A profile refreshes on demand, and match history backfills in the background after your first visit.",
+  hpQ3: "Why does my profile look empty at first?",
+  hpA3:
+    "Because we had never seen your account before. The first visit resolves your Riot ID and queues your match history; give it a minute and reload. Ladder players are already tracked, so their profiles fill instantly.",
+  hpQ4: "Do I need an account?",
+  hpA4:
+    "No. Every page — profiles, champion analysis, tier list, leaderboards — works without signing in. Riot Sign-On is coming for features that genuinely need to know who you are, not as a wall in front of the data.",
+  hpQ5: "Is the champion tier list just win rate?",
+  hpA5:
+    "No. A champion picked in 0.2% of games can post a gaudy win rate without being good. Our score combines win rate with pick rate on a logarithmic curve, and roles played by fewer than 5% of that champion's games are excluded so a handful of off-role games can't pollute the list.",
+  hpQ6: "How do I read a matchup page?",
+  hpA6:
+    "Every champion page has a counters tab built from same-lane opponents in real games, and each pairing has its own page with a role breakdown. Sample size is printed next to every number — when it is small, we say so rather than showing a confident-looking percentage.",
+
   ckTitle: "Cookies on report.gg",
   ckBody:
     "We use cookies to keep the site working, remember your preferences, measure traffic and show ads. You choose what we may use.",
@@ -519,6 +565,52 @@ const tr: Strings = {
   hsSummsHead: "Sihirdar profilleri",
   hsChampsHead: "Şampiyonlar",
   didYouMean: "Bunu mu demek istedin?",
+  hpMetaTitle: "Bu yamada, şu anda",
+  hpMetaSub:
+    "{patch} yamasında işlediğimiz dereceli tek kişilik maçlar — şimdiye dek {games} maç. Sıralama, kazanma oranını seçilme oranıyla birleştiren bir puana göre: kimsenin oynamadığı %60'lık bir şampiyon, gerçek bir meta seçimini geçemesin diye.",
+  hpLaneTitle: "Koridor koridor en iyi seçim",
+  hpLaneSub: "Güncel yamada her rolde en yüksek puanlı şampiyon.",
+  hpBoardTitle: "Merdivenin tepesi",
+  hpBoardSub: "Takip ettiğimiz ladder'dan canlı Challenger ve Grandmaster sıralaması.",
+  hpBlogTitle: "Blogdan",
+  hpBlogSub: "Veri hikâyeleri, yama notları ve gördüğün sayıları nasıl hesapladığımız.",
+  hpMore: "Tümünü gör",
+  hpAbout: "report.gg hakkında",
+  hpHowTitle: "report.gg bir maçı nasıl okur",
+  hpHowSub:
+    "Çoğu istatistik sitesi eline bir sayı tutuşturup güvenmeni ister. Biz aritmetiği gösteriyoruz — buradaki her puan, geldiği olaylara kadar geri sürülebilir.",
+  hpM1t: "Tartışabileceğin bir puan",
+  hpM1b:
+    "Tek bir kapalı kutu puanı yerine her maç üç faza ayrılır: koridor (0-14 dk), orta oyun (14-25) ve geç oyun (25+). Her faz, doğrudan koridor rakibine karşı altın ve tecrübe farkından, kill katılımından, ölümlerden ve objektif katkısından hesaplanır; ağırlıklar rolünün gerçekte ne yapması gerektiğine göre değişir. Maç kartındaki rozetin üzerine gelince toplamı üreten üç sayıyı görürsün.",
+  hpM2t: "Hissiyat değil, oyun tarzı DNA'sı",
+  hpM2b:
+    "Altı eksen — agresyon, tempo, objektif, disiplin, ekonomi ve görüş — timeline olaylarından hesaplanır, sonra kendi rank'in ve rolündeki ortalama oyuncuyla kıyaslanır. Formüllerin tamamı yayında: bir ağırlığa itirazın varsa tam olarak hangisine itiraz edeceğini görebilirsin.",
+  hpM3t: "Maç maç atfedilen LP",
+  hpM3b:
+    "Dereceli ladder'ı sürekli anlık görüntülüyoruz. Bir maçı saran iki görüntü tam bir oyun farkındaysa, o LP değişimi o maça aittir — yani geçmişinde tahmin değil, gerçek kazanç ve kayıplar görürsün. Dürüstçe atfedemediğimiz maçlar uydurulmaz, boş bırakılır.",
+  hpM4t: "Bitmiş maçlardan çıkan buildler",
+  hpM4b:
+    "Eşya sırası, rün sayfaları, yetenek maxları ve orman rotaları maç timeline'larından gelir ve yama başına sayaçlara katlanır. Hiçbiri elle seçilmedi, hiçbiri başka bir siteden kopyalanmadı: bir build 2.000 maçta %54 kazanma gösteriyorsa, o 2.000 maçı indirip işledik.",
+  hpFaqTitle: "Gerçekten sorulan sorular",
+  hpQ1: "Veri nereden geliyor?",
+  hpA1:
+    "Resmî Riot Games API'sinden. 15 bölgenin tamamında dereceli ladder'ı sürekli tarıyor, o oyuncuların bitirdiği maçları indiriyor ve yama başına agregatlara katlıyoruz. Hiçbir şey başka sitelerden kazınmıyor.",
+  hpQ2: "Sayılar ne kadar taze?",
+  hpA2:
+    "Şampiyon istatistikleri, maçlar işlendikten dakikalar içinde güncellenir — şampiyonlar sayfasındaki zaman damgası süs değil, gerçek. Profil istek üzerine yenilenir; maç geçmişi ilk ziyaretten sonra arka planda dolar.",
+  hpQ3: "Profilim neden ilk açılışta boş görünüyor?",
+  hpA3:
+    "Çünkü hesabını daha önce hiç görmemiştik. İlk ziyaret Riot ID'ni çözer ve maç geçmişini kuyruğa alır; bir dakika verip sayfayı yenile. Ladder'daki oyuncular zaten takipte olduğundan onların profili anında dolu gelir.",
+  hpQ4: "Hesap açmam gerekiyor mu?",
+  hpA4:
+    "Hayır. Profiller, şampiyon analizi, tier listesi, liderlik tabloları — hepsi giriş yapmadan çalışır. Riot Sign-On, verinin önüne duvar örmek için değil, gerçekten kim olduğunu bilmesi gereken özellikler için gelecek.",
+  hpQ5: "Tier listesi sadece kazanma oranı mı?",
+  hpA5:
+    "Hayır. Maçların %0,2'sinde seçilen bir şampiyon, iyi olmadan da gösterişli bir kazanma oranı tutturabilir. Puanımız kazanma oranını logaritmik bir eğriyle seçilme oranına bağlar; ayrıca o şampiyonun maçlarının %5'inden azını oluşturan roller listeye girmez — birkaç rol dışı maç tabloyu kirletemesin diye.",
+  hpQ6: "Eşleşme sayfasını nasıl okumalıyım?",
+  hpA6:
+    "Her şampiyon sayfasında gerçek maçlardaki aynı koridor rakiplerinden kurulmuş bir counter sekmesi var; her ikili için ayrı bir sayfa ve rol kırılımı da mevcut. Her sayının yanında örneklem yazar — küçükse iddialı görünen bir yüzde göstermek yerine bunu açıkça söyleriz.",
+
   ckTitle: "report.gg'de çerezler",
   ckBody:
     "Siteyi çalıştırmak, tercihlerini hatırlamak, trafiği ölçmek ve reklam göstermek için çerez kullanıyoruz. Neyi kullanabileceğimize sen karar ver.",
