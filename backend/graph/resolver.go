@@ -240,7 +240,56 @@ func (r *Resolver) fingerprint(ctx context.Context, puuid string) (*model.Finger
 			Kind: rec.Kind, WrA: rec.WrA, WrB: rec.WrB, NA: rec.NA, NB: rec.NB, Extra: rec.Extra,
 		}
 	}
+	if fp.Games > 0 {
+		out.Benchmark = r.dnaBenchmark(ctx, puuid, fp.MainRole)
+	}
 	return out, nil
+}
+
+// dnaBenchmark: oyuncunun tier'ının ortalama DNA eksenleri (radar benchmark
+// katmanı). Örneklem daralınca kademeli genişler: tier+rol → tier → global
+// (etiketler dürüst döner). Sayaçlar champion_stats'ta patch'siz toplanır;
+// tier|rol başına 1 saat memoize — tüm oyuncular paylaşır. Hata/yokluk =
+// null (benchmark tali veri, profili düşürmez).
+// Tier BİLİNMEYEN oyuncu (ladder'ımızda yok — derecesiz, taranmamış bölge ya
+// da yeni hesap) yine de global ortalamayla kıyaslanır: "Global avg" etiketi
+// dürüst, kıyassız radardan iyi.
+func (r *Resolver) dnaBenchmark(ctx context.Context, puuid, mainRole string) *model.FingerprintBenchmark {
+	const minBench = 100 // maç-katılımcı örneklemi — altında ortalama satmayız
+	tier, _ := r.Agg.PlayerTier(ctx, puuid)
+	try := func(t, role string) *model.FingerprintBenchmark {
+		key := "dnabench|" + t + "|" + role
+		v, err := r.memoized(key, time.Hour, func(ctx context.Context) (any, error) {
+			sums, err := r.Agg.DnaBench(ctx, 420, t, role)
+			if err != nil {
+				return nil, err
+			}
+			if sums.N < minBench {
+				return (*model.FingerprintBenchmark)(nil), nil
+			}
+			label := t
+			if label == "" {
+				label = "ALL"
+			}
+			b := &model.FingerprintBenchmark{Tier: label, Role: role, Games: sums.N}
+			for _, a := range insight.AxesFromSums(sums) {
+				b.Axes = append(b.Axes, &model.FingerprintAxis{Key: a.Key, Value: a.Value})
+			}
+			return b, nil
+		})
+		if err != nil {
+			return nil
+		}
+		b, _ := v.(*model.FingerprintBenchmark)
+		return b
+	}
+	if b := try(tier, mainRole); b != nil {
+		return b
+	}
+	if b := try(tier, ""); b != nil {
+		return b
+	}
+	return try("", "")
 }
 
 // matchupPairs is the memoized body of Query.matchupPairs: sitemap'in

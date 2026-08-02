@@ -148,6 +148,20 @@ type Fingerprint {
   """Eksenlerin dayandığı timeline-türevli maç sayısı."""
   games: Int!
   recipes: [FingerprintRecipe!]!
+  """Tier ortalaması (radar benchmark katmanı): oyuncunun tier'ındaki
+  oyuncuların ortalama eksen değerleri — AYNI formülden geçer. Örneklem
+  yetersizse null."""
+  benchmark: FingerprintBenchmark
+}
+"""Radar benchmark katmanı: kıyas kitlesi + ortalama eksenler. role boş
+string ise tüm roller; tier "ALL" ise tüm tier'lar (örneklem daralınca
+kademeli genişletilir — etiket dürüst kalır)."""
+type FingerprintBenchmark {
+  tier: String!
+  role: String!
+  """Ortalamanın dayandığı maç-katılımcı örneklemi."""
+  games: Int!
+  axes: [FingerprintAxis!]!
 }
 type FingerprintAxis { key: String!, value: Int! }
 """Kanıtlı içgörü: A/B kovalarının winrate + örneklemi; kind'a göre şablonlanır."""

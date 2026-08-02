@@ -21,6 +21,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"math"
 	"runtime"
 	"sort"
 	"strconv"
@@ -30,6 +31,8 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo/options"
 
+	"github.com/tursucu/reportgg/backend/internal/enrich"
+	"github.com/tursucu/reportgg/backend/internal/insight"
 	"github.com/tursucu/reportgg/backend/internal/storage"
 )
 
@@ -407,6 +410,13 @@ func (s *Service) foldTimeline(ctx context.Context, tl storage.TimelineDoc, matc
 	season := seasonOf(match.GameEndTs)
 	embed := bson.M{}
 
+	// DNA benchmark sayaçları (tier ortalaması radar katmanı): maç BİR kez
+	// katılır — dnab claim'i fold ile tek seferlik backfill'in yarışını çözer.
+	dnaOK, dnaErr := s.store.ClaimDnaBench(ctx, match.MatchID)
+	if dnaErr != nil {
+		s.errs.Capture(ctx, "aggregate", "dna_claim", dnaErr, map[string]string{"matchId": match.MatchID})
+	}
+
 	// puuid → participantId (frame anahtarları pid string'i).
 	pidOf := make(map[string]int, len(t.Info.Participants))
 	for _, tp := range t.Info.Participants {
@@ -518,10 +528,12 @@ func (s *Service) foldTimeline(ctx context.Context, tl storage.TimelineDoc, matc
 			}
 			perPlayer["sk"] = string(b)
 		}
+		var coreSecV int64
 		if len(kept) > 0 {
 			perPlayer["core"] = kept[0]
 			if ts, ok := firstBuyTs(purchases[pid], kept[0]); ok {
-				perPlayer["coreSec"] = ts / 1000
+				coreSecV = ts / 1000
+				perPlayer["coreSec"] = coreSecV
 			}
 		}
 
@@ -573,6 +585,7 @@ func (s *Service) foldTimeline(ctx context.Context, tl storage.TimelineDoc, matc
 		setNZ("td", teamDefMax[p.TeamID])
 		// Koridor rakibi: karşı takımda aynı teamPosition. Çözülürse gd/xd
 		// farkları frame anlık görüntülerinden.
+		var gd10v int
 		if role != "UNKNOWN" && tlPid > 0 && fr10 != nil {
 			for _, opp := range m.Info.Participants {
 				if opp.TeamID == p.TeamID || opp.TeamPosition != p.TeamPosition {
@@ -583,7 +596,8 @@ func (s *Service) foldTimeline(ctx context.Context, tl storage.TimelineDoc, matc
 				their, okB := fr10[strconv.Itoa(oppPid)]
 				if oppPid > 0 && okA && okB {
 					perPlayer["lok"] = true
-					setNZ("gd10", own.TotalGold-their.TotalGold)
+					gd10v = own.TotalGold - their.TotalGold
+					setNZ("gd10", gd10v)
 					setNZ("xd10", own.Xp-their.Xp)
 					if fr15 != nil {
 						if o15, ok := fr15[strconv.Itoa(tlPid)]; ok {
@@ -595,6 +609,48 @@ func (s *Service) foldTimeline(ctx context.Context, tl storage.TimelineDoc, matc
 					}
 				}
 				break
+			}
+		}
+		// DNA benchmark katkısı: insight.ContribsFor — formül insight'ta
+		// yaşar, burada yalnız sayaçlara akıtılır (dna.* + dna.n payda).
+		if dnaOK {
+			tlf := enrich.TlFeatures{Gd10: gd10v}
+			if ft := feats[pid]; ft != nil {
+				tlf.K1, tlf.D1, tlf.A1 = ft.k[1], ft.d[1], ft.a[1]
+				tlf.Ob1, tlf.Ob2, tlf.Ob3 = ft.ob[1], ft.ob[2], ft.ob[3]
+				tlf.Rk = ft.rk
+			}
+			durMin := math.Max(1, float64(m.Info.GameDuration)/60)
+			cspm := float64(p.TotalMinionsKilled+p.NeutralMinionsKilled) / durMin
+			kp := -1.0
+			if d, ok := match.Derived[p.PUUID]; ok {
+				cspm = d.Cspm
+				if d.Kp != nil {
+					kp = *d.Kp
+				}
+			}
+			c := insight.ContribsFor(&tlf, role, durMin, cspm,
+				float64(p.VisionScore)/durMin, float64(p.Deaths)/durMin, kp, coreSecV)
+			sc := func(v float64) int64 { return int64(math.Round(v * 1000)) }
+			inc(id, "dna.n", 1)
+			inc(id, "dna.ag", sc(c.Agg))
+			inc(id, "dna.ob", sc(c.Obj))
+			inc(id, "dna.di", sc(c.Disc))
+			inc(id, "dna.ec", sc(c.Eco))
+			inc(id, "dna.vi", sc(c.Vis))
+			if c.HasTempo {
+				inc(id, "dna.tp", sc(c.Tempo))
+				inc(id, "dna.tpn", 1)
+			}
+			if c.HasKp {
+				inc(id, "dna.kp", sc(c.Kp))
+				inc(id, "dna.kpn", 1)
+			}
+			if p.Win {
+				inc(id, "dna.w", 1)
+				if durMin < 28 {
+					inc(id, "dna.sw", 1)
+				}
 			}
 		}
 		if len(perPlayer) > 0 && p.PUUID != "" {

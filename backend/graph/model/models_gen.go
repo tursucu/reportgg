@@ -178,11 +178,26 @@ type Fingerprint struct {
 	// Eksenlerin dayandığı timeline-türevli maç sayısı.
 	Games   int                  `json:"games"`
 	Recipes []*FingerprintRecipe `json:"recipes"`
+	// Tier ortalaması (radar benchmark katmanı): oyuncunun tier'ındaki
+	//   oyuncuların ortalama eksen değerleri — AYNI formülden geçer. Örneklem
+	//   yetersizse null.
+	Benchmark *FingerprintBenchmark `json:"benchmark,omitempty"`
 }
 
 type FingerprintAxis struct {
 	Key   string `json:"key"`
 	Value int    `json:"value"`
+}
+
+// Radar benchmark katmanı: kıyas kitlesi + ortalama eksenler. role boş
+// string ise tüm roller; tier "ALL" ise tüm tier'lar (örneklem daralınca
+// kademeli genişletilir — etiket dürüst kalır).
+type FingerprintBenchmark struct {
+	Tier string `json:"tier"`
+	Role string `json:"role"`
+	// Ortalamanın dayandığı maç-katılımcı örneklemi.
+	Games int                `json:"games"`
+	Axes  []*FingerprintAxis `json:"axes"`
 }
 
 // Kanıtlı içgörü: A/B kovalarının winrate + örneklemi; kind'a göre şablonlanır.

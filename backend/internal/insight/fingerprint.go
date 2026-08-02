@@ -55,6 +55,7 @@ type Fingerprint struct {
 	Archetype string // arketip anahtarı (i18n)
 	Games     int    // örneklem (sv2'li maç sayısı eksenler için)
 	Recipes   []Recipe
+	MainRole  string // en çok oynanan rol — benchmark rol filtresi
 }
 
 // matchPayload: ihtiyaç duyulan dilim (enrich deseninin kopyası — paketler
@@ -170,6 +171,103 @@ func scaleFor(role string) roleScale {
 
 func clamp100(v float64) int { return int(math.Round(math.Max(0, math.Min(100, v)))) }
 
+// Contribs: TEK maçın eksenlere düşen katkıları (0-1). Hem oyuncu parmak izi
+// hem tier benchmark sayaçları (fold-time $inc) buradan beslenir — formül
+// iki yerde değil, yalnız burada yaşar.
+type Contribs struct {
+	Agg, Obj, Disc, Eco, Vis float64
+	Tempo                    float64
+	HasTempo                 bool // coreSec biliniyorsa
+	Kp                       float64
+	HasKp                    bool
+}
+
+// ContribsFor: maç başına eksen katkıları. kp yoksa -1 ver.
+func ContribsFor(t *enrich.TlFeatures, role string, durMin, cspm, visPmin, deathPm, kp float64, coreSec int64) Contribs {
+	s := scaleFor(role)
+	c := Contribs{
+		Agg:  math.Min(1, (float64(t.K1)+0.6*float64(t.A1)+0.7*float64(t.Rk))/s.earlyKA),
+		Obj:  math.Min(1, float64(t.Ob1+t.Ob2+t.Ob3)/(s.obj*math.Max(1, durMin/25))),
+		Disc: math.Max(0, 1-0.45*float64(t.D1)) * math.Max(0, 1-deathPm/0.28),
+		Eco:  math.Min(1, 0.5*(cspm/s.cspm)+0.5*math.Max(0, 0.5+float64(t.Gd10)/3000)),
+		Vis:  math.Min(1, visPmin/s.vision),
+	}
+	if coreSec > 0 {
+		// Çekirdek eşyaya erken ulaşmak = tempo (roldeki tipik ~14-17dk bandı).
+		c.Tempo = math.Max(0, math.Min(1, (1150-float64(coreSec-600))/1150*0.9+0.1))
+		c.HasTempo = true
+	}
+	if kp >= 0 {
+		c.Kp = kp
+		c.HasKp = true
+	}
+	return c
+}
+
+// BenchSums: katkı toplamları — oyuncu tarafında compute()'un ara durumu,
+// benchmark tarafında champion_stats'taki dna.* sayaçlarının okunmuş hali.
+type BenchSums struct {
+	N                              int // sv2'li maç (katkı) sayısı
+	Agg, Obj, Disc, Eco, Vis       float64
+	Tempo                          float64
+	TempoN                         int
+	Kp                             float64
+	KpN                            int
+	Wins, ShortWins                int // kısa (<28dk) galibiyet tempo kanıtı
+}
+
+// Add katkıyı toplama işler (win/shortWin çağıranın bilgisi).
+func (s *BenchSums) Add(c Contribs, win bool, durMin float64) {
+	s.N++
+	s.Agg += c.Agg
+	s.Obj += c.Obj
+	s.Disc += c.Disc
+	s.Eco += c.Eco
+	s.Vis += c.Vis
+	if c.HasTempo {
+		s.Tempo += c.Tempo
+		s.TempoN++
+	}
+	if c.HasKp {
+		s.Kp += c.Kp
+		s.KpN++
+	}
+	if win {
+		s.Wins++
+		if durMin < 28 {
+			s.ShortWins++
+		}
+	}
+}
+
+// AxesFromSums: toplamları 0-100 eksen vektörüne çevirir — oyuncu ve
+// benchmark AYNI karışımdan geçer (karşılaştırma dürüstlüğü).
+func AxesFromSums(s BenchSums) []Axis {
+	if s.N == 0 {
+		return nil
+	}
+	fn := float64(s.N)
+	tempoBase := 0.5
+	if s.TempoN > 0 {
+		tempoBase = s.Tempo / float64(s.TempoN)
+	}
+	if s.Wins > 0 {
+		tempoBase = 0.7*tempoBase + 0.3*(float64(s.ShortWins)/float64(s.Wins))
+	}
+	kpBoost := 0.0
+	if s.KpN > 0 {
+		kpBoost = s.Kp / float64(s.KpN) // 0-1
+	}
+	return []Axis{
+		{AxAggression, clamp100((0.75*(s.Agg/fn) + 0.25*kpBoost) * 100)},
+		{AxTempo, clamp100(tempoBase * 100)},
+		{AxObjective, clamp100(s.Obj / fn * 100)},
+		{AxDiscipline, clamp100(s.Disc / fn * 100)},
+		{AxEconomy, clamp100(s.Eco / fn * 100)},
+		{AxVision, clamp100(s.Vis / fn * 100)},
+	}
+}
+
 // compute: eksenler + arketip + reçeteler. rows yeniden→eskiye sıralı gelmeli.
 func compute(rows []perMatch) *Fingerprint {
 	if len(rows) == 0 {
@@ -177,71 +275,52 @@ func compute(rows []perMatch) *Fingerprint {
 	}
 
 	// --- Eksenler (yalnız sv2'li maçlar; timeline türevi olmadan davranış ölçülmez) ---
-	var agg, tempo, obj, disc, eco, vis, kpSum float64
-	var n, kpN, coreN int
+	var sums BenchSums
 	for _, r := range rows {
 		if r.tl == nil {
 			continue
 		}
-		n++
-		s := scaleFor(r.role)
-		t := r.tl
-		agg += math.Min(1, (float64(t.K1)+0.6*float64(t.A1)+0.7*float64(t.Rk))/s.earlyKA)
-		obj += math.Min(1, float64(t.Ob1+t.Ob2+t.Ob3)/(s.obj*math.Max(1, r.durMin/25)))
-		disc += math.Max(0, 1-0.45*float64(t.D1)) * math.Max(0, 1-r.deathPm/0.28)
-		eco += math.Min(1, 0.5*(r.cspm/s.cspm)+0.5*math.Max(0, 0.5+float64(t.Gd10)/3000))
-		vis += math.Min(1, r.visPmin/s.vision)
-		if r.coreSec > 0 {
-			// Çekirdek eşyaya erken ulaşmak = tempo (roldeki tipik ~14-17dk bandı).
-			tempo += math.Max(0, math.Min(1, (1150-float64(r.coreSec-600))/1150*0.9+0.1))
-			coreN++
-		}
-		if r.kp >= 0 {
-			kpSum += r.kp
-			kpN++
-		}
+		sums.Add(ContribsFor(r.tl, r.role, r.durMin, r.cspm, r.visPmin, r.deathPm, r.kp, r.coreSec), false, 0)
 	}
-	if n == 0 {
-		return &Fingerprint{Games: 0, Recipes: computeRecipes(rows)}
+	if sums.N == 0 {
+		return &Fingerprint{Games: 0, Recipes: computeRecipes(rows), MainRole: mainRole(rows)}
 	}
-	fn := float64(n)
-	// Kısa kazanç oranı tempo'ya karışır: erken bitirilen galibiyet tempo kanıtı.
-	shortWins, wins := 0, 0
+	// Kısa kazanç oranı tempo'ya karışır: erken bitirilen galibiyet tempo
+	// kanıtı. Oyuncu tarafında TÜM maçlar sayılır (sv2 şartı yok) — Add'in
+	// win parametresi bu yüzden yukarıda false: burada ayrıca toplanır.
 	for _, r := range rows {
 		if r.win {
-			wins++
+			sums.Wins++
 			if r.durMin < 28 {
-				shortWins++
+				sums.ShortWins++
 			}
 		}
 	}
-	tempoBase := 0.5
-	if coreN > 0 {
-		tempoBase = tempo / float64(coreN)
-	}
-	if wins > 0 {
-		tempoBase = 0.7*tempoBase + 0.3*(float64(shortWins)/float64(wins))
-	}
-	kpBoost := 0.0
-	if kpN > 0 {
-		kpBoost = kpSum / float64(kpN) // 0-1
-	}
 
-	axes := []Axis{
-		{AxAggression, clamp100((0.75*(agg/fn) + 0.25*kpBoost) * 100)},
-		{AxTempo, clamp100(tempoBase * 100)},
-		{AxObjective, clamp100(obj / fn * 100)},
-		{AxDiscipline, clamp100(disc / fn * 100)},
-		{AxEconomy, clamp100(eco / fn * 100)},
-		{AxVision, clamp100(vis / fn * 100)},
-	}
-
+	axes := AxesFromSums(sums)
 	return &Fingerprint{
 		Axes:      axes,
 		Archetype: archetypeOf(axes),
-		Games:     n,
+		Games:     sums.N,
 		Recipes:   computeRecipes(rows),
+		MainRole:  mainRole(rows),
 	}
+}
+
+// mainRole: en çok oynanan rol (benchmark'ın rol filtresi buradan).
+func mainRole(rows []perMatch) string {
+	counts := map[string]int{}
+	best, bestN := "", 0
+	for _, r := range rows {
+		if r.role == "" {
+			continue
+		}
+		counts[r.role]++
+		if counts[r.role] > bestN {
+			best, bestN = r.role, counts[r.role]
+		}
+	}
+	return best
 }
 
 // archetypeOf: en baskın iki eksenden etiket (i18n anahtarı "arch_<a>_<b>",

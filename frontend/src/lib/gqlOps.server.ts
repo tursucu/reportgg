@@ -30,7 +30,8 @@ export const GQL_OPS: Record<string, string> = {
   // Parmak İzi + LP Reçetesi (profil DNA kartı)
   playerFingerprint: `query($g:String!,$t:String!,$r:String!){
     player(gameName:$g,tagLine:$t,region:$r){
-      player{ fingerprint{ games archetype axes{key value} recipes{kind wrA wrB nA nB extra} } }
+      player{ fingerprint{ games archetype axes{key value} recipes{kind wrA wrB nA nB extra}
+        benchmark{ tier role games axes{key value} } } }
     }
   }`,
 

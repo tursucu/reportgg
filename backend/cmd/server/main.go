@@ -90,6 +90,9 @@ func main() {
 	}
 	go agg.Run(ctx)
 	go agg.RunPlayers(ctx) // oyuncu kariyer agregatları (pagg bayrağı)
+	// DNA benchmark backfill: deploy öncesi katlanmış maçların derivedTl
+	// bloklarından dna.* sayaçlarını BİR kez doldurur (agg_meta işaretli).
+	go agg.RunDnaBackfill(ctx)
 	// Timeline hattı: backfiller taze ranked maçlara fetch_timeline kuyruklar,
 	// agregatör inen timeline'ları champion_stats'a katlar (ability order,
 	// item timing, alım-sıralı buildler). TL_INGEST=off ikisini de kapatır.

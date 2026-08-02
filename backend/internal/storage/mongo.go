@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/tursucu/reportgg/backend/internal/enrich"
@@ -928,6 +929,65 @@ func (s *Store) DeleteTimelines(ctx context.Context, matchIDs []string) error {
 	}
 	_, err := s.timelines.DeleteMany(ctx, bson.M{"_id": bson.M{"$in": matchIDs}})
 	return err
+}
+
+// ClaimDnaBench atomically claims a match for the DNA benchmark counters
+// (dna.* on champion_stats). Fold ile tek seferlik backfill aynı maçı
+// yarışabilir — claim kazanan taraf sayaçları işler, kaybeden atlar.
+func (s *Store) ClaimDnaBench(ctx context.Context, matchID string) (bool, error) {
+	res, err := s.matches.UpdateOne(ctx,
+		bson.M{"_id": matchID, "dnab": bson.M{"$ne": true}},
+		bson.M{"$set": bson.M{"dnab": true}})
+	if err != nil {
+		return false, err
+	}
+	return res.ModifiedCount == 1, nil
+}
+
+// EnsureDnaBackfillIndex: backfill taramasının geçici kısmi indeksi — yalnız
+// tla:true dokümanları kapsar; sorgu _id sırasıyla YALNIZ katlanmış maçları
+// okur (indekssiz hali tam koleksiyon taramasıydı — tl_candidates dersi).
+// Anahtar {tla,_id}: tla eşitliği sabit olduğundan ikinci alan _id sırasını
+// verir (SORT_MERGE yok). _id TEK BAŞINA anahtar OLAMAZ — Mongo _id indeks
+// spec'inde partialFilterExpression'ı reddeder (InvalidIndexSpecificationOption).
+// Backfill bitince DropDnaBackfillIndex ile kaldırılır.
+func (s *Store) EnsureDnaBackfillIndex(ctx context.Context) error {
+	_, err := s.matches.Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys: bson.D{{Key: "tla", Value: 1}, {Key: "_id", Value: 1}},
+		Options: options.Index().
+			SetName("dna_backfill_scan").
+			SetPartialFilterExpression(bson.M{"tla": true}),
+	})
+	return err
+}
+
+func (s *Store) DropDnaBackfillIndex(ctx context.Context) error {
+	_, err := s.matches.Indexes().DropOne(ctx, "dna_backfill_scan")
+	if err != nil && strings.Contains(err.Error(), "IndexNotFound") {
+		return nil
+	}
+	return err
+}
+
+// DnaBackfillBatch pages through already-folded (tla:true) matches that have
+// not yet contributed to the DNA benchmark counters. _id sayfalaması: cursor
+// aynı dokümanı iki kez göstermez, arka plan tek seferlik tarama için yeter.
+func (s *Store) DnaBackfillBatch(ctx context.Context, afterID string, limit int64) ([]MatchDoc, error) {
+	filter := bson.M{"tla": true, "dnab": bson.M{"$ne": true}}
+	if afterID != "" {
+		filter["_id"] = bson.M{"$gt": afterID}
+	}
+	cur, err := s.matches.Find(ctx, filter, options.Find().
+		SetSort(bson.D{{Key: "_id", Value: 1}}).SetLimit(limit).
+		SetHint("dna_backfill_scan")) // kısmi indeks: yalnız tla:true okunur
+	if err != nil {
+		return nil, err
+	}
+	var docs []MatchDoc
+	if err := cur.All(ctx, &docs); err != nil {
+		return nil, err
+	}
+	return docs, nil
 }
 
 // MarkTimelineFolded stamps the MATCH docs (persistent) so a timeline that

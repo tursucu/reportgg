@@ -76,6 +76,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
         { loc: `${SITE_URL}/lol/champions`, changefreq: "hourly", priority: 0.9 },
         { loc: `${SITE_URL}/lol/tiers`, changefreq: "daily", priority: 0.8 },
         { loc: `${SITE_URL}/lol/leaderboard`, changefreq: "hourly", priority: 0.6 },
+        { loc: `${SITE_URL}/lol/dna`, changefreq: "monthly", priority: 0.6 },
         { loc: `${SITE_URL}/blog`, changefreq: "weekly", priority: 0.8 },
         ...sortedPosts().map((p) => ({
           loc: `${SITE_URL}/blog/${p.slug}`,

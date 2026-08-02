@@ -183,6 +183,7 @@ type ComplexityRoot struct {
 	Fingerprint struct {
 		Archetype func(childComplexity int) int
 		Axes      func(childComplexity int) int
+		Benchmark func(childComplexity int) int
 		Games     func(childComplexity int) int
 		Recipes   func(childComplexity int) int
 	}
@@ -190,6 +191,13 @@ type ComplexityRoot struct {
 	FingerprintAxis struct {
 		Key   func(childComplexity int) int
 		Value func(childComplexity int) int
+	}
+
+	FingerprintBenchmark struct {
+		Axes  func(childComplexity int) int
+		Games func(childComplexity int) int
+		Role  func(childComplexity int) int
+		Tier  func(childComplexity int) int
 	}
 
 	FingerprintRecipe struct {
@@ -1292,6 +1300,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Fingerprint.Axes(childComplexity), true
+	case "Fingerprint.benchmark":
+		if e.ComplexityRoot.Fingerprint.Benchmark == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Fingerprint.Benchmark(childComplexity), true
 	case "Fingerprint.games":
 		if e.ComplexityRoot.Fingerprint.Games == nil {
 			break
@@ -1317,6 +1331,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.FingerprintAxis.Value(childComplexity), true
+
+	case "FingerprintBenchmark.axes":
+		if e.ComplexityRoot.FingerprintBenchmark.Axes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FingerprintBenchmark.Axes(childComplexity), true
+	case "FingerprintBenchmark.games":
+		if e.ComplexityRoot.FingerprintBenchmark.Games == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FingerprintBenchmark.Games(childComplexity), true
+	case "FingerprintBenchmark.role":
+		if e.ComplexityRoot.FingerprintBenchmark.Role == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FingerprintBenchmark.Role(childComplexity), true
+	case "FingerprintBenchmark.tier":
+		if e.ComplexityRoot.FingerprintBenchmark.Tier == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FingerprintBenchmark.Tier(childComplexity), true
 
 	case "FingerprintRecipe.extra":
 		if e.ComplexityRoot.FingerprintRecipe.Extra == nil {
@@ -3307,6 +3346,8 @@ func (ec *executionContext) childFields_Fingerprint(ctx context.Context, field g
 		return ec.fieldContext_Fingerprint_games(ctx, field)
 	case "recipes":
 		return ec.fieldContext_Fingerprint_recipes(ctx, field)
+	case "benchmark":
+		return ec.fieldContext_Fingerprint_benchmark(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Fingerprint", field.Name)
 }
@@ -3319,6 +3360,20 @@ func (ec *executionContext) childFields_FingerprintAxis(ctx context.Context, fie
 		return ec.fieldContext_FingerprintAxis_value(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type FingerprintAxis", field.Name)
+}
+
+func (ec *executionContext) childFields_FingerprintBenchmark(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "tier":
+		return ec.fieldContext_FingerprintBenchmark_tier(ctx, field)
+	case "role":
+		return ec.fieldContext_FingerprintBenchmark_role(ctx, field)
+	case "games":
+		return ec.fieldContext_FingerprintBenchmark_games(ctx, field)
+	case "axes":
+		return ec.fieldContext_FingerprintBenchmark_axes(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type FingerprintBenchmark", field.Name)
 }
 
 func (ec *executionContext) childFields_FingerprintRecipe(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -7631,6 +7686,38 @@ func (ec *executionContext) fieldContext_Fingerprint_recipes(_ context.Context, 
 	return fc, nil
 }
 
+func (ec *executionContext) _Fingerprint_benchmark(ctx context.Context, field graphql.CollectedField, obj *model.Fingerprint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Fingerprint_benchmark(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Benchmark, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.FingerprintBenchmark) graphql.Marshaler {
+			return ec.marshalOFingerprintBenchmark2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprintBenchmark(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Fingerprint_benchmark(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Fingerprint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_FingerprintBenchmark(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _FingerprintAxis_key(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintAxis) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -7675,6 +7762,107 @@ func (ec *executionContext) _FingerprintAxis_value(ctx context.Context, field gr
 }
 func (ec *executionContext) fieldContext_FingerprintAxis_value(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("FingerprintAxis", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _FingerprintBenchmark_tier(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintBenchmark) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FingerprintBenchmark_tier(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Tier, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FingerprintBenchmark_tier(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FingerprintBenchmark", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _FingerprintBenchmark_role(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintBenchmark) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FingerprintBenchmark_role(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Role, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FingerprintBenchmark_role(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FingerprintBenchmark", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _FingerprintBenchmark_games(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintBenchmark) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FingerprintBenchmark_games(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Games, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FingerprintBenchmark_games(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FingerprintBenchmark", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _FingerprintBenchmark_axes(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintBenchmark) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FingerprintBenchmark_axes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Axes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.FingerprintAxis) graphql.Marshaler {
+			return ec.marshalNFingerprintAxis2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprintAxisᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FingerprintBenchmark_axes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "FingerprintBenchmark",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_FingerprintAxis(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _FingerprintRecipe_kind(ctx context.Context, field graphql.CollectedField, obj *model.FingerprintRecipe) (ret graphql.Marshaler) {
@@ -16419,6 +16607,11 @@ func (ec *executionContext) _Fingerprint(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "benchmark":
+			out.Values[i] = ec._Fingerprint_benchmark(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -16459,6 +16652,59 @@ func (ec *executionContext) _FingerprintAxis(ctx context.Context, sel ast.Select
 			}
 		case "value":
 			out.Values[i] = ec._FingerprintAxis_value(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var fingerprintBenchmarkImplementors = []string{"FingerprintBenchmark"}
+
+func (ec *executionContext) _FingerprintBenchmark(ctx context.Context, sel ast.SelectionSet, obj *model.FingerprintBenchmark) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, fingerprintBenchmarkImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("FingerprintBenchmark")
+		case "tier":
+			out.Values[i] = ec._FingerprintBenchmark_tier(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "role":
+			out.Values[i] = ec._FingerprintBenchmark_role(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "games":
+			out.Values[i] = ec._FingerprintBenchmark_games(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "axes":
+			out.Values[i] = ec._FingerprintBenchmark_axes(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -21246,6 +21492,13 @@ func (ec *executionContext) marshalOFingerprint2ᚖgithubᚗcomᚋtursucuᚋrepo
 		return graphql.Null
 	}
 	return ec._Fingerprint(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOFingerprintBenchmark2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐFingerprintBenchmark(ctx context.Context, sel ast.SelectionSet, v *model.FingerprintBenchmark) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._FingerprintBenchmark(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalOFloat2ᚖfloat64(ctx context.Context, v any) (*float64, error) {

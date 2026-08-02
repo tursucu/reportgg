@@ -522,7 +522,7 @@ export default function ProfileClient({
               />
             )}
             {riotId && (
-              <FingerprintCard name={riotId.name} tag={riotId.tag} platform={platform} L={L} />
+              <FingerprintCard name={riotId.name} tag={riotId.tag} platform={platform} L={L} lang={lang} />
             )}
             <WeekCard matches={all.items} puuid={summoner.puuid} L={L} lang={lang} />
             <PoolCard matches={all.items} puuid={summoner.puuid} L={L} />
