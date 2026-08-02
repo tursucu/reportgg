@@ -488,9 +488,19 @@ OG/twitter + BreadcrumbList JSON-LD; champions/tiers/leaderboard'da canonical.
 rozeti, lastMeta expand + grubu-JSON-kopyala. `lib/adminApi.ts` (:8081 + X-Admin-Token).
 Nav ve AnalyticsBeacon `/admin`'de devre dışı. Console token'ları globals.css'te `--rlc-*`.
 
-## Oturum durumu (2026-08-02 — DNA faz 2 bitti, 29 commit push'landı)
+## Oturum durumu (2026-08-02 — DNA faz 2 CANLIDA, 31 commit push'landı)
 
-**DNA faz 2 (A1) ✅ commit 11cdc00, push'lu — CANLIDA DEĞİL.** Radar artık
+**Deploy 2026-08-02 11:48 (deploy-manual.sh, exit 0).** Canlı doğrulama:
+`/lol/dna` 200 (title/h1/canonical/15 hreflang tam) + `/tr/lol/dna` 200 +
+sitemap common'da; ana sayfa 1.3s, champions 1.8s, leaderboard 0.6s; load
+1.55, disk %64, RAM 1.0G available. Sunucu `.env`'inde `DNA_BACKFILL=off` +
+`WORKERS_PER_REGION=2` doğrulandı; backend log'u anahtarı teyit ediyor.
+**Benchmark canlıda çalışıyor** (euw1 leaderboard profillerinde uçtan uca):
+şu an global katman — `ALL/tüm roller n=1030`. Sayaçlar fold-time yolundan
+akıyor (ölçüm: 5 dakikada 1080→1120 örneklem); tier|rol kovaları 100
+örnekleme ulaştıkça zincir kendiliğinden daralır, ara durumda etiket dürüst.
+
+**DNA faz 2 (A1) ✅ commit 11cdc00.** Radar artık
 kıyaslı: `Fingerprint.benchmark{tier role games axes}` kesikli poligon +
 lejant + odak önerisi olarak çiziliyor; `/lol/dna` tüm formülleri açıklıyor
 (1 h1 + 7 h2 + canonical + 15 hreflang; kartın "nasıl hesaplanıyor?" linki).
