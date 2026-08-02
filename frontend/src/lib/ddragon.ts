@@ -40,6 +40,10 @@ export function setDdPatch(v: string): void {
 // AYNI src'yi üretmeli, aksi halde React uyuşmazlık verir.
 const CDN = process.env.NEXT_PUBLIC_CDN_URL ?? "";
 const ASSET_BASE = CDN || "/dd";
+// Depodaki kendi varlıklarımız (public/ranks, public/classic): CDN varsa
+// oradan, yoksa ana alan adından göreli. /dd ağacı DEĞİL — aynalanan bir
+// üçüncü taraf kaynağı değiller, proxy bu önekleri rewrite etmeden geçirir.
+const STATIC_BASE = CDN || "";
 
 const DD = () => `${ASSET_BASE}/${ddPatch()}`;
 
@@ -59,11 +63,17 @@ export const championIcon = (name: string) => `${DD()}/img/champion/${name}.png`
 export const profileIcon = (id: number) => `${DD()}/img/profileicon/${id}.png`;
 export const itemIcon = (id: number) => `${DD()}/img/item/${id}.png`;
 
-export const rankCrest = (tier: string) =>
-  `/ranks/${tier.toLowerCase()}.png`; // full emblems bundled from the design handoff
+/** Full emblems bundled from the design handoff (public/ranks). */
+export const rankCrest = (tier: string) => `${STATIC_BASE}/ranks/${tier.toLowerCase()}.png`;
 
+// Mini crest'ler DDragon'da yok; Community Dragon'dan aynalanır. Doğrudan
+// raw.communitydragon.org'a gitmek her skorbord satırında üçüncü taraf
+// DNS+TLS el sıkışması demekti — /cdragon ad alanı aynı CDN'den servis eder.
 export const miniCrest = (tier: string) =>
-  `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/${tier.toLowerCase()}.svg`;
+  `${ASSET_BASE}/cdragon/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/${tier.toLowerCase()}.svg`;
+
+/** Depodaki statik varlık yolu (public/ altında) — CDN varsa oradan. */
+export const staticAsset = (path: string) => `${STATIC_BASE}${path}`;
 
 /** Deterministic fallback color behind champion portraits (from the prototype). */
 export function nameColor(name: string): string {

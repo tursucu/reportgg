@@ -511,6 +511,20 @@ type PlayerResult struct {
 	Error  *PlayerError        `json:"error,omitempty"`
 }
 
+// Arama önerisi satırı — profil kartının çizilmesine yetecek kadar alan.
+type PlayerSuggestion struct {
+	Puuid         string `json:"puuid"`
+	GameName      string `json:"gameName"`
+	TagLine       string `json:"tagLine"`
+	Region        string `json:"region"`
+	ProfileIconID int    `json:"profileIconId"`
+	SummonerLevel int    `json:"summonerLevel"`
+	// Solo-queue derecesi; hiç dereceli oynamamışsa null.
+	Tier         *string `json:"tier,omitempty"`
+	Division     *string `json:"division,omitempty"`
+	LeaguePoints *int    `json:"leaguePoints,omitempty"`
+}
+
 type Query struct {
 }
 

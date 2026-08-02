@@ -18,9 +18,18 @@
 
 const UPSTREAM = "https://ddragon.leagueoflegends.com/cdn";
 
+// İkinci kaynak: Community Dragon (DDragon'da olmayan varlıklar — rank
+// mini-crest'leri). Ayrı bir ad alanı altında aynalanır ki tek CDN host'u
+// bütün oyun görsellerini karşılasın; aksi halde her skorbord satırı
+// raw.communitydragon.org'a ayrı bir DNS+TLS el sıkışması açıyordu.
+const UPSTREAM_CD = "https://raw.communitydragon.org";
+const CD_PREFIX = "cdragon/";
+
 // "16.15.1/img/champion/Ahri.png" | "img/perk-images/Styles/....png"
 // | "16.15.1/data/tr_TR/item.json"
 const ALLOWED = /^(\d+\.\d+\.\d+\/)?(img|data)\/[A-Za-z0-9_\-./]+\.(png|jpg|jpeg|json)$/;
+// "cdragon/latest/plugins/.../ranked-mini-crests/gold.svg"
+const ALLOWED_CD = /^cdragon\/[A-Za-z0-9_\-./]+\.(png|jpg|jpeg|svg|webp)$/;
 
 // Yama klasörlü yollar DEĞİŞMEZ (immutable): aynı yama = aynı dosya.
 // Yamasız yollar (splash, perk-images) nadiren değişir — 7 gün.
@@ -68,7 +77,8 @@ export async function GET(
   if (!rel) {
     return xmlError(404, "NoSuchKey", "The specified key does not exist.", "/");
   }
-  if (rel.includes("..") || !ALLOWED.test(rel)) {
+  const isCd = rel.startsWith(CD_PREFIX);
+  if (rel.includes("..") || !(isCd ? ALLOWED_CD.test(rel) : ALLOWED.test(rel))) {
     return xmlError(
       403,
       "AccessDenied",
@@ -77,7 +87,10 @@ export async function GET(
     );
   }
 
-  const upstream = await fetch(`${UPSTREAM}/${rel}`, {
+  const target = isCd
+    ? `${UPSTREAM_CD}/${rel.slice(CD_PREFIX.length)}`
+    : `${UPSTREAM}/${rel}`;
+  const upstream = await fetch(target, {
     // Next fetch önbelleği: aynı varlık origin'de bir kez indirilir.
     cache: "force-cache",
   });

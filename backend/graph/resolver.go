@@ -1274,6 +1274,36 @@ func (r *Resolver) leaderboard(ctx context.Context, region, queue string, limit 
 	return out, nil
 }
 
+// searchPlayers powers the type-ahead. İstek yolunda Riot çağrısı yok, cache
+// yok: nameLc önek indeksinden okur (aday tavanı storage tarafında).
+func (r *Resolver) searchPlayers(ctx context.Context, query, region string, limit int) ([]*model.PlayerSuggestion, error) {
+	platform := ""
+	if region != "" && !strings.EqualFold(region, "GLOBAL") {
+		platform = normalizeRegion(region)
+	}
+	rows, err := r.Svc.SearchPlayers(ctx, query, platform, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*model.PlayerSuggestion, 0, len(rows))
+	for _, p := range rows {
+		s := &model.PlayerSuggestion{
+			Puuid: p.PUUID, GameName: p.GameName, TagLine: p.TagLine,
+			Region: p.Region, ProfileIconID: p.ProfileIconID, SummonerLevel: p.SummonerLevel,
+		}
+		for _, e := range p.LeagueEntries {
+			if e.QueueType != "RANKED_SOLO_5x5" {
+				continue
+			}
+			tier, div, lp := e.Tier, e.Rank, e.LeaguePoints
+			s.Tier, s.Division, s.LeaguePoints = &tier, &div, &lp
+			break
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}
+
 // toModelLpChange projects an embedded LP attribution result.
 func toModelLpChange(lc *storage.LpChange) *model.LpChange {
 	if lc == nil {

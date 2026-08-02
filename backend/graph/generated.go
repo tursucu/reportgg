@@ -467,6 +467,18 @@ type ComplexityRoot struct {
 		Player func(childComplexity int) int
 	}
 
+	PlayerSuggestion struct {
+		Division      func(childComplexity int) int
+		GameName      func(childComplexity int) int
+		LeaguePoints  func(childComplexity int) int
+		ProfileIconID func(childComplexity int) int
+		Puuid         func(childComplexity int) int
+		Region        func(childComplexity int) int
+		SummonerLevel func(childComplexity int) int
+		TagLine       func(childComplexity int) int
+		Tier          func(childComplexity int) int
+	}
+
 	Query struct {
 		AdSlots             func(childComplexity int, keys []string) int
 		Admin               func(childComplexity int) int
@@ -484,6 +496,7 @@ type ComplexityRoot struct {
 		Patches             func(childComplexity int) int
 		Player              func(childComplexity int, gameName string, tagLine string, region string) int
 		PlayerChampionBuild func(childComplexity int, puuid string, champion string, queue int) int
+		SearchPlayers       func(childComplexity int, query string, region *string, limit int) int
 		Summoner            func(childComplexity int, gameName string, tagLine string, region string) int
 	}
 
@@ -628,6 +641,7 @@ type QueryResolver interface {
 	MatchupPairs(ctx context.Context, queue int, minGames int, perChamp int) ([]*model.MatchupPair, error)
 	AdSlots(ctx context.Context, keys []string) ([]*model.AdSlot, error)
 	ChampionLeaderboard(ctx context.Context, champion string, queue int, role *string, limit int) ([]*model.ChampionPlayer, error)
+	SearchPlayers(ctx context.Context, query string, region *string, limit int) ([]*model.PlayerSuggestion, error)
 	BlogPosts(ctx context.Context) ([]*model.BlogPost, error)
 	BlogPost(ctx context.Context, slug string) (*model.BlogPost, error)
 	Admin(ctx context.Context) (*custom.AdminModel, error)
@@ -2602,6 +2616,61 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.PlayerResult.Player(childComplexity), true
 
+	case "PlayerSuggestion.division":
+		if e.ComplexityRoot.PlayerSuggestion.Division == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PlayerSuggestion.Division(childComplexity), true
+	case "PlayerSuggestion.gameName":
+		if e.ComplexityRoot.PlayerSuggestion.GameName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PlayerSuggestion.GameName(childComplexity), true
+	case "PlayerSuggestion.leaguePoints":
+		if e.ComplexityRoot.PlayerSuggestion.LeaguePoints == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PlayerSuggestion.LeaguePoints(childComplexity), true
+	case "PlayerSuggestion.profileIconId":
+		if e.ComplexityRoot.PlayerSuggestion.ProfileIconID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PlayerSuggestion.ProfileIconID(childComplexity), true
+	case "PlayerSuggestion.puuid":
+		if e.ComplexityRoot.PlayerSuggestion.Puuid == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PlayerSuggestion.Puuid(childComplexity), true
+	case "PlayerSuggestion.region":
+		if e.ComplexityRoot.PlayerSuggestion.Region == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PlayerSuggestion.Region(childComplexity), true
+	case "PlayerSuggestion.summonerLevel":
+		if e.ComplexityRoot.PlayerSuggestion.SummonerLevel == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PlayerSuggestion.SummonerLevel(childComplexity), true
+	case "PlayerSuggestion.tagLine":
+		if e.ComplexityRoot.PlayerSuggestion.TagLine == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PlayerSuggestion.TagLine(childComplexity), true
+	case "PlayerSuggestion.tier":
+		if e.ComplexityRoot.PlayerSuggestion.Tier == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PlayerSuggestion.Tier(childComplexity), true
+
 	case "Query.adSlots":
 		if e.ComplexityRoot.Query.AdSlots == nil {
 			break
@@ -2764,6 +2833,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.PlayerChampionBuild(childComplexity, args["puuid"].(string), args["champion"].(string), args["queue"].(int)), true
+	case "Query.searchPlayers":
+		if e.ComplexityRoot.Query.SearchPlayers == nil {
+			break
+		}
+
+		args, err := ec.field_Query_searchPlayers_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.SearchPlayers(childComplexity, args["query"].(string), args["region"].(*string), args["limit"].(int)), true
 	case "Query.summoner":
 		if e.ComplexityRoot.Query.Summoner == nil {
 			break
@@ -4068,6 +4148,30 @@ func (ec *executionContext) childFields_PlayerResult(ctx context.Context, field 
 	return nil, fmt.Errorf("no field named %q was found under type PlayerResult", field.Name)
 }
 
+func (ec *executionContext) childFields_PlayerSuggestion(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "puuid":
+		return ec.fieldContext_PlayerSuggestion_puuid(ctx, field)
+	case "gameName":
+		return ec.fieldContext_PlayerSuggestion_gameName(ctx, field)
+	case "tagLine":
+		return ec.fieldContext_PlayerSuggestion_tagLine(ctx, field)
+	case "region":
+		return ec.fieldContext_PlayerSuggestion_region(ctx, field)
+	case "profileIconId":
+		return ec.fieldContext_PlayerSuggestion_profileIconId(ctx, field)
+	case "summonerLevel":
+		return ec.fieldContext_PlayerSuggestion_summonerLevel(ctx, field)
+	case "tier":
+		return ec.fieldContext_PlayerSuggestion_tier(ctx, field)
+	case "division":
+		return ec.fieldContext_PlayerSuggestion_division(ctx, field)
+	case "leaguePoints":
+		return ec.fieldContext_PlayerSuggestion_leaguePoints(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type PlayerSuggestion", field.Name)
+}
+
 func (ec *executionContext) childFields_QueueStats(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "pending":
@@ -5075,6 +5179,36 @@ func (ec *executionContext) field_Query_player_args(ctx context.Context, rawArgs
 		return nil, err
 	}
 	args["region"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_searchPlayers_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "query",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["query"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "region",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["region"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg2
 	return args, nil
 }
 
@@ -12883,6 +13017,213 @@ func (ec *executionContext) fieldContext_PlayerResult_error(_ context.Context, f
 	return fc, nil
 }
 
+func (ec *executionContext) _PlayerSuggestion_puuid(ctx context.Context, field graphql.CollectedField, obj *model.PlayerSuggestion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PlayerSuggestion_puuid(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Puuid, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PlayerSuggestion_puuid(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PlayerSuggestion", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _PlayerSuggestion_gameName(ctx context.Context, field graphql.CollectedField, obj *model.PlayerSuggestion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PlayerSuggestion_gameName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.GameName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PlayerSuggestion_gameName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PlayerSuggestion", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _PlayerSuggestion_tagLine(ctx context.Context, field graphql.CollectedField, obj *model.PlayerSuggestion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PlayerSuggestion_tagLine(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TagLine, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PlayerSuggestion_tagLine(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PlayerSuggestion", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _PlayerSuggestion_region(ctx context.Context, field graphql.CollectedField, obj *model.PlayerSuggestion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PlayerSuggestion_region(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Region, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PlayerSuggestion_region(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PlayerSuggestion", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _PlayerSuggestion_profileIconId(ctx context.Context, field graphql.CollectedField, obj *model.PlayerSuggestion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PlayerSuggestion_profileIconId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ProfileIconID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PlayerSuggestion_profileIconId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PlayerSuggestion", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _PlayerSuggestion_summonerLevel(ctx context.Context, field graphql.CollectedField, obj *model.PlayerSuggestion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PlayerSuggestion_summonerLevel(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SummonerLevel, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PlayerSuggestion_summonerLevel(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PlayerSuggestion", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _PlayerSuggestion_tier(ctx context.Context, field graphql.CollectedField, obj *model.PlayerSuggestion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PlayerSuggestion_tier(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Tier, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PlayerSuggestion_tier(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PlayerSuggestion", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _PlayerSuggestion_division(ctx context.Context, field graphql.CollectedField, obj *model.PlayerSuggestion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PlayerSuggestion_division(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Division, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PlayerSuggestion_division(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PlayerSuggestion", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _PlayerSuggestion_leaguePoints(ctx context.Context, field graphql.CollectedField, obj *model.PlayerSuggestion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PlayerSuggestion_leaguePoints(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LeaguePoints, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PlayerSuggestion_leaguePoints(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PlayerSuggestion", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
 func (ec *executionContext) _Query_player(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -13208,6 +13549,50 @@ func (ec *executionContext) fieldContext_Query_championLeaderboard(ctx context.C
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Query_championLeaderboard_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_searchPlayers(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_searchPlayers(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().SearchPlayers(ctx, fc.Args["query"].(string), fc.Args["region"].(*string), fc.Args["limit"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.PlayerSuggestion) graphql.Marshaler {
+			return ec.marshalNPlayerSuggestion2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐPlayerSuggestionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_searchPlayers(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PlayerSuggestion(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_searchPlayers_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -19825,6 +20210,84 @@ func (ec *executionContext) _PlayerResult(ctx context.Context, sel ast.Selection
 	return out
 }
 
+var playerSuggestionImplementors = []string{"PlayerSuggestion"}
+
+func (ec *executionContext) _PlayerSuggestion(ctx context.Context, sel ast.SelectionSet, obj *model.PlayerSuggestion) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, playerSuggestionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("PlayerSuggestion")
+		case "puuid":
+			out.Values[i] = ec._PlayerSuggestion_puuid(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "gameName":
+			out.Values[i] = ec._PlayerSuggestion_gameName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "tagLine":
+			out.Values[i] = ec._PlayerSuggestion_tagLine(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "region":
+			out.Values[i] = ec._PlayerSuggestion_region(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "profileIconId":
+			out.Values[i] = ec._PlayerSuggestion_profileIconId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "summonerLevel":
+			out.Values[i] = ec._PlayerSuggestion_summonerLevel(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "tier":
+			out.Values[i] = ec._PlayerSuggestion_tier(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "division":
+			out.Values[i] = ec._PlayerSuggestion_division(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "leaguePoints":
+			out.Values[i] = ec._PlayerSuggestion_leaguePoints(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var queryImplementors = []string{"Query"}
 
 func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) graphql.Marshaler {
@@ -20009,6 +20472,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_championLeaderboard(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "searchPlayers":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_searchPlayers(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -22211,6 +22696,32 @@ func (ec *executionContext) marshalNPlayerResult2ᚖgithubᚗcomᚋtursucuᚋrep
 		return graphql.Null
 	}
 	return ec._PlayerResult(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNPlayerSuggestion2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐPlayerSuggestionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.PlayerSuggestion) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNPlayerSuggestion2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐPlayerSuggestion(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNPlayerSuggestion2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐPlayerSuggestion(ctx context.Context, sel ast.SelectionSet, v *model.PlayerSuggestion) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._PlayerSuggestion(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNQueueStats2githubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐQueueStats(ctx context.Context, sel ast.SelectionSet, v model.QueueStats) graphql.Marshaler {

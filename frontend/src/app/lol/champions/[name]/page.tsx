@@ -17,6 +17,15 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { name } = await params;
   const champId = decodeURIComponent(name);
+
+  // Olmayan şampiyon ("Zzzzzz"): sayfa /lol/champions'a yönlendirir ama Next 16
+  // metadata'yı STREAM ettiğinden yanıt 200 başlar — head zaten gitmiştir.
+  // O yüzden burada noindex + nötr başlık veriyoruz: aksi halde uydurma her URL
+  // "Zzzzzz Build, Runes & Counters" başlığıyla indekslenebilir bir yumuşak-404
+  // olurdu (championIds listesi cache'li, ek istek yok).
+  if (!(await canonicalChampion(name))) {
+    return { title: "404 · report.gg", robots: { index: false, follow: true } };
+  }
   const display = championDisplayName(champId);
 
   // fetchDetail React cache()'li: sayfa render'ıyla aynı veriyi paylaşır —

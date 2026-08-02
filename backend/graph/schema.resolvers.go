@@ -495,6 +495,11 @@ func (r *queryResolver) ChampionLeaderboard(ctx context.Context, champion string
 	return r.championLeaderboard(ctx, champion, queue, deref(role), limit)
 }
 
+// SearchPlayers is the resolver for the searchPlayers field.
+func (r *queryResolver) SearchPlayers(ctx context.Context, query string, region *string, limit int) ([]*model.PlayerSuggestion, error) {
+	return r.searchPlayers(ctx, query, deref(region), limit)
+}
+
 // BlogPosts is the resolver for the blogPosts field.
 func (r *queryResolver) BlogPosts(ctx context.Context) ([]*model.BlogPost, error) {
 	return r.blogList(ctx, true) // kamu yolu: yalnız yayımlananlar

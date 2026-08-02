@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 
@@ -45,7 +46,17 @@ type Player struct {
 	// IdentityAt: gameName/tagLine'ın Riot'tan en son doğrulandığı an. Riot ID'ler
 	// el değiştirebilir — crawler 7 günden eski kimlikleri yeniden çözdürür.
 	IdentityAt time.Time `bson:"identityAt,omitempty" json:"-"`
+	// NameLc: gameName'in aramaya uygun küçük harfli hali. Anlık arama (yazarken
+	// öneri) bu alan üzerinde ARALIK sorgusu yapar — regex DEĞİL: "^abc" tarzı
+	// harf-duyarsız regex indeksi kullanamaz, aralık ([q, q+￿)) kullanır.
+	NameLc string `bson:"nameLc,omitempty" json:"-"`
 }
+
+// NormName is the single normalization used for both writing nameLc and
+// querying it. Go'nun strings.ToLower'ı unicode-farkında; Mongo'nun $toLower'ı
+// yalnız ASCII için tanımlı — bu yüzden backfill de Mongo pipeline'ıyla DEĞİL
+// bu fonksiyonla yapılır (aksi halde Kiril/Türkçe adlar iki yazımla kalırdı).
+func NormName(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 
 // LeagueEntry mirrors League-V4 ranked entries.
 type LeagueEntry struct {
@@ -264,6 +275,17 @@ func NewStore(ctx context.Context, uri, db string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Anlık arama: nameLc üzerinde önek ARALIĞI + region bölge filtresi indeks
+	// içinde çözülür (belge okumadan). Kısmi indeks — kimliği çözülmemiş
+	// oyuncularda nameLc yok, indeks yalnız aranabilir satırları taşır.
+	_, err = s.players.Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys: bson.D{{Key: "nameLc", Value: 1}, {Key: "region", Value: 1}, {Key: "tagLine", Value: 1}},
+		Options: options.Index().SetName("player_search").
+			SetPartialFilterExpression(bson.M{"nameLc": bson.M{"$exists": true}}),
+	})
+	if err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -274,6 +296,7 @@ func (s *Store) Close(ctx context.Context) error { return s.client.Disconnect(ct
 func (s *Store) UpsertPlayer(ctx context.Context, p *Player) error {
 	p.UpdatedAt = time.Now()
 	p.IdentityAt = p.UpdatedAt // isim Riot Account-V1'den taze geldi
+	p.NameLc = NormName(p.GameName)
 	_, err := s.players.ReplaceOne(ctx,
 		bson.M{"_id": p.PUUID}, p, options.Replace().SetUpsert(true))
 	return err
@@ -290,7 +313,10 @@ func (s *Store) ClearStaleNames(ctx context.Context, puuid, gameName, tagLine, r
 			"_id":      bson.M{"$ne": puuid},
 			"gameName": gameName, "tagLine": tagLine, "region": region,
 		},
-		bson.M{"$set": bson.M{"gameName": "", "tagLine": "", "identityAt": time.Time{}}},
+		bson.M{
+			"$set":   bson.M{"gameName": "", "tagLine": "", "identityAt": time.Time{}},
+			"$unset": bson.M{"nameLc": ""}, // aramada da görünmesin
+		},
 		options.Update().SetCollation(&options.Collation{Locale: "en", Strength: 2}))
 	return err
 }
@@ -301,10 +327,142 @@ func (s *Store) ClearStaleNames(ctx context.Context, puuid, gameName, tagLine, r
 // profile visit still counts as stale and triggers a full refresh.
 func (s *Store) UpsertPlayerIdentity(ctx context.Context, puuid, gameName, tagLine, platform string) error {
 	_, err := s.players.UpdateByID(ctx, puuid, bson.M{
-		"$set":         bson.M{"gameName": gameName, "tagLine": tagLine, "identityAt": time.Now()},
+		"$set": bson.M{
+			"gameName": gameName, "tagLine": tagLine,
+			"nameLc": NormName(gameName), "identityAt": time.Now(),
+		},
 		"$setOnInsert": bson.M{"region": platform, "updatedAt": time.Time{}},
 	}, options.Update().SetUpsert(true))
 	return err
+}
+
+// SearchPlayers powers the type-ahead: prefix match on nameLc, optionally
+// scoped to one platform. Sıralama neden Go tarafında: indeks aralık taraması
+// alfabetik döner ("faker" araması FakerFan1 gibi satırlarla dolar), Mongo
+// tarafında popülerliğe göre sıralamak tüm eşleşmeleri belleğe alırdı. Bunun
+// yerine indeksten ucuz bir aday kümesi alınır, skorlama burada yapılır.
+func (s *Store) SearchPlayers(ctx context.Context, query, platform string, limit int) ([]Player, error) {
+	q := NormName(query)
+	if q == "" {
+		return nil, nil
+	}
+	if limit <= 0 || limit > 20 {
+		limit = 10
+	}
+	filter := bson.M{"nameLc": bson.M{"$gte": q, "$lt": q + "￿"}}
+	if platform != "" {
+		filter["region"] = platform
+	}
+	// Aday tavanı: yaygın öneklerde ("a") tüm koleksiyonu değil ilk 200 indeks
+	// girdisini okuruz. Alfabetik olarak yakın adlar zaten en alakalı olanlar.
+	const candidates = 200
+	cur, err := s.players.Find(ctx, filter, options.Find().
+		SetLimit(candidates).
+		SetProjection(bson.M{
+			"gameName": 1, "tagLine": 1, "region": 1, "nameLc": 1,
+			"profileIconId": 1, "summonerLevel": 1, "leagueEntries": 1,
+		}))
+	if err != nil {
+		return nil, err
+	}
+	var rows []Player
+	if err := cur.All(ctx, &rows); err != nil {
+		return nil, err
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		return searchScore(&rows[i], q) > searchScore(&rows[j], q)
+	})
+	if len(rows) > limit {
+		rows = rows[:limit]
+	}
+	return rows, nil
+}
+
+// searchScore ranks a candidate: tam eşleşme her zaman önde, sonra solo-queue
+// derecesi (aranan isim genelde ünlü/yüksek dereceli oyuncudur), en sonda hesap
+// seviyesi (dereceli oynamayanlar arasında gerçek hesabı öne çıkarır).
+func searchScore(p *Player, q string) int {
+	score := 0
+	if p.NameLc == q {
+		score += 1_000_000
+	}
+	for _, e := range p.LeagueEntries {
+		if e.QueueType != "RANKED_SOLO_5x5" {
+			continue
+		}
+		score += (tierOrder[e.Tier]+1)*1000 + e.LeaguePoints
+	}
+	return score + p.SummonerLevel
+}
+
+// searchNamesMigration marks the one-time nameLc fill (migrations koleksiyonu).
+const searchNamesMigration = "search-namelc-v1"
+
+// MigrateSearchNames fills nameLc on rows written before the search index
+// existed, once per deployment history. Arka planda çağrılır: $exists:false
+// indeks kullanamaz, tek tam tarama gerekir (134k oyuncuda saniyeler).
+func (s *Store) MigrateSearchNames(ctx context.Context) (int, error) {
+	migr := s.db.Collection("migrations")
+	if n, _ := migr.CountDocuments(ctx, bson.M{"_id": searchNamesMigration}, options.Count().SetLimit(1)); n > 0 {
+		return 0, nil
+	}
+	done, err := s.backfillNameLc(ctx)
+	if err != nil {
+		return done, err
+	}
+	_, err = migr.UpdateOne(ctx, bson.M{"_id": searchNamesMigration},
+		bson.M{"$set": bson.M{"at": time.Now(), "rows": done}}, options.Update().SetUpsert(true))
+	return done, err
+}
+
+// backfillNameLc: Mongo pipeline'ıyla ($toLower) YAPILMAZ — o yalnız ASCII için
+// tanımlı, yazma yolundaki Go normalizasyonuyla ayrışırdı (Kiril/Türkçe adlar
+// iki ayrı yazımla kalır, arama tutmaz).
+func (s *Store) backfillNameLc(ctx context.Context) (int, error) {
+	cur, err := s.players.Find(ctx, bson.M{
+		"gameName": bson.M{"$ne": ""},
+		"nameLc":   bson.M{"$exists": false},
+	}, options.Find().SetProjection(bson.M{"gameName": 1}).SetBatchSize(1000))
+	if err != nil {
+		return 0, err
+	}
+	defer cur.Close(ctx)
+
+	var ops []mongo.WriteModel
+	done := 0
+	flush := func() error {
+		if len(ops) == 0 {
+			return nil
+		}
+		if _, err := s.players.BulkWrite(ctx, ops, options.BulkWrite().SetOrdered(false)); err != nil {
+			return err
+		}
+		done += len(ops)
+		ops = ops[:0]
+		return nil
+	}
+	for cur.Next(ctx) {
+		var p Player
+		if err := cur.Decode(&p); err != nil {
+			continue
+		}
+		lc := NormName(p.GameName)
+		if lc == "" {
+			continue
+		}
+		ops = append(ops, mongo.NewUpdateOneModel().
+			SetFilter(bson.M{"_id": p.PUUID}).
+			SetUpdate(bson.M{"$set": bson.M{"nameLc": lc}}))
+		if len(ops) >= 1000 {
+			if err := flush(); err != nil {
+				return done, err
+			}
+		}
+	}
+	if err := flush(); err != nil {
+		return done, err
+	}
+	return done, cur.Err()
 }
 
 func (s *Store) PlayerByPUUID(ctx context.Context, puuid string) (*Player, error) {

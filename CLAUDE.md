@@ -509,6 +509,18 @@ DNS+TLS el sıkışması yok, önbellek başlıkları bizde (yama klasörlü yol
   `NoSuchKey` 404 (CloudFront eksik dosyada 403 döner), gerçek arıza → 502.
 - **AÇIK RÖLE DEĞİL:** yalnız `(<yama>/)?(img|data)/...(png|jpg|json)` deseni
   geçer; `..`, farklı uzantı ve rastgele yol reddedilir (canlıda testlendi).
+- **İki ek varlık sınıfı (2026-08-02, kullanıcı bulgusu "bazı resimler hâlâ
+  CDN'den gelmiyor"):**
+  - `/cdragon/...` → **Community Dragon aynası** (rank mini-crest'leri
+    DDragon'da YOK; `miniCrest` doğrudan raw.communitydragon.org'a gidiyordu =
+    her skorbord satırında üçüncü taraf DNS+TLS). Ayrı allowlist
+    (`png|jpg|svg|webp`), aynı XML hata sözleşmesi.
+  - `/ranks/*`, `/classic/*` → **kendi depo varlıklarımız** (public/ altında,
+    ~10MB). CDN host'unda `/dd` ağacına rewrite EDİLMEZ, proxy geçirir
+    (`LOCAL_CDN_PREFIXES`); başlıkları `next.config.ts` headers()'ta
+    immutable (öncesi: Next default 4 saat → edge 4 saatte bir origin'e
+    dönüyordu). URL'leri `ddragon.ts`'teki `staticAsset()`/`STATIC_BASE`
+    üretir — CDN yokken göreli, varken cdn.report.gg.
 - **Hidrasyon notu:** taban `NEXT_PUBLIC_CDN_URL` build-arg'ı (deploy-manual.sh
   `CDN_URL=https://cdn.report.gg`); env yoksa GÖRELİ `/dd` kullanılır — her iki
   halde sunucu ve istemci AYNI src'yi üretir. Veri (JSON) fetch'lerinde
@@ -529,6 +541,40 @@ cache-hit trafiği ölçülmüyor (GB başı ücret yok). **Cloudflare Images ü
 ($5/100k saklama + $1/100k teslim) — gerekmiyor, dönüştürme istemiyoruz.
 **R2** (10GB ücretsiz, $0 egress) da gerekmiyor: sunucuda yer var, ek servis
 bağlamaya değmez. Görsel maliyeti bugün $0.
+
+## Anlık arama + 404 sayfası (2026-08-02, kullanıcı isteği)
+
+**Sunucu-taraflı oyuncu araması:** `players.nameLc` (küçük harfli gameName) +
+kısmi indeks `player_search` {nameLc, region, tagLine}. Sorgu REGEX DEĞİL
+**aralık** (`nameLc ≥ q`, `< q+￿`) — harf-duyarsız regex indeks kullanamaz,
+aralık kullanır (explain: 1 doc, 0ms). Aday tavanı 200, sıralama Go tarafında
+(`searchScore`: tam eşleşme ≫ solo-queue derecesi ≫ hesap seviyesi — "hide"
+araması Grandmaster "Hide on bush"u öne alır). GraphQL `searchPlayers(query,
+region, limit)` → `PlayerSuggestion`. **Riot'a istek YOK** (tuş başına çağrı
+bütçeyi yakardı); bilinmeyen oyuncu için Ad#Tag ile profil sayfasına gidilir,
+kimlik orada çözülür.
+- **nameLc backfill:** `MigrateSearchNames` (migrations işareti
+  `search-namelc-v1`), main.go'da arka planda. Mongo `$toLower` pipeline'ı
+  KULLANILMAZ — yalnız ASCII için tanımlı, Go'nun `strings.ToLower`'ıyla
+  ayrışırdı (Kiril/Türkçe adlar iki yazımda kalır). Yazma yolları:
+  UpsertPlayer, UpsertPlayerIdentity; `ClearStaleNames` alanı `$unset`'ler.
+- **Frontend:** mantık `lib/useSmartSearch.ts` (şampiyonlar İSTEMCİDE DDragon
+  champion.json'dan, sihirdarlar sunucudan 180ms debounce + sıra numarasıyla —
+  geç dönen eski yanıt yenisini ezmez). Sunum `components/SmartSearch.tsx`
+  (`variant: hero | nav`) + paylaşılan `SuggestionList`. Üç yüzey aynı
+  mantığı kullanır: **404 sayfası**, **nav kutusu** (eskiden yalnız şampiyon
+  öneriyordu), **ana sayfa hero'su** (yazarken sonuç, boşken geçmiş/favoriler).
+  Klavye: ↑/↓ + Enter; seçili satır sorguya bağlı türetilir (efektle
+  sıfırlama = zincirleme render, React derleyici lint'i yakalıyor).
+- **404 (`app/not-found.tsx`):** h1 + açıklama + ortada arama kutusu +
+  ana sayfa/şampiyonlar/tier kısayolları, noindex, 14 dilde (`nf*` anahtarları
+  en+tr; diğerleri EN'e düşer). Eşleşmeyen rotalarda VE `notFound()` çağıran
+  sayfalarda çizilir.
+- **Yumuşak-404 düzeltmesi:** olmayan şampiyon URL'i ("Zzzzzz") 200 +
+  `index, follow` + "Zzzzzz Build, Runes & Counters" başlığıyla dönüyordu
+  (Next 16 metadata'yı STREAM ettiğinden sayfadaki `redirect()` head'i
+  değiştiremiyor). generateMetadata artık kanonik id çözülmezse noindex +
+  "404 · report.gg" döner. Aynı desen vs sayfalarında zaten uygulanıyordu.
 
 ## Oturum durumu (2026-08-02, 2. tur — 4 kullanıcı isteği; CANLIDA DEĞİL)
 

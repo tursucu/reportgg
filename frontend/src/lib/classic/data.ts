@@ -1,5 +1,6 @@
 import { readFileSync } from "fs";
 import { join } from "path";
+import { staticAsset } from "@/lib/ddragon";
 
 // 3.6.15 verisi (public/classic/data — scripts/classic-fetch.mjs indirir).
 // Rehberler eşya/rün'e İSİMLE referans verir; burada ikon dosyasına çözülür.
@@ -14,7 +15,9 @@ function load(file: string, iconDir: string): Entry[] {
   return Object.entries(raw.data).map(([id, d]) => ({
     id,
     name: d.name,
-    icon: iconDir === "rune" ? `/classic/rune/${d.image?.full}` : `/classic/${iconDir}/${id}.png`,
+    icon: staticAsset(
+      iconDir === "rune" ? `/classic/rune/${d.image?.full}` : `/classic/${iconDir}/${id}.png`,
+    ),
   }));
 }
 
@@ -38,4 +41,4 @@ export function runeByName(name: string): Entry | null {
   return runes!.find((i) => i.name.toLowerCase() === q) ?? runes!.find((i) => i.name.toLowerCase().includes(q)) ?? null;
 }
 
-export const classicChampIcon = (champ: string) => `/classic/champion/${champ}.png`;
+export const classicChampIcon = (champ: string) => staticAsset(`/classic/champion/${champ}.png`);

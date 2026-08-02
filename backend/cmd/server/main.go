@@ -84,6 +84,20 @@ func main() {
 		log.Fatalf("migrate flags: %v", err)
 	}
 
+	// Anlık arama alanı (nameLc): eski oyuncu satırlarını BİR kez doldurur.
+	// Arka planda — açılışı bloklamaz, eksik satırlar dolana dek yalnız o
+	// oyuncular öneri listesinde çıkmaz (yeni/yenilenen satırlar zaten dolu).
+	go func() {
+		n, err := store.MigrateSearchNames(ctx)
+		if err != nil {
+			log.Printf("search: nameLc backfill: %v", err)
+			return
+		}
+		if n > 0 {
+			log.Printf("search: nameLc backfill tamam (%d oyuncu)", n)
+		}
+	}()
+
 	// Champion aggregate engine: folds new matches into champion_stats.
 	agg, err := aggregate.New(ctx, store, errs)
 	if err != nil {

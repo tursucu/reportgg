@@ -598,6 +598,15 @@ type Query {
   champions/<ad> sayfasını besler."""
   championLeaderboard(champion: String!, queue: Int! = 420, role: String, limit: Int! = 100): [ChampionPlayer!]!
 
+  """
+  Anlık oyuncu araması (yazarken öneri): gameName önekiyle eşleşen, kimliği
+  çözülmüş oyuncular. region boşsa tüm platformlar. Sıralama: tam eşleşme,
+  sonra solo-queue derecesi, sonra hesap seviyesi. Riot'a İSTEK ATMAZ —
+  yalnız kendi topladığımız oyuncular döner (bilinmeyen isim boş liste;
+  frontend yine de Ad#Tag ile profil sayfasına gidebilir, orada çözülür).
+  """
+  searchPlayers(query: String!, region: String, limit: Int! = 8): [PlayerSuggestion!]!
+
   """Yayımlanmış blog yazıları (yeniden eskiye). Panelden yazılan içerik;
   frontend'deki statik yazılarla slug bazında birleştirilir."""
   blogPosts: [BlogPost!]!
@@ -637,6 +646,20 @@ type Query {
   bilinenler için dolu — ladder puuid bazlıdır.
   """
   leaderboard(region: String!, queue: String! = "RANKED_SOLO_5x5", limit: Int! = 100): [LeaderboardRow!]!
+}
+
+"""Arama önerisi satırı — profil kartının çizilmesine yetecek kadar alan."""
+type PlayerSuggestion {
+  puuid: String!
+  gameName: String!
+  tagLine: String!
+  region: String!          # platform id (euw1, kr...)
+  profileIconId: Int!
+  summonerLevel: Int!
+  """Solo-queue derecesi; hiç dereceli oynamamışsa null."""
+  tier: String
+  division: String
+  leaguePoints: Int
 }
 
 type ParticipantRank {

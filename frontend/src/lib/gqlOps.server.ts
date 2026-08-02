@@ -142,6 +142,14 @@ export const GQL_OPS: Record<string, string> = {
     }
   }`,
 
+  // Anlık arama (yazarken öneri) — kendi oyuncu veritabanımızdan, Riot'a
+  // istek YOK. Her tuş vuruşunda değil, debounce'lu çağrılır (SmartSearch).
+  searchPlayers: `query($q:String!,$r:String,$n:Int!){
+    searchPlayers(query:$q,region:$r,limit:$n){
+      puuid gameName tagLine region profileIconId summonerLevel tier division leaguePoints
+    }
+  }`,
+
   // Blog: panelden yazılan yayımlanmış içerik (statik yazılarla birleştirilir,
   // lib/blog/source.ts). Tek sorgu hem index'i hem detayı besler — yazı sayısı
   // küçük, ayrı slug sorgusu ek gecikmeden başka bir şey getirmez.

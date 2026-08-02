@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePrefs } from "@/lib/prefs";
 import { REGIONS, regionByPlatform } from "@/lib/regions";
-import { parseRiotId, riotIdToSlug } from "@/lib/riotid";
+import { riotIdToSlug } from "@/lib/riotid";
+import { useSmartSearch } from "@/lib/useSmartSearch";
+import { SuggestionList, goToPlayer } from "@/components/SmartSearch";
 import {
   addRecent,
   getFavorites,
@@ -17,7 +19,7 @@ import {
 } from "@/lib/history";
 
 export default function Home() {
-  const { L } = usePrefs();
+  const { L, lang } = usePrefs();
   const router = useRouter();
 
   const [platform, setPlatform] = useState("euw");
@@ -43,12 +45,38 @@ export default function Home() {
     router.push(`/lol/${e.platform}/${riotIdToSlug({ name: e.name, tag: e.tag })}`);
   };
 
-  const submit = () => {
-    const parsed = parseRiotId(search);
-    if (parsed) go({ name: parsed.name, tag: parsed.tag, platform });
+  // Anlık öneriler (şampiyon + sunucudan sihirdar) — kutu boşken geçmiş/
+  // favoriler paneli, yazarken sonuç paneli açılır.
+  const { champs, players, busy, parsed } = useSmartSearch(search, lang);
+  // Seçili satır sorguya bağlı: yeni harfte kendiliğinden ilk satıra döner
+  // (efektle sıfırlamak zincirleme render doğurur).
+  const [act, setAct] = useState({ q: "", i: 0 });
+  const active = act.q === search ? act.i : 0;
+  const setActive = (i: number) => setAct({ q: search, i });
+
+  const rows = useMemo(() => {
+    const list: (() => void)[] = [];
+    champs.forEach((c) => list.push(() => router.push(`/lol/champions/${c.id}`)));
+    players.forEach((p) => list.push(() => goToPlayer(router, p)));
+    if (parsed) list.push(() => go({ name: parsed.name, tag: parsed.tag, platform }));
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [champs, players, parsed?.name, parsed?.tag, platform]);
+
+  const submit = () => rows[active]?.();
+
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (rows.length === 0) return;
+      e.preventDefault();
+      setActive((active + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length);
+      return;
+    }
+    if (e.key === "Enter") submit();
   };
 
   const showIdle = focused && !search.trim();
+  const showHits = focused && search.trim().length > 0;
 
   const features = [
     { glyph: "◆", tint: "#BC5A3C", title: L.f1t, body: L.f1b },
@@ -243,7 +271,7 @@ export default function Home() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && submit()}
+              onKeyDown={onKey}
               onFocus={() => {
                 clearTimeout(blurTimer.current);
                 setFocused(true);
@@ -285,6 +313,38 @@ export default function Home() {
             {L.searchBtn}
           </div>
         </div>
+
+        {/* Live suggestions (champions + summoners) */}
+        {showHits && (
+          <div
+            style={{
+              position: "absolute",
+              top: "calc(100% + 8px)",
+              left: 0,
+              right: 0,
+              background: "var(--card)",
+              border: "1px solid var(--t12)",
+              borderRadius: 16,
+              boxShadow: "0 12px 34px rgba(0,0,0,.16)",
+              zIndex: 85,
+              padding: "2px 6px 8px",
+              maxHeight: 430,
+              overflowY: "auto",
+              textAlign: "left",
+            }}
+          >
+            <SuggestionList
+              champs={champs}
+              players={players}
+              parsed={parsed}
+              platform={platform}
+              busy={busy}
+              active={active}
+              setActive={setActive}
+              onGoPlayer={(p) => goToPlayer(router, p)}
+            />
+          </div>
+        )}
 
         {/* Recent / Favorites panel */}
         {showIdle && (

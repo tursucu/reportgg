@@ -234,6 +234,12 @@ func (s *Service) PlayersByPUUIDs(ctx context.Context, puuids []string) (map[str
 	return s.store.PlayersByPUUIDs(ctx, puuids)
 }
 
+// SearchPlayers backs the type-ahead. Yalnız kendi veritabanımız — arama
+// yolunda Riot çağrısı YOK (her tuş vuruşu bir istek olurdu).
+func (s *Service) SearchPlayers(ctx context.Context, query, platform string, limit int) ([]storage.Player, error) {
+	return s.store.SearchPlayers(ctx, query, platform, limit)
+}
+
 // LpHistory returns the stored LP snapshot series.
 func (s *Service) LpHistory(ctx context.Context, puuid, queueType string, days int) ([]storage.LpSnapshot, error) {
 	return s.store.LpHistory(ctx, puuid, queueType, days)

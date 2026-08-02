@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/locales";
 
+// cdn.report.gg üzerinden geçen KENDİ statik varlıklarımız (public/ altında).
+// DDragon aynası değiller — rewrite edilmeden servis edilirler.
+const LOCAL_CDN_PREFIXES = ["/ranks/", "/classic/"];
+
 // Locale path-prefix proxy'si (op.gg deseni): /tr/champions/Ahri isteği
 // x-locale=tr başlığıyla /champions/Ahri rotasına rewrite edilir — app
 // ağacında locale segmenti YOK, tüm rotalar tek kopya. Cookie'ye de yazılır
@@ -39,6 +43,14 @@ export function proxy(request: NextRequest) {
           },
         },
       );
+    }
+    // Depodaki kendi varlıklarımız (rank amblemleri, Classic mod görselleri)
+    // CDN host'unda da yayınlanır: /dd ağacına rewrite EDİLMEZ, public/
+    // klasöründen olduğu gibi servis edilir (başlıkları next.config'te
+    // immutable). Aynı görselin iki alan adından servis edilmemesi için
+    // uygulama tarafı da CDN URL'ini üretir (lib/ddragon.ts).
+    if (LOCAL_CDN_PREFIXES.some((p) => pathname.startsWith(p))) {
+      return NextResponse.next();
     }
     const url = request.nextUrl.clone();
     url.pathname = "/dd" + pathname;
