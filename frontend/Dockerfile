@@ -7,7 +7,11 @@ COPY . .
 # NEXT_PUBLIC_* build anında gömülür — deploy.yml build-arg olarak geçer.
 ARG NEXT_PUBLIC_GA_ID
 ARG NEXT_PUBLIC_SITE_URL
-ENV NEXT_PUBLIC_GA_ID=$NEXT_PUBLIC_GA_ID NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+# Varlık CDN'i (cdn.report.gg). Boşsa görseller ana alan adının /dd yolundan
+# gider — build zamanı sabit olmalı ki sunucu ve istemci aynı src'yi üretsin.
+ARG NEXT_PUBLIC_CDN_URL
+ENV NEXT_PUBLIC_GA_ID=$NEXT_PUBLIC_GA_ID NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
+    NEXT_PUBLIC_CDN_URL=$NEXT_PUBLIC_CDN_URL
 RUN npm run build
 
 FROM node:20-alpine

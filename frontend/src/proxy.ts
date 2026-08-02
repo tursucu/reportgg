@@ -9,11 +9,45 @@ import { DEFAULT_LOCALE, isLocale } from "@/lib/locales";
 // x-locale (URL) > rl-lang cookie > Accept-Language > en.
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const host = request.headers.get("host") ?? "";
+
+  // cdn.report.gg → varlık CDN'i. Host'taki her yol /dd ağacına rewrite
+  // edilir: /16.15.1/img/champion/Aatrox.png → /dd/16.15.1/img/champion/...
+  // Kullanıcı yüzeyi bir nesne deposu gibi davranır (dosya yolu görünmez,
+  // hatalar XML). Bu blok EN BAŞTA: locale çözümü, admin/member kuralları ve
+  // analitik bu host'ta hiç çalışmamalı.
+  if (host.startsWith("cdn.")) {
+    if (pathname === "/robots.txt") {
+      // Varlıklar taranabilir kalsın (görsel araması), ama sayfa değiller.
+      return new NextResponse("User-agent: *\nAllow: /\n", {
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+    }
+    if (pathname === "/") {
+      // Catch-all rota boş segmenti eşleştirmediğinden kök burada karşılanır:
+      // uygulamanın HTML 404'ü yerine nesne deposu tarzı XML.
+      return new NextResponse(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<Error>\n  <Code>NoSuchKey</Code>\n` +
+          `  <Message>The specified key does not exist.</Message>\n  <Key>/</Key>\n` +
+          `  <Resource>cdn.report.gg</Resource>\n</Error>\n`,
+        {
+          status: 404,
+          headers: {
+            "content-type": "application/xml; charset=utf-8",
+            "cache-control": "public, max-age=60",
+            "x-robots-tag": "noindex",
+          },
+        },
+      );
+    }
+    const url = request.nextUrl.clone();
+    url.pathname = "/dd" + pathname;
+    return NextResponse.rewrite(url);
+  }
 
   // kontrol.report.gg → admin konsolu (backlog #6): admin host'unda kök ve
   // diğer yollar /admin'e rewrite edilir; /query Caddy'de :8081'e gittiği
   // için buraya hiç düşmez, statik dosyalar matcher'da zaten hariç.
-  const host = request.headers.get("host") ?? "";
   // x-admin-host: rewrite İÇERİDE kaldığından tarayıcıdaki yol "/" olarak
   // kalır — istemci guard'ları (pathname.startsWith("/admin")) bu host'ta
   // tutmuyordu, konsol ziyaretleri canlı ziyaretçi + GA4'e düşüyordu.
@@ -63,6 +97,12 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Statik dosyalar, _next, api, sitemap/robots proxy'ye hiç girmez.
-  matcher: ["/((?!_next/|api/|sitemap|robots\\.txt|favicon\\.ico|.*\\.(?:png|svg|ico|jpg|webp|xml|txt)$).*)"],
+  matcher: [
+    // Statik dosyalar, _next, api, sitemap/robots proxy'ye hiç girmez.
+    "/((?!_next/|api/|sitemap|robots\\.txt|favicon\\.ico|.*\\.(?:png|svg|ico|jpg|webp|xml|txt)$).*)",
+    // cdn.* host'u İSTİSNA: varlık yolları .png/.jpg ile bittiğinden yukarıdaki
+    // negatif desen onları dışlıyordu ve CDN istekleri proxy'ye hiç girmiyordu
+    // (ölçüldü: hepsi 404 HTML dönüyordu). Bu giriş yalnız o host'ta çalışır.
+    { source: "/:path*", has: [{ type: "header", key: "host", value: "cdn\\..*" }] },
+  ],
 };

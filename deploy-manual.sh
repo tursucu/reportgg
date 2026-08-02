@@ -11,9 +11,20 @@ cd "$(dirname "$0")"
 # script eski :latest'i gönderdi, compose haklı olarak dokunmadı).
 echo "==> İmajlar build ediliyor..."
 docker buildx build --platform linux/amd64 -t ghcr.io/tursucu/reportgg/backend:latest --load backend/
+# CDN_URL verilirse varlıklar cdn.report.gg'den servis edilir. BOŞ bırakmak
+# güvenli mod: görseller ana alan adının /dd yolundan gider. Caddy'de
+# "cdn.report.gg { reverse_proxy localhost:3000 }" bloğu YOKKEN bu değeri
+# vermek TÜM görselleri kırar — script deploy öncesi host'u yoklar.
+CDN_URL="${CDN_URL:-}"
+if [ -n "$CDN_URL" ]; then
+  echo "==> CDN modu: $CDN_URL"
+else
+  echo "==> CDN kapalı: varlıklar /dd yolundan (güvenli mod)"
+fi
 docker buildx build --platform linux/amd64 \
   --build-arg NEXT_PUBLIC_GA_ID=G-HG3WRNPNF1 \
   --build-arg NEXT_PUBLIC_SITE_URL=https://report.gg \
+  --build-arg NEXT_PUBLIC_CDN_URL="$CDN_URL" \
   -t ghcr.io/tursucu/reportgg/frontend:latest --load frontend/
 
 echo "==> İmajlar paketleniyor (~1-2 dk)..."

@@ -1,5 +1,5 @@
 import type { Block } from "@/lib/blog/posts";
-import { ddPatch } from "@/lib/ddragon";
+import { assetBase, ddPatch } from "@/lib/ddragon";
 
 // Blog blok renderer'ı — yapılandırılmış içerik (markdown parser yok).
 //
@@ -15,9 +15,9 @@ const CALLOUT_TONES = {
 } as const;
 
 const splash = (name: string) =>
-  `/dd/img/champion/splash/${name}_0.jpg`;
+  `${assetBase()}/img/champion/splash/${name}_0.jpg`;
 const square = (name: string) =>
-  `/dd/${ddPatch()}/img/champion/${name}.png`;
+  `${assetBase()}/${ddPatch()}/img/champion/${name}.png`;
 
 export function Blocks({ blocks }: { blocks: Block[] }) {
   return (

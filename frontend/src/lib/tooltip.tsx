@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ddPatch, itemIcon } from "./ddragon";
+import { assetBase, ddPatch, itemIcon } from "./ddragon";
 import { localeDef } from "./locales";
 
 // --- module-level dispatcher so any component can trigger tooltips ---
@@ -68,7 +68,7 @@ function loadItems(locale: string): Promise<Record<string, ItemData>> {
     p = fetch(
       // Kendi aynamızdan (app/dd): Cloudflare edge'de önbelleklenir, ~1MB'lık
       // item.json her ziyaretçi için Riot CDN'ine gitmez.
-      `/dd/${ddPatch()}/data/${locale}/item.json`,
+      `${assetBase()}/${ddPatch()}/data/${locale}/item.json`,
     )
       .then((r) => r.json())
       .then((j) => j.data as Record<string, ItemData>);

@@ -29,19 +29,31 @@ export function setDdPatch(v: string): void {
   if (v) serverPatch = v;
 }
 
-// Varlıklar KENDİ alan adımızdan servis edilir (app/dd/[...path]/route.ts) —
-// üçüncü taraf DNS/TLS yok, önbellek başlıkları bizde, Cloudflare ücretsiz
-// planda edge'de dağıtıyor. Göreli yol bilinçli: sunucuda render edilen HTML
-// ile istemci hidrasyonu AYNI src'yi üretir (mutlak URL kullansaydık dev/prod
-// ayrımı hidrasyon farkı doğururdu).
-const DD = () => `/dd/${ddPatch()}`;
+// Varlıklar KENDİ altyapımızdan servis edilir.
+//
+// NEXT_PUBLIC_CDN_URL doluysa (prod: https://cdn.report.gg) varlık alan adı
+// kullanılır — tarayıcı ana alan adının çerezlerini görsel isteklerine
+// eklemez ve bağlantılar sayfa isteklerinden ayrı havuzda açılır. Boşsa
+// ana alan adı altındaki /dd yoluna düşer (dev + CDN kaydı hazır değilken).
+//
+// Build zamanı sabit olması bilinçli: sunucu render'ı ile istemci hidrasyonu
+// AYNI src'yi üretmeli, aksi halde React uyuşmazlık verir.
+const CDN = process.env.NEXT_PUBLIC_CDN_URL ?? "";
+const ASSET_BASE = CDN || "/dd";
 
-// Veri dosyaları fetch ile çekilir (render edilmez): sunucuda göreli URL
-// çözülemeyeceğinden orada doğrudan Riot CDN'ine gidilir.
+const DD = () => `${ASSET_BASE}/${ddPatch()}`;
+
+// Veri dosyaları fetch ile çekilir (render edilmez): CDN yoksa sunucuda
+// göreli yol çözülemeyeceğinden orada doğrudan Riot CDN'ine gidilir.
 const DD_DATA = () =>
-  typeof window === "undefined"
-    ? `https://ddragon.leagueoflegends.com/cdn/${ddPatch()}`
-    : `/dd/${ddPatch()}`;
+  CDN
+    ? `${CDN}/${ddPatch()}`
+    : typeof window === "undefined"
+      ? `https://ddragon.leagueoflegends.com/cdn/${ddPatch()}`
+      : `/dd/${ddPatch()}`;
+
+/** Yamasız varlıklar (splash, perk-images) — blog/rün ikonları kullanır. */
+export const assetBase = () => ASSET_BASE;
 
 export const championIcon = (name: string) => `${DD()}/img/champion/${name}.png`;
 export const profileIcon = (id: number) => `${DD()}/img/profileicon/${id}.png`;
@@ -156,7 +168,7 @@ export const spellIcon = (id: number): string | null =>
   SPELL_KEY[id] ? `${DD()}/img/spell/${SPELL_KEY[id]}.png` : null;
 
 /** Rune assets — id → name + icon path (from DDragon runesReforged.json 16.13.1). */
-const RUNE_IMG = "/dd/img/";
+const RUNE_IMG = `${ASSET_BASE}/img/`;
 
 const KEYSTONE: Record<number, [string, string]> = {
   8005: ["Press the Attack", "Styles/Precision/PressTheAttack/PressTheAttack.png"],
