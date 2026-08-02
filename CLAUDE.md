@@ -542,6 +542,32 @@ cache-hit trafiği ölçülmüyor (GB başı ücret yok). **Cloudflare Images ü
 **R2** (10GB ücretsiz, $0 egress) da gerekmiyor: sunucuda yer var, ek servis
 bağlamaya değmez. Görsel maliyeti bugün $0.
 
+## Profil → Şampiyonlar sekmesi: havuz görünümü (2026-08-02)
+
+**Sorun (kullanıcı bildirimi, mobalytics champion-pool referansıyla):**
+`player_champion_stats` anahtarı `puuid|queue|sezon|champ|ROL` olduğundan aynı
+şampiyon her rol için AYRI satır dönüyordu. Gerçek veride ölçüldü (Assaj#EUW,
+25 satır / 20 şampiyon): Seraphine 3 satır (2+2+1 maç), Elise'in 6 maçlık
+UTILITY satırı 105 maçlık JUNGLE satırının yanında eşit ağırlıkta, 3 maçlık
+off-role satırlarda csDiff10 -26 gibi anlamsız uçlar.
+
+**Çözüm:** havuz artık ŞAMPİYON bazlı.
+- Varsayılan (Tüm koridorlar): şampiyon başına tek satır, roller birleşik.
+  Ortalamalar maç sayısıyla AĞIRLIKLI (`wmean`/`wmeanOpt`) — basit ortalama 6
+  maçlık satırı 105 maçlıkla eşitlerdi. Null taşıyan alanlar (laning/skor)
+  yalnız dolu satırlar üzerinden ağırlıklandırılır. KDA ham toplamlardan
+  yeniden hesaplanır (oran ortalaması alınmaz).
+- Üstte **koridor şeridi**: her lane için maç/WR/pay, aynı zamanda filtre.
+  Tek koridor oynayanda çizilmez. Kuyruk değişince seçili koridor boş kalırsa
+  otomatik "Tümü"ne düşer (`activeLane`).
+- Satırda çok-rol ipucu ("Jungle 57 · Support 6"), kart açılınca **koridor
+  kırılımı** kartçıkları (rol başına maç/WR/KDA/CS-dk) + mevcut koridor
+  rakipleri tablosu.
+- Bir lane seçiliyken satırlar o koridorun HAM satırları — sayılar karışmaz.
+
+Not: mobalytics'in kendi sayfası Cloudflare 403 verdiği için doğrudan
+incelenemedi; tasarım kendi verimizdeki kırılmadan türetildi.
+
 ## Çerez onayı + Çerez Politikası (2026-08-02, kullanıcı isteği)
 
 Alt banner (`components/CookieConsent.tsx`) ilk ziyarette çıkar: **Tümünü

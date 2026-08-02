@@ -36,6 +36,9 @@ interface CareerRow {
   pentaKills: number;
 }
 
+/** Rol satırları birleştirilince parçalar burada saklanır (kırılım paneli). */
+type PoolRow = CareerRow & { parts: CareerRow[] };
+
 interface MatchupRow {
   opponent: string;
   games: number;
@@ -66,6 +69,78 @@ type MatchupResp = {
   player: { player: { championMatchups: MatchupRow[] } | null };
 };
 
+
+// --- rol birleştirme ---
+//
+// player_champion_stats anahtarı puuid|queue|sezon|champ|ROL olduğundan aynı
+// şampiyon her rol için AYRI satır döner. Havuz görünümünde bu bölünme yanlış
+// okunuyordu (kullanıcı bildirimi): 105 maçlık Elise jungle'ın yanında 6 maçlık
+// Elise support satırı eşit ağırlıkta duruyor, Seraphine üç kez listeleniyordu.
+// Varsayılan görünüm artık ŞAMPİYON başına tek satır; rol kırılımı kartın
+// içinde. Ortalamalar maç sayısıyla AĞIRLIKLI birleşir (basit ortalama, 6
+// maçlık satırı 105 maçlıkla eşitler).
+const LANES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
+
+function wmean(parts: CareerRow[], pick: (r: CareerRow) => number): number {
+  let sum = 0;
+  let n = 0;
+  for (const p of parts) {
+    sum += pick(p) * p.games;
+    n += p.games;
+  }
+  return n === 0 ? 0 : sum / n;
+}
+
+// Null taşıyan alanlar (laning/skor verisi olmayan maçlar) yalnız dolu
+// satırlar üzerinden ağırlıklandırılır; hiçbiri yoksa null kalır.
+function wmeanOpt(parts: CareerRow[], pick: (r: CareerRow) => number | null): number | null {
+  const has = parts.filter((p) => pick(p) != null);
+  if (has.length === 0) return null;
+  return wmean(has, (r) => pick(r) as number);
+}
+
+function mergeByChampion(rows: CareerRow[]): PoolRow[] {
+  const byChamp = new Map<string, CareerRow[]>();
+  for (const r of rows) {
+    const list = byChamp.get(r.champion);
+    if (list) list.push(r);
+    else byChamp.set(r.champion, [r]);
+  }
+  const out: PoolRow[] = [];
+  for (const [champion, parts] of byChamp) {
+    parts.sort((a, b) => b.games - a.games);
+    const games = parts.reduce((n, p) => n + p.games, 0);
+    const wins = parts.reduce((n, p) => n + p.wins, 0);
+    const k = wmean(parts, (r) => r.avgKills);
+    const d = wmean(parts, (r) => r.avgDeaths);
+    const a = wmean(parts, (r) => r.avgAssists);
+    out.push({
+      champion,
+      role: parts[0].role, // baskın rol (rozet)
+      parts,
+      games,
+      wins,
+      winrate: games === 0 ? 0 : (wins / games) * 100,
+      avgKills: k,
+      avgDeaths: d,
+      avgAssists: a,
+      kda: d === 0 ? k + a : (k + a) / d,
+      cspm: wmean(parts, (r) => r.cspm),
+      goldPerMin: wmean(parts, (r) => r.goldPerMin),
+      damagePerMin: wmean(parts, (r) => r.damagePerMin),
+      visionPerGame: wmean(parts, (r) => r.visionPerGame),
+      avgCsDiff10: wmeanOpt(parts, (r) => r.avgCsDiff10),
+      avgKp: wmeanOpt(parts, (r) => r.avgKp),
+      avgScore: wmeanOpt(parts, (r) => r.avgScore),
+      doubleKills: parts.reduce((n, p) => n + p.doubleKills, 0),
+      tripleKills: parts.reduce((n, p) => n + p.tripleKills, 0),
+      quadraKills: parts.reduce((n, p) => n + p.quadraKills, 0),
+      pentaKills: parts.reduce((n, p) => n + p.pentaKills, 0),
+    });
+  }
+  return out.sort((x, y) => y.games - x.games);
+}
+
 // L tipi i18n sözlüğünden gelir; bu sekmenin ekstra etiketleri kısa ve iki
 // dilli olarak burada çözülür (prototipte birebir karşılıkları yok).
 export default function ChampionsTab({
@@ -83,6 +158,7 @@ export default function ChampionsTab({
 }) {
   const tr = lang === "tr";
   const [queue, setQueue] = useState<number | null>(null);
+  const [lane, setLane] = useState<string>("ALL");
   const [rows, setRows] = useState<CareerRow[] | null>(null);
   const [err, setErr] = useState(false);
   const [open, setOpen] = useState<string | null>(null); // "champ|role"
@@ -103,6 +179,7 @@ export default function ChampionsTab({
 
   const toggle = (champ: string, role: string) => {
     const key = champ + "|" + role;
+    void role;
     if (open === key) {
       setOpen(null);
       return;
@@ -119,6 +196,35 @@ export default function ChampionsTab({
         .catch(() => {});
     }
   };
+
+  // Lane özeti: hangi koridorda kaç maç, ne kazanma oranı. "lane lane ayırma"
+  // isteğinin karşılığı — kırılım artık satırları bölmek yerine üstte özet.
+  const laneStats = (rows ?? []).reduce<Record<string, { games: number; wins: number }>>(
+    (acc, r) => {
+      const a = (acc[r.role] ??= { games: 0, wins: 0 });
+      a.games += r.games;
+      a.wins += r.wins;
+      return acc;
+    },
+    {},
+  );
+  const lanesPresent = LANES.filter((l) => laneStats[l]?.games);
+  const totalGames = Object.values(laneStats).reduce((n, v) => n + v.games, 0);
+  // Kuyruk değişince seçili koridorda maç kalmayabilir (Flex'te hiç support
+  // oynamamış olabilir): boş tabloya düşmek yerine tümüne dön.
+  const activeLane = lane !== "ALL" && !laneStats[lane]?.games ? "ALL" : lane;
+
+  // ALL: şampiyon başına tek satır (roller birleşik). Bir lane seçiliyse o
+  // koridorun kendi satırları — sayılar o koridora ait, karışmaz.
+  const view: PoolRow[] =
+    rows == null
+      ? []
+      : activeLane === "ALL"
+        ? mergeByChampion(rows)
+        : rows
+            .filter((r) => r.role === activeLane)
+            .map((r) => ({ ...r, parts: [r] }))
+            .sort((a, b) => b.games - a.games);
 
   const pills: { label: string; q: number | null }[] = [
     { label: L.qAll ?? (tr ? "Tümü" : "All"), q: null },
@@ -172,6 +278,56 @@ export default function ChampionsTab({
           S2026
         </span>
       </div>
+
+      {/* Koridor kırılımı: pil = filtre, altındaki sayılar o koridorun karnesi.
+          Tek koridor oynayan oyuncuda şerit hiç çizilmez (gürültü olurdu). */}
+      {rows && lanesPresent.length > 1 && (
+        <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+          {(["ALL", ...lanesPresent] as string[]).map((l) => {
+            const st = l === "ALL" ? { games: totalGames, wins: (rows ?? []).reduce((n, r) => n + r.wins, 0) } : laneStats[l];
+            const wr = st.games ? Math.round((st.wins / st.games) * 100) : 0;
+            const on = activeLane === l;
+            const share = totalGames ? Math.round((st.games / totalGames) * 100) : 0;
+            return (
+              <button
+                key={l}
+                onClick={() => {
+                  setLane(l);
+                  setOpen(null);
+                }}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 9,
+                  padding: "8px 13px",
+                  borderRadius: 12,
+                  cursor: "pointer",
+                  textAlign: "left",
+                  border: `1px solid ${on ? "var(--t22)" : "var(--t08)"}`,
+                  background: on ? "var(--t07)" : "var(--card)",
+                }}
+              >
+                {l !== "ALL" && LANE_PATHS[l] && (
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" style={{ color: "var(--sub)", flex: "none" }}>
+                    <path d={LANE_PATHS[l][0]} />
+                    {LANE_PATHS[l][1] && <path d={LANE_PATHS[l][1]} opacity=".4" />}
+                  </svg>
+                )}
+                <span>
+                  <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--ink)" }}>
+                    {l === "ALL" ? (tr ? "Tüm koridorlar" : "All lanes") : laneLabel(l, lang)}
+                  </span>
+                  <span style={{ display: "block", fontSize: 10.5, color: "var(--faint)", marginTop: 1 }}>
+                    {st.games} {tr ? "maç" : "games"} ·{" "}
+                    <span style={{ color: wr >= 50 ? "var(--win)" : "var(--loss)", fontWeight: 700 }}>{wr}%</span>
+                    {l !== "ALL" && ` · %${share}`}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {err && (
         <EmptyState emoji="⚠️" title={tr ? "Veri alınamadı" : "Couldn't load"} body={tr ? "Biraz sonra tekrar dene." : "Try again shortly."} />
@@ -239,7 +395,7 @@ export default function ChampionsTab({
               ))}
           </div>
 
-          {rows.map((r, i) => {
+          {view.map((r, i) => {
             const key = r.champion + "|" + r.role;
             const wr = Math.round(r.winrate);
             const mus = matchups[r.champion + "|" + queue];
@@ -309,6 +465,16 @@ export default function ChampionsTab({
                       >
                         {r.champion}
                       </div>
+                      {/* Birden çok koridorda oynanmışsa satır bunu söyler;
+                          detay kartın içinde (rol kırılımı tablosu). */}
+                      {r.parts.length > 1 && (
+                        <div style={{ fontSize: 10.5, color: "var(--faint)", marginTop: 1 }}>
+                          {r.parts
+                            .slice(0, 3)
+                            .map((p) => `${laneLabel(p.role, lang)} ${p.games}`)
+                            .join(" · ")}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div>
@@ -394,6 +560,66 @@ export default function ChampionsTab({
 
                 {open === key && (
                   <div style={{ background: "var(--t03)" }}>
+                    {/* Rol kırılımı: birleşik satırın hangi koridordan ne kadar
+                        beslendiği. Ortalamalar maç sayısıyla ağırlıklı
+                        birleştiği için burada ham satırlar gösterilir. */}
+                    {r.parts.length > 1 && (
+                      <div style={{ padding: "10px 18px 4px" }}>
+                        <div
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 800,
+                            letterSpacing: ".06em",
+                            textTransform: "uppercase",
+                            color: "var(--faint)",
+                            marginBottom: 6,
+                          }}
+                        >
+                          {tr ? "Koridor kırılımı" : "By lane"}
+                        </div>
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                          {r.parts.map((p) => {
+                            const pwr = Math.round(p.winrate);
+                            return (
+                              <div
+                                key={p.role}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 8,
+                                  padding: "7px 11px",
+                                  borderRadius: 10,
+                                  background: "var(--card)",
+                                  border: "1px solid var(--t08)",
+                                }}
+                              >
+                                {LANE_PATHS[p.role] && (
+                                  <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" style={{ color: "var(--faint)", flex: "none" }}>
+                                    <path d={LANE_PATHS[p.role][0]} />
+                                    {LANE_PATHS[p.role][1] && <path d={LANE_PATHS[p.role][1]} opacity=".4" />}
+                                  </svg>
+                                )}
+                                <span style={{ fontSize: 11.5 }}>
+                                  <span style={{ fontWeight: 700 }}>{laneLabel(p.role, lang)}</span>
+                                  <span style={{ color: "var(--faint)" }}>
+                                    {" "}
+                                    {p.games} {tr ? "maç" : "games"} ·{" "}
+                                  </span>
+                                  <span style={{ fontWeight: 700, color: pwr >= 50 ? "var(--win)" : "var(--loss)" }}>
+                                    {pwr}%
+                                  </span>
+                                  <span style={{ color: "var(--faint)" }}>
+                                    {" "}
+                                    · KDA {p.avgDeaths === 0 ? "∞" : p.kda.toFixed(2)} · CS/dk{" "}
+                                    {p.cspm.toFixed(1)}
+                                  </span>
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                     {!mus && (
                       <div style={{ fontSize: 12, color: "var(--faint)", padding: 12 }}>…</div>
                     )}
