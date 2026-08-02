@@ -488,21 +488,40 @@ OG/twitter + BreadcrumbList JSON-LD; champions/tiers/leaderboard'da canonical.
 rozeti, lastMeta expand + grubu-JSON-kopyala. `lib/adminApi.ts` (:8081 + X-Admin-Token).
 Nav ve AnalyticsBeacon `/admin`'de devre dışı. Console token'ları globals.css'te `--rlc-*`.
 
-## Varlık aynası + CDN maliyeti (2026-08-02)
+## cdn.report.gg — varlık CDN'i + maliyeti (2026-08-02, CANLIDA)
 
 **Görseller artık kendi alan adımızdan:** `app/dd/[...path]/route.ts` →
 `ddragon.leagueoflegends.com/cdn/<yol>`. Şampiyon/eşya/rün/splash ikonları ve
-item.json artık `/dd/...` üzerinden gider; üçüncü taraf DNS+TLS el sıkışması
-yok, önbellek başlıkları bizde (yama klasörlü yollar `immutable, max-age=1y`,
-yamasız `img/` yolları 7 gün).
+item.json `https://cdn.report.gg/<yama>/img/...` üzerinden gider; üçüncü taraf
+DNS+TLS el sıkışması yok, önbellek başlıkları bizde (yama klasörlü yollar
+`immutable, max-age=1y`, yamasız `img/` yolları 7 gün).
+- **Host yönlendirmesi:** Cloudflare A kaydı (proxied) → sunucudaki Caddy
+  `cdn.report.gg { reverse_proxy localhost:3000 }` → `proxy.ts`'in İLK bloğu
+  (`host.startsWith("cdn.")`) yolu `/dd` ağacına rewrite eder. Kullanıcıya
+  dosya yolu görünmez, nesne deposu gibi davranır.
+- **⚠️ proxy matcher tuzağı:** ana matcher `.png/.jpg` ile biten yolları
+  DIŞLIYOR — CDN istekleri proxy'ye hiç girmiyordu (hepsi 404 HTML).
+  `config.matcher`'daki ikinci giriş (`has: [{type:"header",key:"host",
+  value:"cdn\\..*"}]`) bunu çözer. Matcher'a dokunursan bu satırı koru.
+- **Hata gövdeleri XML** (S3/CloudFront tarzı `<Error><Code>`): kök ve boş
+  yol → `NoSuchKey` 404 (catch-all boş segmenti eşleştirmediğinden kökü
+  proxy karşılar), desen dışı yol → `AccessDenied` 403, DDragon 403/404 →
+  `NoSuchKey` 404 (CloudFront eksik dosyada 403 döner), gerçek arıza → 502.
 - **AÇIK RÖLE DEĞİL:** yalnız `(<yama>/)?(img|data)/...(png|jpg|json)` deseni
-  geçer; `..`, farklı uzantı ve rastgele yol 404 (testlendi).
-- **Hidrasyon notu:** görsel URL'leri GÖRELİ (`/dd/...`) — sunucu ve istemci
-  aynı src'yi üretsin diye. Veri (JSON) fetch'lerinde sunucuda göreli yol
-  çözülemeyeceğinden `DD_DATA()` sunucuda doğrudan Riot CDN'ine gider.
-- **Kalıcılık:** origin tarafında Next fetch önbelleği kullanılır; deploy
-  sonrası varlık başına BİR kez Riot'tan çekilir, sonrası Cloudflare edge.
-  Diske kalıcı ayna (volume + Caddy) gerekmedi — gerekirse sonraki adım.
+  geçer; `..`, farklı uzantı ve rastgele yol reddedilir (canlıda testlendi).
+- **Hidrasyon notu:** taban `NEXT_PUBLIC_CDN_URL` build-arg'ı (deploy-manual.sh
+  `CDN_URL=https://cdn.report.gg`); env yoksa GÖRELİ `/dd` kullanılır — her iki
+  halde sunucu ve istemci AYNI src'yi üretir. Veri (JSON) fetch'lerinde
+  `DD_DATA()` env yokken sunucuda doğrudan Riot CDN'ine gider (göreli yol
+  sunucuda çözülemez).
+- **Kalıcılık:** origin tarafında Next fetch önbelleği; varlık başına BİR kez
+  Riot'tan çekilir, sonrası Cloudflare edge (ölçüldü: 2. istek `cf-cache-status:
+  HIT`). Diske kalıcı ayna (volume) gerekmedi.
+- **Canlı doğrulama (2026-08-02):** champions/Ahri HTML'inde 56, profil
+  sayfasında 222 `cdn.report.gg` referansı; `/dd/` ve `ddragon.leagueoflegends
+  .com` sıfır. Örnek varlıklar 200 (champion png, item png, perk png,
+  item.json 715KB). Sayfa süreleri: ana 0.48s, champions 1.02s, Ahri 0.71s,
+  leaderboard 0.42s.
 
 **Cloudflare maliyet araştırması (kullanıcı sorusu):** ihtiyacımız olan şey
 ÜCRETSİZ. Free plan'da kendi origin'imizden servis edilen statik varlıkların
