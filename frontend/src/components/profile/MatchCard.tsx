@@ -93,6 +93,251 @@ function tipHandlers(text: string) {
   };
 }
 
+// --- genişletilmiş maç sekmeleri (2026-08-02) ---
+//
+// İkisi de maç payload'ından çizilir (items/spells/rün id'leri + hasar/altın
+// alanları zaten katılımcıda). Yeni sorgu ya da Riot çağrısı YOK.
+
+type TeamBlock = {
+  label: string;
+  win: boolean;
+  players: Participant[];
+  objs?: TeamObjectives;
+};
+
+/** Build sekmesi: 10 oyuncunun final eşyaları + spell/rün seçimi. */
+function BuildTab({
+  teams,
+  lang,
+  L,
+}: {
+  teams: TeamBlock[];
+  lang: string;
+  L: Record<string, string>;
+}) {
+  const slot = (id: number, trinket = false) =>
+    id ? (
+      <div
+        key={id}
+        {...itemTipProps(id, lang)}
+        style={{
+          width: 26,
+          height: 26,
+          borderRadius: 6,
+          background: `${trinket ? "rgba(158,140,79,.18)" : "var(--t05)"} url('${itemIcon(id)}') center/cover`,
+        }}
+      />
+    ) : (
+      <div key={`e${Math.random()}`} style={{
+        width: 26, height: 26, borderRadius: 6, background: "var(--t05)",
+      }} />
+    );
+
+  return (
+    <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
+      {teams.map((t, ti) => (
+        <div key={ti} style={{
+          background: "var(--card)", border: "1px solid var(--t08)",
+          borderRadius: 12, overflow: "hidden",
+        }}>
+          <div style={{
+            padding: "9px 14px", borderBottom: "1px solid var(--t08)",
+            fontSize: 12, fontWeight: 800,
+            color: t.win ? "var(--win)" : "var(--loss)",
+          }}>{t.label}</div>
+          {t.players.map((p) => (
+            <div key={p.puuid} style={{
+              display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
+              padding: "10px 14px", borderTop: "1px solid var(--t05)",
+            }}>
+              <div style={{
+                width: 28, height: 28, borderRadius: 7, flexShrink: 0,
+                background: `var(--t05) url('${championIcon(p.championName)}') center/cover`,
+              }} />
+              <div style={{ width: 96, fontSize: 12, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {p.gameName || p.championName}
+              </div>
+              {/* spell + rün kolonu */}
+              <div style={{ display: "flex", gap: 3 }}>
+                {[p.spell1Id, p.spell2Id].map((s, i) =>
+                  s && spellIcon(s) ? (
+                    <div key={i}
+                      {...tipHandlers(spellName(s))}
+                      style={{
+                        width: 20, height: 20, borderRadius: 5,
+                        background: `var(--t05) url('${spellIcon(s)}') center/cover`,
+                      }} />
+                  ) : null,
+                )}
+                {p.keystoneId && keystoneIcon(p.keystoneId) && (
+                  <div {...tipHandlers(keystoneName(p.keystoneId))}
+                    style={{
+                      width: 20, height: 20, borderRadius: 10,
+                      background: `var(--t08) url('${keystoneIcon(p.keystoneId)}') center/cover`,
+                    }} />
+                )}
+                {p.subStyleId && runeStyleIcon(p.subStyleId) && (
+                  <div {...tipHandlers(runeStyleName(p.subStyleId))}
+                    style={{
+                      width: 20, height: 20, borderRadius: 10,
+                      background: `var(--t05) url('${runeStyleIcon(p.subStyleId)}') center/cover`,
+                    }} />
+                )}
+              </div>
+              {/* eşyalar */}
+              <div style={{ display: "flex", gap: 3, marginLeft: "auto" }}>
+                {p.items.slice(0, 6).map((id, i) => (
+                  <div key={i} {...(id ? itemTipProps(id, lang) : {})} style={{
+                    width: 26, height: 26, borderRadius: 6,
+                    background: id
+                      ? `var(--t05) url('${itemIcon(id)}') center/cover`
+                      : "var(--t05)",
+                  }} />
+                ))}
+                <div style={{ width: 6 }} />
+                {p.items[6] ? slot(p.items[6], true) : (
+                  <div style={{ width: 26, height: 26, borderRadius: 6, background: "var(--t05)" }} />
+                )}
+              </div>
+              <div style={{ width: 62, textAlign: "right", fontSize: 11.5, color: "var(--faint)" }}>
+                {(p.goldEarned / 1000).toFixed(1)}k
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Takım analizi: iki takımın toplamları + oyuncu bazlı hasar payı. */
+function TeamTab({
+  teams,
+  objsFor,
+  L,
+}: {
+  teams: TeamBlock[];
+  objsFor: (teamId: number) => TeamObjectives | undefined;
+  L: Record<string, string>;
+}) {
+  const sum = (ps: Participant[], f: (p: Participant) => number) =>
+    ps.reduce((s, p) => s + f(p), 0);
+
+  const k = (v: number) => `${(v / 1000).toFixed(1)}k`;
+  const rows: { label: string; get: (ps: Participant[]) => number; fmt: (v: number) => string }[] = [
+    { label: L.objKills, get: (ps) => sum(ps, (p) => p.kills), fmt: String },
+    { label: L.objGold, get: (ps) => sum(ps, (p) => p.goldEarned), fmt: k },
+    { label: L.sbDamage, get: (ps) => sum(ps, (p) => p.damageToChampions), fmt: k },
+    { label: L.taken, get: (ps) => sum(ps, (p) => p.damageTaken ?? 0), fmt: k },
+    { label: L.vision, get: (ps) => sum(ps, (p) => p.visionScore), fmt: String },
+    { label: L.sbCs, get: (ps) => sum(ps, (p) => p.cs), fmt: String },
+  ];
+
+  const objRows: { label: string; key: keyof TeamObjectives }[] = [
+    { label: L.objTower, key: "towerKills" },
+    { label: L.objDragon, key: "dragonKills" },
+    { label: L.objBaron, key: "baronKills" },
+    { label: L.objHerald, key: "heraldKills" },
+  ];
+  const objs = [objsFor(100), objsFor(200)];
+  const hasObjs = objs.every(Boolean);
+
+  const maxDmg = Math.max(
+    ...teams.flatMap((t) => t.players.map((p) => p.damageToChampions)),
+    1,
+  );
+
+  return (
+    <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
+      {/* karşılaştırma tablosu */}
+      <div style={{
+        background: "var(--card)", border: "1px solid var(--t08)",
+        borderRadius: 12, padding: "14px 16px",
+      }}>
+        {rows.map((r) => {
+          const a = r.get(teams[0].players);
+          const b = r.get(teams[1].players);
+          const total = Math.max(1, a + b);
+          return (
+            <div key={r.label} style={{ marginBottom: 10 }}>
+              <div style={{
+                display: "flex", justifyContent: "space-between", fontSize: 11.5,
+                color: "var(--faint)", marginBottom: 4,
+              }}>
+                <span style={{ color: a >= b ? "var(--ink)" : "var(--faint)", fontWeight: 700 }}>{r.fmt(a)}</span>
+                <span style={{
+                  fontSize: 10.5, fontWeight: 800, letterSpacing: ".05em", textTransform: "uppercase",
+                }}>{r.label}</span>
+                <span style={{ color: b >= a ? "var(--ink)" : "var(--faint)", fontWeight: 700 }}>{r.fmt(b)}</span>
+              </div>
+              <div style={{ display: "flex", height: 5, borderRadius: 3, overflow: "hidden", background: "var(--t05)" }}>
+                <div style={{ width: `${(a / total) * 100}%`, background: teams[0].win ? "var(--win)" : "var(--loss)" }} />
+                <div style={{ width: `${(b / total) * 100}%`, background: teams[1].win ? "var(--win)" : "var(--loss)" }} />
+              </div>
+            </div>
+          );
+        })}
+        {hasObjs && (
+          <div style={{
+            marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--t08)",
+            display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8,
+          }}>
+            {objRows.map((o) => (
+              <div key={o.key} style={{ textAlign: "center" }}>
+                <div style={{
+                  fontSize: 10.5, fontWeight: 800, letterSpacing: ".04em",
+                  textTransform: "uppercase", color: "var(--faint)",
+                }}>{o.label}</div>
+                <div style={{ marginTop: 3, fontSize: 13, fontWeight: 700 }}>
+                  {objs[0]?.[o.key] ?? 0} <span style={{ color: "var(--faint)" }}>–</span> {objs[1]?.[o.key] ?? 0}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* oyuncu bazlı hasar payı */}
+      {teams.map((t, ti) => (
+        <div key={ti} style={{
+          background: "var(--card)", border: "1px solid var(--t08)",
+          borderRadius: 12, overflow: "hidden",
+        }}>
+          <div style={{
+            padding: "9px 14px", borderBottom: "1px solid var(--t08)",
+            fontSize: 12, fontWeight: 800,
+            color: t.win ? "var(--win)" : "var(--loss)",
+          }}>{t.label} · {L.sbDamage}</div>
+          {t.players.map((p) => (
+            <div key={p.puuid} style={{
+              display: "flex", alignItems: "center", gap: 10,
+              padding: "8px 14px", borderTop: "1px solid var(--t05)",
+            }}>
+              <div style={{
+                width: 24, height: 24, borderRadius: 6, flexShrink: 0,
+                background: `var(--t05) url('${championIcon(p.championName)}') center/cover`,
+              }} />
+              <div style={{ flex: 1 }}>
+                <div style={{
+                  height: 6, borderRadius: 3, background: "var(--t05)", overflow: "hidden",
+                }}>
+                  <div style={{
+                    width: `${(p.damageToChampions / maxDmg) * 100}%`, height: "100%",
+                    background: t.win ? "var(--win)" : "var(--loss)",
+                  }} />
+                </div>
+              </div>
+              <div style={{ width: 56, textAlign: "right", fontSize: 12, fontWeight: 700 }}>
+                {(p.damageToChampions / 1000).toFixed(1)}k
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ChampPortrait({
   name,
   size,
@@ -129,6 +374,7 @@ export default function MatchCard({
   const { L, lang } = usePrefs();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"board" | "build" | "team">("board");
 
   // Maç anındaki rank'ler: ilk açılışta bir kez çekilir (backend maça gömer).
   const [ranks, setRanks] = useState<Map<string, ParticipantRank> | null>(null);
@@ -596,10 +842,43 @@ export default function MatchCard({
       {/* Expanded scoreboard */}
       {open && (
         <div style={{ borderTop: "1px solid var(--t08)", background: "var(--t017)" }}>
+          {/* Sekmeler (2026-08-02): skorbord tek görünümdü; build ve takım
+              analizi maç payload'ında ZATEN olan alanlardan çizilir — ek
+              istek yok. Altın grafiği timeline gerektirdiğinden ayrı iş. */}
+          <div style={{ display: "flex", gap: 4, padding: "12px 20px 0" }}>
+            {([
+              ["board", L.tabBoard],
+              ["build", L.tabBuild],
+              ["team", L.tabTeam],
+            ] as const).map(([id, label]) => (
+              <div
+                key={id}
+                onClick={() => setTab(id)}
+                style={{
+                  padding: "7px 14px",
+                  borderRadius: "10px 10px 0 0",
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  color: tab === id ? "var(--ink)" : "var(--faint)",
+                  background: tab === id ? "var(--card)" : "transparent",
+                  border: "1px solid",
+                  borderColor: tab === id ? "var(--t08)" : "transparent",
+                  borderBottom: "none",
+                }}
+              >
+                {label}
+              </div>
+            ))}
+          </div>
+          {tab === "build" && <BuildTab teams={scoreTeams} lang={lang} L={L} />}
+          {tab === "team" && (
+            <TeamTab teams={scoreTeams} objsFor={objsFor} L={L} />
+          )}
           <div
             style={{
               padding: "18px 20px",
-              display: "flex",
+              display: tab === "board" ? "flex" : "none",
               flexDirection: "column",
               gap: 16,
             }}
