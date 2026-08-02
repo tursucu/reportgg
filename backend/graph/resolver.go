@@ -7,7 +7,9 @@ package graph
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"sort"
 	"strings"
@@ -19,6 +21,7 @@ import (
 	"github.com/tursucu/reportgg/backend/internal/ads"
 	"github.com/tursucu/reportgg/backend/internal/aggregate"
 	"github.com/tursucu/reportgg/backend/internal/analytics"
+	"github.com/tursucu/reportgg/backend/internal/blog"
 	"github.com/tursucu/reportgg/backend/internal/enrich"
 	"github.com/tursucu/reportgg/backend/internal/errlog"
 	"github.com/tursucu/reportgg/backend/internal/insight"
@@ -33,6 +36,7 @@ type Resolver struct {
 	Svc        *service.Service
 	An         *analytics.Analytics
 	Ads        *ads.Service
+	Blog       *blog.Service
 	Errs       *errlog.Logger
 	Agg        *aggregate.Service
 	Sys        *sysmon.Guard // disk/RAM göstergesi + ingest bekçisi durumu
@@ -672,6 +676,114 @@ func toModelSummoner(p *storage.Player) *model.Summoner {
 		UpdatedAt:     p.UpdatedAt.UTC().Format(time.RFC3339),
 		LeagueEntries: entries,
 	}
+}
+
+// --- blog (panelden yönetilen editoryal içerik) ---
+//
+// Gövdeler resolver.go'da yaşar: gqlgen generate schema.resolvers.go'yu
+// yeniden yazıyor (CLAUDE.md uyarısı), oradaki resolver'lar ince sarmalayıcı.
+
+func toModelBlogPost(p *blog.Post) *model.BlogPost {
+	strPtr := func(v string) *string {
+		if v == "" {
+			return nil
+		}
+		return &v
+	}
+	tags := p.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	blocks := p.BlocksJSON
+	if blocks == "" {
+		blocks = "[]"
+	}
+	return &model.BlogPost{
+		Slug:        p.Slug,
+		Title:       p.Title,
+		Description: p.Description,
+		Date:        p.Date,
+		Updated:     strPtr(p.Updated),
+		Tags:        tags,
+		Minutes:     p.Minutes,
+		Cover:       strPtr(p.Cover),
+		Blocks:      blocks,
+		Published:   p.Published,
+		UpdatedAt:   p.UpdatedAt.UTC().Format(time.RFC3339),
+	}
+}
+
+// blogList backs Query.blogPosts (publishedOnly=true) ve Admin.blogPosts
+// (publishedOnly=false).
+func (r *Resolver) blogList(ctx context.Context, publishedOnly bool) ([]*model.BlogPost, error) {
+	posts, err := r.Blog.List(ctx, publishedOnly)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*model.BlogPost, len(posts))
+	for i := range posts {
+		out[i] = toModelBlogPost(&posts[i])
+	}
+	return out, nil
+}
+
+func (r *Resolver) blogOne(ctx context.Context, slug string) (*model.BlogPost, error) {
+	p, err := r.Blog.Get(ctx, blog.NormalizeSlug(slug), true)
+	if err != nil || p == nil {
+		return nil, err
+	}
+	return toModelBlogPost(p), nil
+}
+
+// blogUpsert validates the admin input and persists it. Blok JSON'u burada
+// doğrulanır: bozuk JSON veritabanına girerse okuma yolu sessizce boş yazı
+// gösterirdi — hata panelde görünsün.
+func (r *Resolver) blogUpsert(ctx context.Context, in model.BlogPostInput) (*model.BlogPost, error) {
+	p := blog.Post{
+		Slug:        in.Slug,
+		Title:       strings.TrimSpace(in.Title),
+		Description: strings.TrimSpace(in.Description),
+		Published:   in.Published,
+		Tags:        in.Tags,
+	}
+	// Opsiyonel alanlar ATLANIRSA mevcut değer korunur. Kayıt tam belge $set
+	// olduğundan, aksi halde "yalnız yayına al" gibi kısmi bir çağrı
+	// minutes/tags/cover'ı sessizce sıfırlardı (ölçüldü: 2026-08-02).
+	var prev *blog.Post
+	if existing, err := r.Blog.Get(ctx, blog.NormalizeSlug(in.Slug), false); err == nil {
+		prev = existing
+	}
+	if prev != nil {
+		p.Date, p.Updated, p.Minutes, p.Cover = prev.Date, prev.Updated, prev.Minutes, prev.Cover
+		p.BlocksJSON = prev.BlocksJSON
+		if in.Tags == nil {
+			p.Tags = prev.Tags
+		}
+	}
+	if in.Date != nil {
+		p.Date = *in.Date
+	}
+	if in.Updated != nil {
+		p.Updated = *in.Updated
+	}
+	if in.Minutes != nil {
+		p.Minutes = *in.Minutes
+	}
+	if in.Cover != nil {
+		p.Cover = strings.TrimSpace(*in.Cover)
+	}
+	if in.Blocks != nil && strings.TrimSpace(*in.Blocks) != "" {
+		var probe []map[string]any
+		if err := json.Unmarshal([]byte(*in.Blocks), &probe); err != nil {
+			return nil, fmt.Errorf("blocks geçerli bir JSON dizisi değil: %w", err)
+		}
+		p.BlocksJSON = *in.Blocks
+	}
+	saved, err := r.Blog.Upsert(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return toModelBlogPost(saved), nil
 }
 
 func toModelAdSlot(s *ads.Slot) *model.AdSlot {

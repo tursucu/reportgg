@@ -133,6 +133,13 @@ export const GQL_OPS: Record<string, string> = {
     }
   }`,
 
+  // Blog: panelden yazılan yayımlanmış içerik (statik yazılarla birleştirilir,
+  // lib/blog/source.ts). Tek sorgu hem index'i hem detayı besler — yazı sayısı
+  // küçük, ayrı slug sorgusu ek gecikmeden başka bir şey getirmez.
+  blogPosts: `query{
+    blogPosts{ slug title description date updated tags minutes cover blocks published }
+  }`,
+
   // profil bileşenleri
   matchRanks: `query($id:ID!){matchRanks(matchId:$id){puuid tier division leaguePoints}}`,
 

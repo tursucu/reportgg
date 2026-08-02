@@ -11,6 +11,12 @@ const BACKEND = process.env.GRAPHQL_INTERNAL_URL ?? "http://localhost:8080/query
 export async function serverOp<T>(
   op: string,
   vars?: Record<string, unknown>,
+  /**
+   * Saniye cinsinden önbellek penceresi. Varsayılan no-store: oyuncu/şampiyon
+   * verisi tazelik ister. Yavaş değişen içerik (blog) için değer verilir —
+   * yazı başına her istekte backend'e gitmemek için.
+   */
+  revalidate?: number,
 ): Promise<T | null> {
   const query = GQL_OPS[op];
   if (!query) return null;
@@ -19,7 +25,9 @@ export async function serverOp<T>(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query, variables: vars ?? {} }),
-      cache: "no-store",
+      ...(revalidate === undefined
+        ? { cache: "no-store" as const }
+        : { next: { revalidate } }),
     });
     const json = (await res.json()) as { data?: T };
     return json.data ?? null;

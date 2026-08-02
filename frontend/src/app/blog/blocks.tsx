@@ -1,6 +1,23 @@
 import type { Block } from "@/lib/blog/posts";
+import { DD_PATCH } from "@/lib/ddragon";
 
 // Blog blok renderer'ı — yapılandırılmış içerik (markdown parser yok).
+//
+// Görsel bloklar (image/champions/callout/stats/divider) 2026-08-02'de
+// eklendi: yazılar düz metin duvarıydı. Görseller <img> ile çizilir —
+// next/image uzak alan adı yapılandırması ister, kaynaklar (DDragon +
+// editörün verdiği mutlak URL'ler) değişken.
+
+const CALLOUT_TONES = {
+  info: { bar: "#5F7E8C", bg: "rgba(95,126,140,.10)" },
+  tip: { bar: "#BC5A3C", bg: "rgba(188,90,60,.10)" },
+  warn: { bar: "#9A7A4F", bg: "rgba(154,122,79,.12)" },
+} as const;
+
+const splash = (name: string) =>
+  `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${name}_0.jpg`;
+const square = (name: string) =>
+  `https://ddragon.leagueoflegends.com/cdn/${DD_PATCH}/img/champion/${name}.png`;
 
 export function Blocks({ blocks }: { blocks: Block[] }) {
   return (
@@ -73,6 +90,116 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
                   </tbody>
                 </table>
               </div>
+            );
+          case "image":
+            return (
+              <figure key={i} style={{ margin: "24px 0" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={b.src}
+                  alt={b.alt ?? b.caption ?? ""}
+                  loading="lazy"
+                  style={{
+                    width: "100%", height: "auto", display: "block",
+                    borderRadius: 14, border: "1px solid var(--t08)",
+                  }}
+                />
+                {b.caption && (
+                  <figcaption style={{
+                    marginTop: 8, fontSize: 12, color: "var(--faint)", textAlign: "center",
+                  }}>{b.caption}</figcaption>
+                )}
+              </figure>
+            );
+          case "champions":
+            return (
+              <figure key={i} style={{ margin: "24px 0" }}>
+                <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 4 }}>
+                  {b.names.map((n) => (
+                    <div key={n} style={{ flex: "1 1 0", minWidth: 120 }}>
+                      <div style={{
+                        position: "relative", borderRadius: 12, overflow: "hidden",
+                        border: "1px solid var(--t08)", aspectRatio: "308 / 560",
+                      }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={splash(n)}
+                          alt={n}
+                          loading="lazy"
+                          style={{
+                            width: "100%", height: "100%", objectFit: "cover",
+                            objectPosition: "center 22%", display: "block",
+                          }}
+                        />
+                      </div>
+                      <div style={{
+                        marginTop: 6, display: "flex", alignItems: "center", gap: 6,
+                        fontSize: 12, fontWeight: 700,
+                      }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={square(n)} alt="" width={18} height={18}
+                          style={{ borderRadius: 4 }} loading="lazy" />
+                        {n}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {b.caption && (
+                  <figcaption style={{
+                    marginTop: 8, fontSize: 12, color: "var(--faint)", textAlign: "center",
+                  }}>{b.caption}</figcaption>
+                )}
+              </figure>
+            );
+          case "callout": {
+            const tone = CALLOUT_TONES[b.tone ?? "info"];
+            return (
+              <aside key={i} style={{
+                margin: "20px 0", padding: "14px 18px", borderRadius: 14,
+                background: tone.bg, borderLeft: `3px solid ${tone.bar}`,
+              }}>
+                {b.title && (
+                  <div style={{
+                    fontSize: 11.5, fontWeight: 800, letterSpacing: ".05em",
+                    textTransform: "uppercase", color: tone.bar, marginBottom: 6,
+                  }}>{b.title}</div>
+                )}
+                <div style={{ fontSize: 14.5, lineHeight: 1.7, color: "var(--ink)" }}>{b.x}</div>
+              </aside>
+            );
+          }
+          case "stats":
+            return (
+              <div key={i} style={{
+                margin: "22px 0", display: "grid", gap: 10,
+                gridTemplateColumns: `repeat(auto-fit, minmax(120px, 1fr))`,
+              }}>
+                {b.items.map((s, j) => (
+                  <div key={j} style={{
+                    padding: "14px 16px", borderRadius: 14,
+                    background: "var(--card)", border: "1px solid var(--t08)",
+                  }}>
+                    <div className="serif" style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-.01em" }}>
+                      {s.value}
+                    </div>
+                    <div style={{
+                      marginTop: 2, fontSize: 11, fontWeight: 800, letterSpacing: ".04em",
+                      textTransform: "uppercase", color: "var(--faint)",
+                    }}>{s.label}</div>
+                    {s.hint && (
+                      <div style={{ marginTop: 4, fontSize: 11.5, color: "var(--mut)", lineHeight: 1.5 }}>
+                        {s.hint}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            );
+          case "divider":
+            return (
+              <hr key={i} style={{
+                margin: "30px 0", border: 0, borderTop: "1px solid var(--t08)",
+              }} />
             );
         }
       })}

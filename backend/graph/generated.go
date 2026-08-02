@@ -63,6 +63,7 @@ type ComplexityRoot struct {
 	Admin struct {
 		AdSlots         func(childComplexity int) int
 		Analytics       func(childComplexity int, days int) int
+		BlogPosts       func(childComplexity int) int
 		CrawlerStatus   func(childComplexity int) int
 		ErrorGroups     func(childComplexity int, days int, limit int) int
 		LadderSize      func(childComplexity int) int
@@ -80,6 +81,20 @@ type ComplexityRoot struct {
 		PagesPerSession func(childComplexity int) int
 		Pageviews       func(childComplexity int) int
 		Sessions        func(childComplexity int) int
+	}
+
+	BlogPost struct {
+		Blocks      func(childComplexity int) int
+		Cover       func(childComplexity int) int
+		Date        func(childComplexity int) int
+		Description func(childComplexity int) int
+		Minutes     func(childComplexity int) int
+		Published   func(childComplexity int) int
+		Slug        func(childComplexity int) int
+		Tags        func(childComplexity int) int
+		Title       func(childComplexity int) int
+		Updated     func(childComplexity int) int
+		UpdatedAt   func(childComplexity int) int
 	}
 
 	BuildCount struct {
@@ -302,11 +317,13 @@ type ComplexityRoot struct {
 	}
 
 	Mutation struct {
-		AdminDeleteAdSlot  func(childComplexity int, key string) int
-		AdminRequeueStuck  func(childComplexity int) int
-		AdminTriggerUpdate func(childComplexity int, gameName string, tagLine string, region string) int
-		AdminUpsertAdSlot  func(childComplexity int, input model.AdSlotInput) int
-		UpdateSummoner     func(childComplexity int, gameName string, tagLine string, region string) int
+		AdminDeleteAdSlot   func(childComplexity int, key string) int
+		AdminDeleteBlogPost func(childComplexity int, slug string) int
+		AdminRequeueStuck   func(childComplexity int) int
+		AdminTriggerUpdate  func(childComplexity int, gameName string, tagLine string, region string) int
+		AdminUpsertAdSlot   func(childComplexity int, input model.AdSlotInput) int
+		AdminUpsertBlogPost func(childComplexity int, input model.BlogPostInput) int
+		UpdateSummoner      func(childComplexity int, gameName string, tagLine string, region string) int
 	}
 
 	PageCount struct {
@@ -449,6 +466,8 @@ type ComplexityRoot struct {
 	Query struct {
 		AdSlots             func(childComplexity int, keys []string) int
 		Admin               func(childComplexity int) int
+		BlogPost            func(childComplexity int, slug string) int
+		BlogPosts           func(childComplexity int) int
 		ChampionDetail      func(childComplexity int, champion string, queue int, tier string, patch *string, region string, role *string) int
 		ChampionStats       func(childComplexity int, queue int, tier string, patch *string, role *string, region string) int
 		Leaderboard         func(childComplexity int, region string, queue string, limit int) int
@@ -568,6 +587,7 @@ type AdminResolver interface {
 	Analytics(ctx context.Context, obj *custom.AdminModel, days int) (*model.AnalyticsSummary, error)
 	TopPages(ctx context.Context, obj *custom.AdminModel, days int, limit int) ([]*model.PageCount, error)
 	AdSlots(ctx context.Context, obj *custom.AdminModel) ([]*model.AdSlot, error)
+	BlogPosts(ctx context.Context, obj *custom.AdminModel) ([]*model.BlogPost, error)
 	Players(ctx context.Context, obj *custom.AdminModel, limit int) ([]*model.Summoner, error)
 	CrawlerStatus(ctx context.Context, obj *custom.AdminModel) ([]*model.CrawlerPlatformStatus, error)
 	RateLimits(ctx context.Context, obj *custom.AdminModel) ([]*model.RateLimitStatus, error)
@@ -579,6 +599,8 @@ type MutationResolver interface {
 	UpdateSummoner(ctx context.Context, gameName string, tagLine string, region string) (*model.Summoner, error)
 	AdminUpsertAdSlot(ctx context.Context, input model.AdSlotInput) (*model.AdSlot, error)
 	AdminDeleteAdSlot(ctx context.Context, key string) (bool, error)
+	AdminUpsertBlogPost(ctx context.Context, input model.BlogPostInput) (*model.BlogPost, error)
+	AdminDeleteBlogPost(ctx context.Context, slug string) (bool, error)
 	AdminTriggerUpdate(ctx context.Context, gameName string, tagLine string, region string) (*model.Summoner, error)
 	AdminRequeueStuck(ctx context.Context) (int, error)
 }
@@ -600,6 +622,8 @@ type QueryResolver interface {
 	Patches(ctx context.Context) ([]string, error)
 	MatchupPairs(ctx context.Context, queue int, minGames int, perChamp int) ([]*model.MatchupPair, error)
 	AdSlots(ctx context.Context, keys []string) ([]*model.AdSlot, error)
+	BlogPosts(ctx context.Context) ([]*model.BlogPost, error)
+	BlogPost(ctx context.Context, slug string) (*model.BlogPost, error)
 	Admin(ctx context.Context) (*custom.AdminModel, error)
 	Summoner(ctx context.Context, gameName string, tagLine string, region string) (*model.Summoner, error)
 	Matches(ctx context.Context, puuid string, region string, count int) ([]*model.Match, error)
@@ -730,6 +754,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Admin.Analytics(childComplexity, args["days"].(int)), true
+	case "Admin.blogPosts":
+		if e.ComplexityRoot.Admin.BlogPosts == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Admin.BlogPosts(childComplexity), true
 	case "Admin.crawlerStatus":
 		if e.ComplexityRoot.Admin.CrawlerStatus == nil {
 			break
@@ -835,6 +865,73 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AnalyticsSummary.Sessions(childComplexity), true
+
+	case "BlogPost.blocks":
+		if e.ComplexityRoot.BlogPost.Blocks == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BlogPost.Blocks(childComplexity), true
+	case "BlogPost.cover":
+		if e.ComplexityRoot.BlogPost.Cover == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BlogPost.Cover(childComplexity), true
+	case "BlogPost.date":
+		if e.ComplexityRoot.BlogPost.Date == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BlogPost.Date(childComplexity), true
+	case "BlogPost.description":
+		if e.ComplexityRoot.BlogPost.Description == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BlogPost.Description(childComplexity), true
+	case "BlogPost.minutes":
+		if e.ComplexityRoot.BlogPost.Minutes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BlogPost.Minutes(childComplexity), true
+	case "BlogPost.published":
+		if e.ComplexityRoot.BlogPost.Published == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BlogPost.Published(childComplexity), true
+	case "BlogPost.slug":
+		if e.ComplexityRoot.BlogPost.Slug == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BlogPost.Slug(childComplexity), true
+	case "BlogPost.tags":
+		if e.ComplexityRoot.BlogPost.Tags == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BlogPost.Tags(childComplexity), true
+	case "BlogPost.title":
+		if e.ComplexityRoot.BlogPost.Title == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BlogPost.Title(childComplexity), true
+	case "BlogPost.updated":
+		if e.ComplexityRoot.BlogPost.Updated == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BlogPost.Updated(childComplexity), true
+	case "BlogPost.updatedAt":
+		if e.ComplexityRoot.BlogPost.UpdatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BlogPost.UpdatedAt(childComplexity), true
 
 	case "BuildCount.games":
 		if e.ComplexityRoot.BuildCount.Games == nil {
@@ -1753,6 +1850,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.AdminDeleteAdSlot(childComplexity, args["key"].(string)), true
+	case "Mutation.adminDeleteBlogPost":
+		if e.ComplexityRoot.Mutation.AdminDeleteBlogPost == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_adminDeleteBlogPost_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AdminDeleteBlogPost(childComplexity, args["slug"].(string)), true
 	case "Mutation.adminRequeueStuck":
 		if e.ComplexityRoot.Mutation.AdminRequeueStuck == nil {
 			break
@@ -1781,6 +1889,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.AdminUpsertAdSlot(childComplexity, args["input"].(model.AdSlotInput)), true
+	case "Mutation.adminUpsertBlogPost":
+		if e.ComplexityRoot.Mutation.AdminUpsertBlogPost == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_adminUpsertBlogPost_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AdminUpsertBlogPost(childComplexity, args["input"].(model.BlogPostInput)), true
 	case "Mutation.updateSummoner":
 		if e.ComplexityRoot.Mutation.UpdateSummoner == nil {
 			break
@@ -2470,6 +2589,23 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Admin(childComplexity), true
+	case "Query.blogPost":
+		if e.ComplexityRoot.Query.BlogPost == nil {
+			break
+		}
+
+		args, err := ec.field_Query_blogPost_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.BlogPost(childComplexity, args["slug"].(string)), true
+	case "Query.blogPosts":
+		if e.ComplexityRoot.Query.BlogPosts == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.BlogPosts(childComplexity), true
 	case "Query.championDetail":
 		if e.ComplexityRoot.Query.ChampionDetail == nil {
 			break
@@ -2962,6 +3098,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 	ec := newExecutionContext(opCtx, e, make(chan graphql.DeferredResult))
 	inputUnmarshalMap := graphql.BuildUnmarshalerMap(
 		ec.unmarshalInputAdSlotInput,
+		ec.unmarshalInputBlogPostInput,
 	)
 	first := true
 
@@ -3110,6 +3247,8 @@ func (ec *executionContext) childFields_Admin(ctx context.Context, field graphql
 		return ec.fieldContext_Admin_topPages(ctx, field)
 	case "adSlots":
 		return ec.fieldContext_Admin_adSlots(ctx, field)
+	case "blogPosts":
+		return ec.fieldContext_Admin_blogPosts(ctx, field)
 	case "players":
 		return ec.fieldContext_Admin_players(ctx, field)
 	case "crawlerStatus":
@@ -3138,6 +3277,34 @@ func (ec *executionContext) childFields_AnalyticsSummary(ctx context.Context, fi
 		return ec.fieldContext_AnalyticsSummary_pagesPerSession(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AnalyticsSummary", field.Name)
+}
+
+func (ec *executionContext) childFields_BlogPost(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "slug":
+		return ec.fieldContext_BlogPost_slug(ctx, field)
+	case "title":
+		return ec.fieldContext_BlogPost_title(ctx, field)
+	case "description":
+		return ec.fieldContext_BlogPost_description(ctx, field)
+	case "date":
+		return ec.fieldContext_BlogPost_date(ctx, field)
+	case "updated":
+		return ec.fieldContext_BlogPost_updated(ctx, field)
+	case "tags":
+		return ec.fieldContext_BlogPost_tags(ctx, field)
+	case "minutes":
+		return ec.fieldContext_BlogPost_minutes(ctx, field)
+	case "cover":
+		return ec.fieldContext_BlogPost_cover(ctx, field)
+	case "blocks":
+		return ec.fieldContext_BlogPost_blocks(ctx, field)
+	case "published":
+		return ec.fieldContext_BlogPost_published(ctx, field)
+	case "updatedAt":
+		return ec.fieldContext_BlogPost_updatedAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type BlogPost", field.Name)
 }
 
 func (ec *executionContext) childFields_BuildCount(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -4254,6 +4421,20 @@ func (ec *executionContext) field_Mutation_adminDeleteAdSlot_args(ctx context.Co
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_adminDeleteBlogPost_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "slug",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["slug"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_adminTriggerUpdate_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -4290,6 +4471,20 @@ func (ec *executionContext) field_Mutation_adminUpsertAdSlot_args(ctx context.Co
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.AdSlotInput, error) {
 			return ec.unmarshalNAdSlotInput2githubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐAdSlotInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_adminUpsertBlogPost_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.BlogPostInput, error) {
+			return ec.unmarshalNBlogPostInput2githubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐBlogPostInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -4471,6 +4666,20 @@ func (ec *executionContext) field_Query_adSlots_args(ctx context.Context, rawArg
 		return nil, err
 	}
 	args["keys"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_blogPost_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "slug",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["slug"] = arg0
 	return args, nil
 }
 
@@ -5401,6 +5610,38 @@ func (ec *executionContext) fieldContext_Admin_adSlots(_ context.Context, field 
 	return fc, nil
 }
 
+func (ec *executionContext) _Admin_blogPosts(ctx context.Context, field graphql.CollectedField, obj *custom.AdminModel) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Admin_blogPosts(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Admin().BlogPosts(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.BlogPost) graphql.Marshaler {
+			return ec.marshalNBlogPost2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐBlogPostᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Admin_blogPosts(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Admin",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BlogPost(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Admin_players(ctx context.Context, field graphql.CollectedField, obj *custom.AdminModel) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -5710,6 +5951,259 @@ func (ec *executionContext) _AnalyticsSummary_pagesPerSession(ctx context.Contex
 }
 func (ec *executionContext) fieldContext_AnalyticsSummary_pagesPerSession(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AnalyticsSummary", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _BlogPost_slug(ctx context.Context, field graphql.CollectedField, obj *model.BlogPost) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BlogPost_slug(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Slug, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BlogPost_slug(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BlogPost", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _BlogPost_title(ctx context.Context, field graphql.CollectedField, obj *model.BlogPost) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BlogPost_title(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Title, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BlogPost_title(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BlogPost", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _BlogPost_description(ctx context.Context, field graphql.CollectedField, obj *model.BlogPost) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BlogPost_description(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Description, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BlogPost_description(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BlogPost", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _BlogPost_date(ctx context.Context, field graphql.CollectedField, obj *model.BlogPost) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BlogPost_date(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Date, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BlogPost_date(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BlogPost", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _BlogPost_updated(ctx context.Context, field graphql.CollectedField, obj *model.BlogPost) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BlogPost_updated(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Updated, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_BlogPost_updated(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BlogPost", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _BlogPost_tags(ctx context.Context, field graphql.CollectedField, obj *model.BlogPost) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BlogPost_tags(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Tags, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BlogPost_tags(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BlogPost", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _BlogPost_minutes(ctx context.Context, field graphql.CollectedField, obj *model.BlogPost) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BlogPost_minutes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Minutes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BlogPost_minutes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BlogPost", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _BlogPost_cover(ctx context.Context, field graphql.CollectedField, obj *model.BlogPost) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BlogPost_cover(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Cover, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_BlogPost_cover(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BlogPost", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _BlogPost_blocks(ctx context.Context, field graphql.CollectedField, obj *model.BlogPost) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BlogPost_blocks(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Blocks, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BlogPost_blocks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BlogPost", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _BlogPost_published(ctx context.Context, field graphql.CollectedField, obj *model.BlogPost) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BlogPost_published(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Published, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BlogPost_published(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BlogPost", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _BlogPost_updatedAt(ctx context.Context, field graphql.CollectedField, obj *model.BlogPost) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BlogPost_updatedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UpdatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BlogPost_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BlogPost", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
 func (ec *executionContext) _BuildCount_items(ctx context.Context, field graphql.CollectedField, obj *model.BuildCount) (ret graphql.Marshaler) {
@@ -9459,6 +9953,94 @@ func (ec *executionContext) fieldContext_Mutation_adminDeleteAdSlot(ctx context.
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_adminUpsertBlogPost(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_adminUpsertBlogPost(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AdminUpsertBlogPost(ctx, fc.Args["input"].(model.BlogPostInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.BlogPost) graphql.Marshaler {
+			return ec.marshalNBlogPost2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐBlogPost(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_adminUpsertBlogPost(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BlogPost(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_adminUpsertBlogPost_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_adminDeleteBlogPost(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_adminDeleteBlogPost(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AdminDeleteBlogPost(ctx, fc.Args["slug"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_adminDeleteBlogPost(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_adminDeleteBlogPost_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_adminTriggerUpdate(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -12409,6 +12991,82 @@ func (ec *executionContext) fieldContext_Query_adSlots(ctx context.Context, fiel
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_blogPosts(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_blogPosts(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().BlogPosts(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.BlogPost) graphql.Marshaler {
+			return ec.marshalNBlogPost2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐBlogPostᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_blogPosts(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BlogPost(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_blogPost(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_blogPost(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().BlogPost(ctx, fc.Args["slug"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.BlogPost) graphql.Marshaler {
+			return ec.marshalOBlogPost2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐBlogPost(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Query_blogPost(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BlogPost(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_blogPost_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_admin(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -15255,6 +15913,99 @@ func (ec *executionContext) unmarshalInputAdSlotInput(ctx context.Context, obj a
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputBlogPostInput(ctx context.Context, obj any) (model.BlogPostInput, error) {
+	var it model.BlogPostInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"slug", "title", "description", "date", "updated", "tags", "minutes", "cover", "blocks", "published"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "slug":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("slug"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Slug = data
+		case "title":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("title"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Title = data
+		case "description":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("description"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Description = data
+		case "date":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("date"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Date = data
+		case "updated":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("updated"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Updated = data
+		case "tags":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("tags"))
+			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Tags = data
+		case "minutes":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("minutes"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Minutes = data
+		case "cover":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("cover"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Cover = data
+		case "blocks":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("blocks"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Blocks = data
+		case "published":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("published"))
+			data, err := ec.unmarshalNBoolean2bool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Published = data
+		}
+	}
+	return it, nil
+}
+
 // endregion **************************** input.gotpl *****************************
 
 // region    ************************** interface.gotpl ***************************
@@ -15639,6 +16390,44 @@ func (ec *executionContext) _Admin(ctx context.Context, sel ast.SelectionSet, ob
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+		case "blogPosts":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Admin_blogPosts(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
 		case "players":
 			field := field
 
@@ -15917,6 +16706,94 @@ func (ec *executionContext) _AnalyticsSummary(ctx context.Context, sel ast.Selec
 			}
 		case "pagesPerSession":
 			out.Values[i] = ec._AnalyticsSummary_pagesPerSession(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var blogPostImplementors = []string{"BlogPost"}
+
+func (ec *executionContext) _BlogPost(ctx context.Context, sel ast.SelectionSet, obj *model.BlogPost) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, blogPostImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("BlogPost")
+		case "slug":
+			out.Values[i] = ec._BlogPost_slug(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "title":
+			out.Values[i] = ec._BlogPost_title(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "description":
+			out.Values[i] = ec._BlogPost_description(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "date":
+			out.Values[i] = ec._BlogPost_date(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "updated":
+			out.Values[i] = ec._BlogPost_updated(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "tags":
+			out.Values[i] = ec._BlogPost_tags(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "minutes":
+			out.Values[i] = ec._BlogPost_minutes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cover":
+			out.Values[i] = ec._BlogPost_cover(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "blocks":
+			out.Values[i] = ec._BlogPost_blocks(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "published":
+			out.Values[i] = ec._BlogPost_published(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "updatedAt":
+			out.Values[i] = ec._BlogPost_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -17509,6 +18386,20 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "adminUpsertBlogPost":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_adminUpsertBlogPost(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "adminDeleteBlogPost":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_adminDeleteBlogPost(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "adminTriggerUpdate":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_adminTriggerUpdate(ctx, field)
@@ -18854,6 +19745,50 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				}()
 				res = ec._Query_adSlots(ctx, field)
 				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "blogPosts":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_blogPosts(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "blogPost":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_blogPost(ctx, field)
+				if res == graphql.RequiredNull {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
 				return res
@@ -20216,6 +21151,41 @@ func (ec *executionContext) marshalNAnalyticsSummary2ᚖgithubᚗcomᚋtursucu�
 	return ec._AnalyticsSummary(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNBlogPost2githubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐBlogPost(ctx context.Context, sel ast.SelectionSet, v model.BlogPost) graphql.Marshaler {
+	return ec._BlogPost(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNBlogPost2ᚕᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐBlogPostᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.BlogPost) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNBlogPost2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐBlogPost(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNBlogPost2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐBlogPost(ctx context.Context, sel ast.SelectionSet, v *model.BlogPost) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._BlogPost(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNBlogPostInput2githubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐBlogPostInput(ctx context.Context, v any) (model.BlogPostInput, error) {
+	res, err := ec.unmarshalInputBlogPostInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) unmarshalNBoolean2bool(ctx context.Context, v any) (bool, error) {
 	res, err := graphql.UnmarshalBoolean(v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -21457,6 +22427,13 @@ func (ec *executionContext) marshalN__TypeKind2string(ctx context.Context, sel a
 	return res
 }
 
+func (ec *executionContext) marshalOBlogPost2ᚖgithubᚗcomᚋtursucuᚋreportggᚋbackendᚋgraphᚋmodelᚐBlogPost(ctx context.Context, sel ast.SelectionSet, v *model.BlogPost) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._BlogPost(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalOBoolean2bool(ctx context.Context, v any) (bool, error) {
 	res, err := graphql.UnmarshalBoolean(v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -21590,6 +22567,42 @@ func (ec *executionContext) marshalOShardCount2ᚖgithubᚗcomᚋtursucuᚋrepor
 		return graphql.Null
 	}
 	return ec._ShardCount(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOString2ᚕstringᚄ(ctx context.Context, v any) ([]string, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var vSlice []any
+	vSlice = graphql.CoerceList(v)
+	var err error
+	res := make([]string, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNString2string(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) marshalOString2ᚕstringᚄ(ctx context.Context, sel ast.SelectionSet, v []string) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := make(graphql.Array, len(v))
+	for i := range v {
+		ret[i] = ec.marshalNString2string(ctx, sel, v[i])
+	}
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) unmarshalOString2ᚖstring(ctx context.Context, v any) (*string, error) {

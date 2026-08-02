@@ -45,6 +45,41 @@ type AnalyticsSummary struct {
 	PagesPerSession float64 `json:"pagesPerSession"`
 }
 
+// Panelden yazılan blog yazısı. Bloklar JSON metni olarak taşınır: blok
+// şeması frontend'de tipli (lib/blog/posts.ts Block) ve tek okuyucusu orası —
+// GraphQL'de blok başına union açmak şemayı da resolver'ı da şişirirdi.
+type BlogPost struct {
+	Slug        string `json:"slug"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	// ISO tarih (YYYY-MM-DD) — Article şeması + liste sırası.
+	Date string `json:"date"`
+	// ISO tarih; boşsa 'güncellendi' gösterilmez.
+	Updated *string  `json:"updated,omitempty"`
+	Tags    []string `json:"tags"`
+	// Okuma süresi (dk).
+	Minutes int `json:"minutes"`
+	// Kapak görseli: mutlak URL ya da DDragon yolu; boşsa kapaksız.
+	Cover *string `json:"cover,omitempty"`
+	// Block[] dizisi, JSON metni.
+	Blocks    string `json:"blocks"`
+	Published bool   `json:"published"`
+	UpdatedAt string `json:"updatedAt"`
+}
+
+type BlogPostInput struct {
+	Slug        string   `json:"slug"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Date        *string  `json:"date,omitempty"`
+	Updated     *string  `json:"updated,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
+	Minutes     *int     `json:"minutes,omitempty"`
+	Cover       *string  `json:"cover,omitempty"`
+	Blocks      *string  `json:"blocks,omitempty"`
+	Published   bool     `json:"published"`
+}
+
 // Çekirdek build üçlüsü (ilk üç envanter slotu, id sıralı).
 type BuildCount struct {
 	Items []int `json:"items"`

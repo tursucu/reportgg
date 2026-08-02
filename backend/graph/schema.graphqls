@@ -401,6 +401,41 @@ type AdSlot {
   updatedAt: String!
 }
 
+"""Panelden yazılan blog yazısı. Bloklar JSON metni olarak taşınır: blok
+şeması frontend'de tipli (lib/blog/posts.ts Block) ve tek okuyucusu orası —
+GraphQL'de blok başına union açmak şemayı da resolver'ı da şişirirdi."""
+type BlogPost {
+  slug: ID!
+  title: String!
+  description: String!
+  """ISO tarih (YYYY-MM-DD) — Article şeması + liste sırası."""
+  date: String!
+  """ISO tarih; boşsa 'güncellendi' gösterilmez."""
+  updated: String
+  tags: [String!]!
+  """Okuma süresi (dk)."""
+  minutes: Int!
+  """Kapak görseli: mutlak URL ya da DDragon yolu; boşsa kapaksız."""
+  cover: String
+  """Block[] dizisi, JSON metni."""
+  blocks: String!
+  published: Boolean!
+  updatedAt: String!
+}
+
+input BlogPostInput {
+  slug: ID!
+  title: String!
+  description: String!
+  date: String
+  updated: String
+  tags: [String!]
+  minutes: Int
+  cover: String
+  blocks: String
+  published: Boolean!
+}
+
 input AdSlotInput {
   key: ID!
   name: String!
@@ -440,6 +475,8 @@ type Admin {
   topPages(days: Int! = 7, limit: Int! = 10): [PageCount!]!
   """Tüm reklam alanları (pasifler dahil)."""
   adSlots: [AdSlot!]!
+  """Tüm blog yazıları — taslaklar dahil (panel listesi)."""
+  blogPosts: [BlogPost!]!
   """Kayıtlı oyuncular (en son güncellenenler)."""
   players(limit: Int! = 20): [Summoner!]!
   """Ladder crawler durumu, platform başına."""
@@ -550,6 +587,13 @@ type Query {
   """Aktif reklam alanları (yalnızca enabled + tarih aralığında olanlar)."""
   adSlots(keys: [String!]!): [AdSlot!]!
 
+  """Yayımlanmış blog yazıları (yeniden eskiye). Panelden yazılan içerik;
+  frontend'deki statik yazılarla slug bazında birleştirilir."""
+  blogPosts: [BlogPost!]!
+
+  """Tek yazı; yayımlanmamışsa null (kamu yolu taslak göstermez)."""
+  blogPost(slug: ID!): BlogPost
+
   """Admin paneli sorguları — X-Admin-Token başlığı ister."""
   admin: Admin!
 
@@ -615,6 +659,12 @@ type Mutation {
 
   """Reklam alanını sil."""
   adminDeleteAdSlot(key: ID!): Boolean!
+
+  """Blog yazısı oluştur/güncelle (slug normalize edilir)."""
+  adminUpsertBlogPost(input: BlogPostInput!): BlogPost!
+
+  """Blog yazısını kalıcı sil (yayından kaldırmak için published:false yeter)."""
+  adminDeleteBlogPost(slug: ID!): Boolean!
 
   """Bir oyuncuyu manuel tetikle (cooldown'u atlar)."""
   adminTriggerUpdate(gameName: String!, tagLine: String!, region: String!): Summoner

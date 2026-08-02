@@ -9,7 +9,18 @@ export type Block =
   | { t: "h3"; x: string }
   | { t: "ul"; x: string[] }
   | { t: "quote"; x: string }
-  | { t: "table"; head: string[]; rows: string[][] };
+  | { t: "table"; head: string[]; rows: string[][] }
+  // --- görsel bloklar (2026-08-02): metin duvarını kıran öğeler ---
+  /** Tam genişlik görsel + isteğe bağlı alt yazı. src mutlak URL ya da DDragon yolu. */
+  | { t: "image"; src: string; caption?: string; alt?: string }
+  /** Şampiyon splash şeridi: DDragon'dan çizilir, ad/rol etiketiyle. */
+  | { t: "champions"; names: string[]; caption?: string }
+  /** Vurgu kutusu: bilgi/uyarı/ipucu tonlarıyla. */
+  | { t: "callout"; x: string; tone?: "info" | "warn" | "tip"; title?: string }
+  /** Sayı kartları şeridi — "%53.2 WR" gibi tek bakışta okunan veriler. */
+  | { t: "stats"; items: { label: string; value: string; hint?: string }[] }
+  /** Bölüm ayracı. */
+  | { t: "divider" };
 
 export interface Post {
   slug: string;
@@ -21,7 +32,91 @@ export interface Post {
   tags: string[];
   /** Okuma süresi (dk) — listede gösterilir. */
   minutes: number;
+  /** Kapak görseli (mutlak URL ya da DDragon yolu); yoksa kapaksız kart. */
+  cover?: string;
   blocks: Block[];
+}
+
+/**
+ * Panelden gelen blok JSON'unu güvenli Block[]'e çevirir. Bilinmeyen tipler
+ * ve bozuk alanlar SESSİZCE düşer: yazının tamamının kaybolmasındansa tek
+ * bloğun görünmemesi yeğdir. (Backend zaten JSON geçerliliğini doğruluyor;
+ * burada şekil doğrulaması yapılır — panel yeni bir blok tipini eski
+ * frontend'e gönderirse sayfa çökmesin.)
+ */
+export function parseBlocks(json: string): Block[] {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw)) return [];
+  const str = (v: unknown): v is string => typeof v === "string";
+  const strArr = (v: unknown): v is string[] => Array.isArray(v) && v.every(str);
+  const out: Block[] = [];
+  for (const b of raw) {
+    if (!b || typeof b !== "object") continue;
+    const o = b as Record<string, unknown>;
+    switch (o.t) {
+      case "p":
+      case "h2":
+      case "h3":
+      case "quote":
+        if (str(o.x)) out.push({ t: o.t, x: o.x } as Block);
+        break;
+      case "ul":
+        if (strArr(o.x)) out.push({ t: "ul", x: o.x });
+        break;
+      case "table":
+        if (strArr(o.head) && Array.isArray(o.rows) && o.rows.every(strArr)) {
+          out.push({ t: "table", head: o.head, rows: o.rows as string[][] });
+        }
+        break;
+      case "image":
+        if (str(o.src)) {
+          out.push({
+            t: "image",
+            src: o.src,
+            caption: str(o.caption) ? o.caption : undefined,
+            alt: str(o.alt) ? o.alt : undefined,
+          });
+        }
+        break;
+      case "champions":
+        if (strArr(o.names) && o.names.length > 0) {
+          out.push({
+            t: "champions",
+            names: o.names.slice(0, 6),
+            caption: str(o.caption) ? o.caption : undefined,
+          });
+        }
+        break;
+      case "callout":
+        if (str(o.x)) {
+          const tone = o.tone === "warn" || o.tone === "tip" ? o.tone : "info";
+          out.push({ t: "callout", x: o.x, tone, title: str(o.title) ? o.title : undefined });
+        }
+        break;
+      case "stats":
+        if (Array.isArray(o.items)) {
+          const items = o.items
+            .filter((i): i is Record<string, unknown> => !!i && typeof i === "object")
+            .filter((i) => str(i.label) && str(i.value))
+            .map((i) => ({
+              label: i.label as string,
+              value: i.value as string,
+              hint: str(i.hint) ? i.hint : undefined,
+            }));
+          if (items.length) out.push({ t: "stats", items });
+        }
+        break;
+      case "divider":
+        out.push({ t: "divider" });
+        break;
+    }
+  }
+  return out;
 }
 
 export const POSTS: Post[] = [

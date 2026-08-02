@@ -1,7 +1,7 @@
 import { SITE_URL } from "@/lib/site";
 import { REGIONS } from "@/lib/regions";
 import { serverOp } from "@/lib/serverGql";
-import { sortedPosts } from "@/lib/blog/posts";
+import { allPosts } from "@/lib/blog/source";
 import {
   championFacetUrlset,
   championIds,
@@ -78,7 +78,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
         { loc: `${SITE_URL}/lol/leaderboard`, changefreq: "hourly", priority: 0.6 },
         { loc: `${SITE_URL}/lol/dna`, changefreq: "monthly", priority: 0.6 },
         { loc: `${SITE_URL}/blog`, changefreq: "weekly", priority: 0.8 },
-        ...sortedPosts().map((p) => ({
+        // Panelden yazılan yazılar da envantere girer (statikle birleşik liste).
+        ...(await allPosts()).map((p) => ({
           loc: `${SITE_URL}/blog/${p.slug}`,
           lastmod: `${p.updated ?? p.date}T00:00:00Z`,
           changefreq: "monthly" as const,

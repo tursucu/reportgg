@@ -21,6 +21,7 @@ import {
   type PageCount,
   type QueueStats,
 } from "@/lib/adminApi";
+import BlogSection, { type BlogPostRow } from "./BlogSection";
 import type { Summoner } from "@/lib/graphql";
 import { profileIcon } from "@/lib/ddragon";
 import { usePrefs } from "@/lib/prefs";
@@ -98,6 +99,12 @@ const ERRORS_QUERY = `query($days:Int!){admin{
 const ADS_QUERY = `query{admin{
   liveVisitors
   adSlots{key name enabled kind imageUrl linkUrl html startsAt endsAt updatedAt}
+  ${BADGE_FIELD}
+}}`;
+
+const BLOG_LIST_QUERY = `query{admin{
+  liveVisitors
+  blogPosts{slug title description date updated tags minutes cover blocks published updatedAt}
   ${BADGE_FIELD}
 }}`;
 
@@ -216,7 +223,7 @@ interface CrawlerData {
   rateLimits: RateLimitStatus[];
 }
 
-type Page = "dash" | "crawler" | "errors" | "ads" | "players";
+type Page = "dash" | "crawler" | "errors" | "ads" | "blog" | "players";
 type BusyState = "idle" | "busy" | "done";
 
 const EMPTY_AD_FORM = {
@@ -235,6 +242,8 @@ const NAV_ICONS: Record<Page, string> = {
   crawler: "M8 1l2 3h-4zM8 15l-2-3h4zM1 8l3-2v4zM15 8l-3 2V6zM6.5 6.5h3v3h-3z",
   errors: "M8 1L15 14H1L8 1zm-.8 5h1.6v4H7.2V6zm0 5h1.6v1.6H7.2V11z",
   ads: "M2 3h12v8H2V3zm2 10h8v1.5H4V13z",
+  // blog: sayfa + satırlar (kalem ucu sağ üstte)
+  blog: "M3 1.5h7l3 3v10H3v-13zm1.8 4.2h6v1.2h-6V5.7zm0 3h6v1.2h-6V8.7zm0 3h4v1.2h-4v-1.2z",
   players: "M8 2a3 3 0 110 6 3 3 0 010-6zM2 14c0-3 2.7-4.5 6-4.5s6 1.5 6 4.5H2z",
 };
 
@@ -269,6 +278,7 @@ export default function AdminPage() {
   const [errGroups, setErrGroups] = useState<ErrorGroup[] | null>(null);
   const [slots, setSlots] = useState<AdminAdSlot[] | null>(null);
   const [playersList, setPlayersList] = useState<Summoner[] | null>(null);
+  const [blogPosts, setBlogPosts] = useState<BlogPostRow[] | null>(null);
 
   // interactions
   const [expErr, setExpErr] = useState<string | null>(null);
@@ -311,6 +321,7 @@ export default function AdminPage() {
     setErrGroups(null);
     setSlots(null);
     setPlayersList(null);
+    setBlogPosts(null);
   }, []);
 
   /** Auth errors drop back to login; anything else raises the offline banner. */
@@ -383,6 +394,13 @@ export default function AdminPage() {
           admin: { liveVisitors: number; adSlots: AdminAdSlot[]; recent: RecentStamp[] };
         }>(ADS_QUERY);
         setSlots(d.admin.adSlots);
+        setLiveVisitors(d.admin.liveVisitors);
+        applyBadge(d.admin.recent);
+      } else if (page === "blog") {
+        const d = await adminGql<{
+          admin: { liveVisitors: number; blogPosts: BlogPostRow[]; recent: RecentStamp[] };
+        }>(BLOG_LIST_QUERY);
+        setBlogPosts(d.admin.blogPosts);
         setLiveVisitors(d.admin.liveVisitors);
         applyBadge(d.admin.recent);
       } else {
@@ -706,6 +724,7 @@ export default function AdminPage() {
     ["crawler", L.navCrawler],
     ["errors", L.navErrors],
     ["ads", L.navAds],
+    ["blog", "Blog"],
     ["players", L.navPlayers],
   ];
 
@@ -714,6 +733,7 @@ export default function AdminPage() {
     crawler: [L.crawlerTitle, L.crawlerSub],
     errors: [L.errorsTitle, L.errorsSub],
     ads: [L.adsTitle, L.adsSub],
+    blog: ["Blog", "Editoryal içerik — panelden yaz, anında yayında"],
     players: [L.playersTitle, L.playersSub],
   };
 
@@ -722,6 +742,7 @@ export default function AdminPage() {
     (page === "crawler" && !crawler) ||
     (page === "errors" && !errGroups) ||
     (page === "ads" && !slots) ||
+    (page === "blog" && !blogPosts) ||
     (page === "players" && !playersList);
 
   const dayTab = (d: number, active: boolean, onGo: () => void, label: string) => (
@@ -1779,6 +1800,18 @@ export default function AdminPage() {
         )}
 
         {/* ==== ADS ==== */}
+        {!loading && page === "blog" && blogPosts && (
+          <BlogSection
+            posts={blogPosts}
+            V={V}
+            mono={MONO}
+            onChanged={() => {
+              setBlogPosts(null); // yeniden çekilsin (polling anında yakalar)
+              void refresh();
+            }}
+          />
+        )}
+
         {!loading && page === "ads" && slots && (
           <div>
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 14 }}>

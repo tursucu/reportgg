@@ -94,6 +94,11 @@ func (r *adminResolver) AdSlots(ctx context.Context, obj *custom.AdminModel) ([]
 	return out, nil
 }
 
+// BlogPosts is the resolver for the blogPosts field.
+func (r *adminResolver) BlogPosts(ctx context.Context, obj *custom.AdminModel) ([]*model.BlogPost, error) {
+	return r.blogList(ctx, false) // taslaklar dahil
+}
+
 // Players is the resolver for the players field.
 func (r *adminResolver) Players(ctx context.Context, obj *custom.AdminModel, limit int) ([]*model.Summoner, error) {
 	players, err := r.Svc.RecentPlayers(ctx, int64(limit))
@@ -267,6 +272,22 @@ func (r *mutationResolver) AdminDeleteAdSlot(ctx context.Context, key string) (b
 		return false, err
 	}
 	return r.Ads.Delete(ctx, key)
+}
+
+// AdminUpsertBlogPost is the resolver for the adminUpsertBlogPost field.
+func (r *mutationResolver) AdminUpsertBlogPost(ctx context.Context, input model.BlogPostInput) (*model.BlogPost, error) {
+	if err := r.requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	return r.blogUpsert(ctx, input)
+}
+
+// AdminDeleteBlogPost is the resolver for the adminDeleteBlogPost field.
+func (r *mutationResolver) AdminDeleteBlogPost(ctx context.Context, slug string) (bool, error) {
+	if err := r.requireAdmin(ctx); err != nil {
+		return false, err
+	}
+	return r.Blog.Delete(ctx, slug)
 }
 
 // AdminTriggerUpdate is the resolver for the adminTriggerUpdate field.
@@ -467,6 +488,16 @@ func (r *queryResolver) AdSlots(ctx context.Context, keys []string) ([]*model.Ad
 		out[i] = toModelAdSlot(&slots[i])
 	}
 	return out, nil
+}
+
+// BlogPosts is the resolver for the blogPosts field.
+func (r *queryResolver) BlogPosts(ctx context.Context) ([]*model.BlogPost, error) {
+	return r.blogList(ctx, true) // kamu yolu: yalnız yayımlananlar
+}
+
+// BlogPost is the resolver for the blogPost field.
+func (r *queryResolver) BlogPost(ctx context.Context, slug string) (*model.BlogPost, error) {
+	return r.blogOne(ctx, slug)
 }
 
 // Admin is the resolver for the admin field.

@@ -17,6 +17,7 @@ import (
 
 	"github.com/tursucu/reportgg/backend/graph"
 	"github.com/tursucu/reportgg/backend/internal/ads"
+	"github.com/tursucu/reportgg/backend/internal/blog"
 	"github.com/tursucu/reportgg/backend/internal/aggregate"
 	"github.com/tursucu/reportgg/backend/internal/analytics"
 	"github.com/tursucu/reportgg/backend/internal/compact"
@@ -125,6 +126,7 @@ func main() {
 		log.Fatalf("analytics: %v", err)
 	}
 	adsSvc := ads.New(store.Database())
+	blogSvc := blog.New(store.Database()) // panelden yönetilen editoryal içerik
 
 	if cfg.AdminToken == "" {
 		log.Println("UYARI: ADMIN_TOKEN ayarlanmamış — admin API kapalı")
@@ -184,6 +186,7 @@ func main() {
 		Svc:        svc,
 		An:         an,
 		Ads:        adsSvc,
+		Blog:       blogSvc,
 		Errs:       errs,
 		Agg:        agg,
 		Sys:        guard,

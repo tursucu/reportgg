@@ -2,20 +2,28 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Blocks } from "../blocks";
-import { postBySlug, sortedPosts } from "@/lib/blog/posts";
+import { allPosts, postBySlug } from "@/lib/blog/source";
 import { hreflangAlternates } from "@/lib/locales";
 import { SITE_URL } from "@/lib/site";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const post = postBySlug(slug);
+  const post = await postBySlug(slug);
   if (!post) return { title: "Blog | report.gg" };
+  // Kapak varsa OG kartı görselli olur (paylaşımda tıklanma farkı).
+  const images = post.cover ? [post.cover] : undefined;
   return {
     title: `${post.title} | report.gg`,
     description: post.description,
     alternates: { canonical: `/blog/${slug}`, languages: hreflangAlternates(`/blog/${slug}`) },
-    openGraph: { title: post.title, description: post.description, type: "article", url: `/blog/${slug}` },
-    twitter: { card: "summary", title: post.title, description: post.description },
+    openGraph: {
+      title: post.title, description: post.description, type: "article",
+      url: `/blog/${slug}`, images,
+    },
+    twitter: {
+      card: post.cover ? "summary_large_image" : "summary",
+      title: post.title, description: post.description, images,
+    },
   };
 }
 
@@ -27,15 +35,16 @@ function fmtDate(iso: string) {
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const post = postBySlug(slug);
+  const post = await postBySlug(slug);
   if (!post) notFound();
 
-  const others = sortedPosts().filter((p) => p.slug !== slug).slice(0, 2);
+  const others = (await allPosts()).filter((p) => p.slug !== slug).slice(0, 2);
   const jsonLd = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "Article",
     headline: post.title,
     description: post.description,
+    ...(post.cover ? { image: post.cover } : {}),
     datePublished: post.date,
     dateModified: post.updated ?? post.date,
     author: { "@type": "Organization", name: "report.gg", url: `${SITE_URL}/` },
@@ -63,6 +72,17 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       <h1 className="serif" style={{ fontSize: 30, margin: "10px 0 20px", lineHeight: 1.25, letterSpacing: "-.01em" }}>
         {post.title}
       </h1>
+      {post.cover && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={post.cover}
+          alt=""
+          style={{
+            width: "100%", height: "auto", display: "block", marginBottom: 26,
+            borderRadius: 16, border: "1px solid var(--t08)",
+          }}
+        />
+      )}
       <article><Blocks blocks={post.blocks} /></article>
 
       {others.length > 0 && (
