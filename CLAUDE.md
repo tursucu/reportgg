@@ -488,6 +488,37 @@ OG/twitter + BreadcrumbList JSON-LD; champions/tiers/leaderboard'da canonical.
 rozeti, lastMeta expand + grubu-JSON-kopyala. `lib/adminApi.ts` (:8081 + X-Admin-Token).
 Nav ve AnalyticsBeacon `/admin`'de devre dışı. Console token'ları globals.css'te `--rlc-*`.
 
+## Oturum durumu (2026-08-02 — DNA faz 2 bitti, 29 commit push'landı)
+
+**DNA faz 2 (A1) ✅ commit 11cdc00, push'lu — CANLIDA DEĞİL.** Radar artık
+kıyaslı: `Fingerprint.benchmark{tier role games axes}` kesikli poligon +
+lejant + odak önerisi olarak çiziliyor; `/lol/dna` tüm formülleri açıklıyor
+(1 h1 + 7 h2 + canonical + 15 hreflang; kartın "nasıl hesaplanıyor?" linki).
+Benchmark zinciri tier+rol → tier → global, etiket dürüst kalır.
+- Sayaçlar `champion_stats`'ta `dna.*` (patch'siz, tier|rol başına 1 saat
+  memoize). Fold-time yol `timeline.go`'da; `aggregate/dna.go` tek seferlik
+  backfill'i eski maçların `derivedTl` (sv:2) bloklarından doldurur —
+  agg_meta `dna_backfill` işareti, maç başına `dnab` claim'i.
+- **Gerçek veriyle doğrulamada bulunan iki hata düzeltildi:** (1) backfill
+  indeksi `_id` üzerine kısmi indeks kuruyordu → Mongo reddediyor, backfill
+  HİÇ başlamıyordu (anahtar {tla,_id} yapıldı — `_id` tek başına anahtarken
+  partialFilterExpression yasak, bir daha deneme); (2) ladder'ımızda olmayan
+  oyuncuda benchmark erken null dönüyordu → global ortalamaya düşüyor.
+- Ölçüm (dev DB, Challenger-only): benchmark 8/8 test oyuncusunda geldi;
+  **odak satırı (≥8 puan açık) yalnız 1/8'inde tetikleniyor** — elit
+  oyuncular kendi tier ortalamasına yakın olduğundan beklenen davranış, ama
+  eşik gevşetilecekse (≥6) karar kullanıcının.
+- Backfill lokalde indeks kurulumunu bekliyordu (926k maç, yük altında);
+  canlıda ilk açılışta kendiliğinden koşar.
+
+**Doğrulanan diğer durum (2026-08-02):** sunucu disk %64 (23G/38G), RAM
+3.7G'nin 2.7'si kullanımda — D1 (AX52) hâlâ en büyük ops riski, yangın yok.
+Canlı 28 Tem imajında; DNA faz 2 + blog sonrası her şey lokalde+GitHub'da.
+**DD_PATCH 16.14.1 ama canlı DDragon 16.15.1** (A2 gecikmesi): şu an kaçan
+gerçek şampiyon YOK, ama 16.15.1 champion.json'da 173→233 giriş var —
+**60 tanesi `Jade_*` varyantı**; otomasyon yazılırken filtre şart, yoksa
+champions index'i + sitemap 60 sahte şampiyonla şişer.
+
 ## Oturum durumu (2026-07-18 — SEO turu + Skor v2 + 15 bölge CANLIDA)
 
 **2026-07-18 deploy'u (elle, `deploy-manual.sh` — repo kökünde, tekrar
@@ -783,7 +814,9 @@ lp_snapshots, analytics) Storage Box'a — ham maç Riot'tan geri gelir.
 ## Ana Yol Haritası (2026-07-28 — kullanıcıyla revize; tam liste)
 
 **A. Web (aktif geliştirme, lokal — deploy kullanıcı isteyince):**
-A1. DNA faz 2: /dna açıklama sayfası + radar benchmark katmanı (vs tier ort.) + "odaklan" önerisi + marka adı kararı. A2. DDragon sürüm otomasyonu (#0). A3. Maç detay sekmeleri + timeline altın grafiği (#7). A4. Canlı oyun UI (#8). A5. Sihirdar arama önerileri + bölge seçici (nav euw-sabit!). A6. SEO facet'leri (#9b: şampiyon leaderboard'ları en ucuz). A7. Recap UI (#13). A8. Sürekli maç ingesti (#11). A9. 12 dile toplu çeviri turu. A10. Profil stale-while-revalidate (#5).
+~~A1. DNA faz 2~~ ✅ 2026-08-02 (commit 11cdc00): /lol/dna şeffaflık sayfası +
+radar benchmark katmanı + odak önerisi — detay aşağıdaki oturum bölümünde.
+KALAN: marka adı kararı [kullanıcı]. A2. DDragon sürüm otomasyonu (#0). A3. Maç detay sekmeleri + timeline altın grafiği (#7). A4. Canlı oyun UI (#8). A5. Sihirdar arama önerileri + bölge seçici (nav euw-sabit!). A6. SEO facet'leri (#9b: şampiyon leaderboard'ları en ucuz). A7. Recap UI (#13). A8. Sürekli maç ingesti (#11). A9. 12 dile toplu çeviri turu. A10. Profil stale-while-revalidate (#5).
 
 **B. Masaüstü App (WEB'DEN FARKLI MODEL — kullanıcı tanımı 2026-07-28):
 oyun-içi canlı bağlantı + otomatik/manuel rün-eşya aktarımı.**
