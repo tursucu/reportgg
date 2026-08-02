@@ -14,10 +14,21 @@ export function proxy(request: NextRequest) {
   // diğer yollar /admin'e rewrite edilir; /query Caddy'de :8081'e gittiği
   // için buraya hiç düşmez, statik dosyalar matcher'da zaten hariç.
   const host = request.headers.get("host") ?? "";
-  if (host.startsWith("kontrol.") && !pathname.startsWith("/admin") && !pathname.startsWith("/api")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/admin";
-    return NextResponse.rewrite(url);
+  // x-admin-host: rewrite İÇERİDE kaldığından tarayıcıdaki yol "/" olarak
+  // kalır — istemci guard'ları (pathname.startsWith("/admin")) bu host'ta
+  // tutmuyordu, konsol ziyaretleri canlı ziyaretçi + GA4'e düşüyordu.
+  // Başlık layout'ta okunur: analitik bileşenleri hiç render edilmez.
+  if (host.startsWith("kontrol.")) {
+    if (!pathname.startsWith("/admin") && !pathname.startsWith("/api")) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin";
+      const headers = new Headers(request.headers);
+      headers.set("x-admin-host", "1");
+      return NextResponse.rewrite(url, { request: { headers } });
+    }
+    const headers = new Headers(request.headers);
+    headers.set("x-admin-host", "1");
+    return NextResponse.next({ request: { headers } });
   }
 
   // member.report.gg → üyelik yüzeyi (op.gg deseni: member.op.gg).

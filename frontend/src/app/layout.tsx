@@ -97,6 +97,11 @@ export default async function RootLayout({
       : (fromAcceptLanguage(hdrs.get("accept-language")) ?? "en");
   const L = resolveStrings(lang);
   const theme = jar.get("rl-theme")?.value === "dark" ? "dark" : "light";
+  // kontrol.report.gg: konsol trafiği ne canlı ziyaretçi sayılır ne GA4'e
+  // düşer ne de reklam yükler. İstemci guard'ları burada YETMEZ — host
+  // rewrite'ı içeride kaldığından tarayıcının yolu "/" olur, bileşenlerdeki
+  // pathname.startsWith("/admin") kontrolü tutmaz (proxy x-admin-host basar).
+  const adminHost = hdrs.get("x-admin-host") === "1";
 
   return (
     <html
@@ -110,13 +115,19 @@ export default async function RootLayout({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: websiteJsonLd }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: orgJsonLd }} />
         <PrefsProvider initialLang={lang} initialTheme={theme} initialStrings={L}>
-          <Nav />
+          {/* Nav/Footer'ın kendi /admin guard'ı da kontrol host'unda tutmaz
+              (yol "/" görünür) — konsol kendi kabuğunu getirir. */}
+          {!adminHost && <Nav />}
           {children}
-          <Footer />
+          {!adminHost && <Footer />}
           <TooltipLayer />
-          <AnalyticsBeacon />
-          <GoogleAnalytics />
-          <AdSense />
+          {!adminHost && (
+            <>
+              <AnalyticsBeacon />
+              <GoogleAnalytics />
+              <AdSense />
+            </>
+          )}
         </PrefsProvider>
       </body>
     </html>
