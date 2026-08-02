@@ -8,7 +8,9 @@ import { championDisplayName, championIcon, nameColor } from "@/lib/ddragon";
 import {
   bandOf,
   BAND_BG,
+  championTotals,
   fmt1,
+  isMainRole,
   LANES,
   laneLabel,
   minGames,
@@ -83,7 +85,10 @@ export default function TiersClient({
     let items = data.items.filter((s) => s.games >= min);
     const laneDef = LANES.find((l) => l.id === lane);
     if (laneDef?.role) {
-      items = items.filter((s) => s.role === laneDef.role);
+      // Tier listesi sıralama iddiasıdır: rol payı <%5 olan off-role denemeler
+      // (bkz. champstats.MIN_ROLE_SHARE ölçümü) buraya hiç girmemeli.
+      const totals = championTotals(data.items);
+      items = items.filter((s) => s.role === laneDef.role && isMainRole(s, totals));
     } else {
       // "All": keep each champion's most-played role only
       const best = new Map<string, (typeof items)[number]>();

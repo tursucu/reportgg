@@ -42,6 +42,7 @@ import {
   LANES,
   laneLabel,
   laneOfRole,
+  MIN_ROLE_SHARE,
   minGames,
   pushRecentChampion,
   REGION_OPTIONS,
@@ -246,7 +247,7 @@ export default function ChampionDetailClient({
   const availableLanes = useMemo<LaneId[]>(
     () =>
       roles
-        .filter((r) => r.games >= 10 && champGames > 0 && r.games / champGames >= 0.05)
+        .filter((r) => r.games >= 10 && champGames > 0 && r.games / champGames >= MIN_ROLE_SHARE)
         .map((r) => laneOfRole(r.role)),
     [roles, champGames],
   );

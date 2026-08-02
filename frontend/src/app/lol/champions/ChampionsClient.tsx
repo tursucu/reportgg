@@ -11,6 +11,8 @@ import {
   BAND_BG,
   fmt1,
   LANES,
+  championTotals,
+  isMainRole,
   laneLabel,
   laneOfRole,
   minGames,
@@ -100,7 +102,13 @@ export default function ChampionsClient({
     let items = searching ? [...data.items] : data.items.filter((s) => s.games >= min);
     const laneDef = LANES.find((l) => l.id === lane);
     if (laneDef?.role) {
-      items = items.filter((s) => s.role === laneDef.role);
+      // Lane seçiliyken o rolün ANA rol olması şart: şampiyonun kapsam-içi
+      // maçlarının <%5'i olan denemeler (Thresh TOP gibi) listeyi kirletiyordu.
+      // Arama yine eşiksiz — arayan kesin sonuç ister.
+      const totals = championTotals(data.items);
+      items = items.filter(
+        (s) => s.role === laneDef.role && (searching || isMainRole(s, totals)),
+      );
     } else {
       // "All lanes": keep each champion's most-played role only
       const best = new Map<string, (typeof items)[number]>();

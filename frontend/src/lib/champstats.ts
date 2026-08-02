@@ -257,6 +257,36 @@ export function minGames(totalMatches: number): number {
   return totalMatches >= 2000 ? 10 : 3;
 }
 
+/**
+ * Şampiyonun ANA rolleri: bir satır ancak o şampiyonun kapsam-içi maçlarının
+ * en az %5'iyse istatistik sayılır (şampiyon detayındaki lane segmenti ile
+ * aynı kural — op.gg deseni).
+ *
+ * Neden mutlak eşik yetmiyor (2026-08-02 ölçümü, 16.13 / 106k maç): örneklem
+ * büyüdükçe rastgele off-role denemeler de yüzlerce maça ulaşıyor — Sylas
+ * BOTTOM %1.6 payla 363 maç, Locke UTILITY %1.8 payla 325 maç. games>=10
+ * kuralı bunların HEPSİNİ geçiriyordu (844 satırın 330'u %5 payın altında).
+ * Bağlayıcı kısıt pay: min maçı 10→20 çıkarmak aynı 345 satırı bırakıyor.
+ */
+export const MIN_ROLE_SHARE = 0.05;
+
+export function isMainRole<T extends { champion: string; role: string; games: number }>(
+  row: T,
+  totals: Map<string, number>,
+): boolean {
+  const total = totals.get(row.champion) ?? 0;
+  return total > 0 && row.games / total >= MIN_ROLE_SHARE;
+}
+
+/** Şampiyon başına kapsam-içi toplam maç (rol paylarının paydası). */
+export function championTotals<T extends { champion: string; games: number }>(
+  rows: readonly T[],
+): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const r of rows) m.set(r.champion, (m.get(r.champion) ?? 0) + r.games);
+  return m;
+}
+
 export const fmt1 = (n: number) => n.toFixed(1);
 export const fmt2 = (n: number) => n.toFixed(2);
 
