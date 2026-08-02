@@ -386,8 +386,8 @@ func (r *playerResolver) ChampionStats(ctx context.Context, obj *custom.PlayerMo
 }
 
 // ChampionMatchups is the resolver for the championMatchups field.
-func (r *playerResolver) ChampionMatchups(ctx context.Context, obj *custom.PlayerModel, champion string, queueID *int, season *string) ([]*model.PlayerMatchupStat, error) {
-	return r.playerChampionMatchups(ctx, obj.Stored.PUUID, champion, queueID, season)
+func (r *playerResolver) ChampionMatchups(ctx context.Context, obj *custom.PlayerModel, champion string, queueID *int, season *string, role *string) ([]*model.PlayerMatchupStat, error) {
+	return r.playerChampionMatchups(ctx, obj.Stored.PUUID, champion, queueID, season, role)
 }
 
 // Fingerprint is the resolver for the fingerprint field.

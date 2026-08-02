@@ -542,6 +542,37 @@ cache-hit trafiği ölçülmüyor (GB başı ücret yok). **Cloudflare Images ü
 **R2** (10GB ücretsiz, $0 egress) da gerekmiyor: sunucuda yer var, ek servis
 bağlamaya değmez. Görsel maliyeti bugün $0.
 
+## ⚠️ player_matchups rol kırılımı (2026-08-02, kullanıcı bulgusu)
+
+**Sorun:** matchup anahtarı `puuid|queue|sezon|champ|opp` idi — **rol yoktu**.
+Shen'i hem TOP hem MID oynayan oyuncuda kartı hangi koridordan açarsan aç AYNI
+"vs" listesi geliyordu (TOP'ta Orianna görünüyordu). Başlık sayıları rol bazlı
+olduğundan (2W1L vs 1W0L) tutarsızlık gözle yakalanabiliyordu.
+
+**Yapılan:** anahtara rol eklendi → `puuid|queue|sezon|champ|ROL|opp`.
+`PlayerMatchups(..., role)` rol filtreli okur; GraphQL
+`championMatchups(champion, queueId, season, role)` + satırda `role` alanı.
+`PlayerTopOpponents` rolleri TOPLAYARAK en çok karşılaşılan rakibi bulur
+(yoksa üç koridorda 2'şer oynanan rakip, tek koridordaki 5'e yenilirdi).
+
+**Eski satırlar geriye dönük bölünemez** (maçların yeniden okunması gerekir):
+- Okuma yolu rol filtresi boş dönerse ROLSÜZ satırlara düşer; o satırlar
+  `role: ""` taşır ve UI dürüst bir bant gösterir ("bu liste tüm koridorların
+  birleşimi").
+- Tek seferlik yeniden kurma: `internal/aggregate/matchup_rebuild.go`,
+  **`PLAYER_MATCHUP_REBUILD=on`** ile açılır (varsayılan KAPALI).
+  `MatchesAfterID` ile _id sırasında tarar, imleç agg_meta
+  `pmatchup_role_rebuild`'de → yarıda kesilirse kaldığı yerden devam eder,
+  maç iki kez katlanmaz. **Maçlara bayrak alanı EKLEMEZ** (1.5M dokümana yeni
+  alan yazmak bedava değil).
+- **GEÇİCİ koleksiyona yazar, bitince renameCollection ile TAKAS eder.** İlk
+  sürüm canlıyı düşürüp dolduruyordu: ölçüldü, laptop'ta ~65k maç/dk hızla
+  bile bu, iş boyunca TÜM "vs" listelerinin boş görünmesi demekti.
+- Ölçülen hız (laptop, compact maçlar): **~65k maç/dk** → 1.54M maç ≈ 25 dk
+  laptop hızında; CX23'te daha yavaş olur. `pagg` bayrağı SIFIRLANMAZ —
+  kariyer tablosu (player_champion_stats) hiç etkilenmez, Şampiyonlar sekmesi
+  boşalmaz.
+
 ## Profil → Şampiyonlar sekmesi: havuz görünümü (2026-08-02)
 
 **Sorun (kullanıcı bildirimi, mobalytics champion-pool referansıyla):**

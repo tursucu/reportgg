@@ -389,7 +389,7 @@ type ComplexityRoot struct {
 
 	Player struct {
 		Activity         func(childComplexity int, days int) int
-		ChampionMatchups func(childComplexity int, champion string, queueID *int, season *string) int
+		ChampionMatchups func(childComplexity int, champion string, queueID *int, season *string, role *string) int
 		ChampionStats    func(childComplexity int, queueID *int, season *string) int
 		Fingerprint      func(childComplexity int) int
 		LadderRank       func(childComplexity int) int
@@ -456,6 +456,7 @@ type ComplexityRoot struct {
 		Opponent      func(childComplexity int) int
 		PentaKills    func(childComplexity int) int
 		QuadraKills   func(childComplexity int) int
+		Role          func(childComplexity int) int
 		TripleKills   func(childComplexity int) int
 		VisionPerGame func(childComplexity int) int
 		Winrate       func(childComplexity int) int
@@ -629,7 +630,7 @@ type PlayerResolver interface {
 	Activity(ctx context.Context, obj *custom.PlayerModel, days int) ([]*model.ActivityDay, error)
 	LadderRank(ctx context.Context, obj *custom.PlayerModel) (*model.LadderRank, error)
 	ChampionStats(ctx context.Context, obj *custom.PlayerModel, queueID *int, season *string) ([]*model.PlayerChampionStat, error)
-	ChampionMatchups(ctx context.Context, obj *custom.PlayerModel, champion string, queueID *int, season *string) ([]*model.PlayerMatchupStat, error)
+	ChampionMatchups(ctx context.Context, obj *custom.PlayerModel, champion string, queueID *int, season *string, role *string) ([]*model.PlayerMatchupStat, error)
 	Fingerprint(ctx context.Context, obj *custom.PlayerModel) (*model.Fingerprint, error)
 }
 type QueryResolver interface {
@@ -2234,7 +2235,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Player.ChampionMatchups(childComplexity, args["champion"].(string), args["queueId"].(*int), args["season"].(*string)), true
+		return e.ComplexityRoot.Player.ChampionMatchups(childComplexity, args["champion"].(string), args["queueId"].(*int), args["season"].(*string), args["role"].(*string)), true
 	case "Player.championStats":
 		if e.ComplexityRoot.Player.ChampionStats == nil {
 			break
@@ -2578,6 +2579,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PlayerMatchupStat.QuadraKills(childComplexity), true
+	case "PlayerMatchupStat.role":
+		if e.ComplexityRoot.PlayerMatchupStat.Role == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PlayerMatchupStat.Role(childComplexity), true
 	case "PlayerMatchupStat.tripleKills":
 		if e.ComplexityRoot.PlayerMatchupStat.TripleKills == nil {
 			break
@@ -4098,6 +4105,8 @@ func (ec *executionContext) childFields_PlayerMatchupStat(ctx context.Context, f
 		return ec.fieldContext_PlayerMatchupStat_champion(ctx, field)
 	case "opponent":
 		return ec.fieldContext_PlayerMatchupStat_opponent(ctx, field)
+	case "role":
+		return ec.fieldContext_PlayerMatchupStat_role(ctx, field)
 	case "games":
 		return ec.fieldContext_PlayerMatchupStat_games(ctx, field)
 	case "wins":
@@ -4717,6 +4726,14 @@ func (ec *executionContext) field_Player_championMatchups_args(ctx context.Conte
 		return nil, err
 	}
 	args["season"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "role",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["role"] = arg3
 	return args, nil
 }
 
@@ -11655,7 +11672,7 @@ func (ec *executionContext) _Player_championMatchups(ctx context.Context, field 
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Player().ChampionMatchups(ctx, obj, fc.Args["champion"].(string), fc.Args["queueId"].(*int), fc.Args["season"].(*string))
+			return ec.Resolvers.Player().ChampionMatchups(ctx, obj, fc.Args["champion"].(string), fc.Args["queueId"].(*int), fc.Args["season"].(*string), fc.Args["role"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.PlayerMatchupStat) graphql.Marshaler {
@@ -12536,6 +12553,29 @@ func (ec *executionContext) _PlayerMatchupStat_opponent(ctx context.Context, fie
 	)
 }
 func (ec *executionContext) fieldContext_PlayerMatchupStat_opponent(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PlayerMatchupStat", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _PlayerMatchupStat_role(ctx context.Context, field graphql.CollectedField, obj *model.PlayerMatchupStat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PlayerMatchupStat_role(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Role, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PlayerMatchupStat_role(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("PlayerMatchupStat", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
@@ -20053,6 +20093,11 @@ func (ec *executionContext) _PlayerMatchupStat(ctx context.Context, sel ast.Sele
 			}
 		case "opponent":
 			out.Values[i] = ec._PlayerMatchupStat_opponent(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "role":
+			out.Values[i] = ec._PlayerMatchupStat_role(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

@@ -483,8 +483,10 @@ type PlayerError struct {
 }
 
 type PlayerMatchupStat struct {
-	Champion      string   `json:"champion"`
-	Opponent      string   `json:"opponent"`
+	Champion string `json:"champion"`
+	Opponent string `json:"opponent"`
+	// Bu satırın koridoru; eski (rol kırılımı öncesi) satırlarda boş.
+	Role          string   `json:"role"`
 	Games         int      `json:"games"`
 	Wins          int      `json:"wins"`
 	Winrate       float64  `json:"winrate"`

@@ -2,12 +2,12 @@
 // matchup analysis read these instead of scanning raw matches. Every ranked
 // match is folded exactly once (pagg flag) into:
 //
-//   player_champion_stats  one doc per puuid|queue|champ|role — games/wins,
-//                          K/D/A, cs/gold/dmg/vision sums, laning (csDiff10),
-//                          kill participation, MVP score, multikill counters.
-//   player_matchups        one doc per puuid|queue|champ|opp (same-lane
-//                          opponent) — the same stat block, so "your Yasuo vs
-//                          Akali" carries full detail, not just W/L.
+//	player_champion_stats  one doc per puuid|queue|champ|role — games/wins,
+//	                       K/D/A, cs/gold/dmg/vision sums, laning (csDiff10),
+//	                       kill participation, MVP score, multikill counters.
+//	player_matchups        one doc per puuid|queue|champ|opp (same-lane
+//	                       opponent) — the same stat block, so "your Yasuo vs
+//	                       Akali" carries full detail, not just W/L.
 //
 // Sums, not averages, are stored ($inc); readers divide by games. Floats
 // (csDiff10, kp, mvp) are stored as scaled int64 tenths/thousandths so the
@@ -19,6 +19,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -98,7 +99,7 @@ func (s *Service) ProcessPlayerBatch(ctx context.Context) (int, error) {
 	if err := s.flushPlayer(ctx, s.pstats, incs, 5); err != nil {
 		return 0, err
 	}
-	if err := s.flushPlayer(ctx, s.pmatchups, muIncs, 5); err != nil {
+	if err := s.flushPlayer(ctx, s.pmatchups, muIncs, 6); err != nil {
 		return 0, err
 	}
 	// Rekorlar satırlar oluştuktan SONRA (pipeline update, upsert yok).
@@ -263,7 +264,11 @@ func (s *Service) foldPlayerMatch(doc storage.MatchDoc, incs, muIncs map[string]
 			otherTeam = 200
 		}
 		if o, ok := opp[fmt.Sprintf("%d|%s", otherTeam, role)]; ok && o.ChampionName != "" {
-			fold(muIncs, fmt.Sprintf("%s|%d|%s|%s|%s", p.PUUID, queue, season, p.ChampionName, o.ChampionName), p)
+			// Anahtara ROL eklendi (2026-08-02 kullanıcı bulgusu): eskiden
+			// puuid|queue|sezon|champ|opp'ydi, yani Shen'in TOP ve MID
+			// maçlarındaki rakipler AYNI satır kümesine düşüyordu — kartı
+			// hangi koridordan açarsan aç aynı "vs" listesi geliyordu.
+			fold(muIncs, fmt.Sprintf("%s|%d|%s|%s|%s|%s", p.PUUID, queue, season, p.ChampionName, role, o.ChampionName), p)
 		}
 	}
 	return nil
@@ -288,7 +293,9 @@ func (s *Service) flushPlayer(ctx context.Context, coll *mongo.Collection, incs 
 		if coll == s.pstats {
 			setOnInsert["role"] = fields[4]
 		} else {
-			setOnInsert["opp"] = fields[4]
+			// player_matchups: puuid|queue|sezon|champ|ROL|opp
+			setOnInsert["role"] = fields[4]
+			setOnInsert["opp"] = fields[5]
 		}
 		models = append(models, mongo.NewUpdateOneModel().
 			SetFilter(bson.M{"_id": id}).
@@ -359,33 +366,55 @@ type PlayerChampionRow struct {
 // most-played first. queueID nil = both ranked queues (rows stay split;
 // caller may merge). season "" = current season.
 func (s *Service) PlayerChampionStats(ctx context.Context, puuid string, queueID *int, season string) ([]PlayerChampionRow, error) {
-	return s.playerRows(ctx, s.pstats, puuid, queueID, season, "")
+	return s.playerRows(ctx, s.pstats, puuid, queueID, season, "", "")
 }
 
 // PlayerMatchups returns a player's per-opponent rows for one champion.
-func (s *Service) PlayerMatchups(ctx context.Context, puuid, champion string, queueID *int, season string) ([]PlayerChampionRow, error) {
-	return s.playerRows(ctx, s.pmatchups, puuid, queueID, season, champion)
+//
+// role verilirse yalnız o koridorun satırları döner. Rol anahtara 2026-08-02'de
+// eklendiği için ESKİ satırlarda `role` alanı yok: rol filtreli sorgu boş
+// dönerse rolsüz satırlara düşülür (liste kaybolmasın) — o satırlar `Role`
+// alanı BOŞ geldiğinden okuyan taraf "tüm koridorlar birleşik" olduğunu
+// söyleyebilir. Tam rol kırılımı için tek seferlik yeniden katlama gerekir
+// (RunPlayerMatchupRebuild).
+func (s *Service) PlayerMatchups(ctx context.Context, puuid, champion string, queueID *int, season, role string) ([]PlayerChampionRow, error) {
+	if role != "" {
+		rows, err := s.playerRows(ctx, s.pmatchups, puuid, queueID, season, champion, role)
+		if err != nil || len(rows) > 0 {
+			return rows, err
+		}
+	}
+	return s.playerRows(ctx, s.pmatchups, puuid, queueID, season, champion, "")
 }
 
 // PlayerTopOpponents maps each champion to its most-faced lane opponent
 // (tablodaki "vs X" satır altı etiketi — tek sorgu, şampiyon başına değil).
 func (s *Service) PlayerTopOpponents(ctx context.Context, puuid string, queueID *int, season string) (map[string]string, error) {
-	rows, err := s.playerRows(ctx, s.pmatchups, puuid, queueID, season, "")
+	rows, err := s.playerRows(ctx, s.pmatchups, puuid, queueID, season, "", "")
 	if err != nil {
 		return nil, err
 	}
+	// Rol anahtara eklendikten sonra aynı champ+opp birden çok rolde
+	// görünebilir: "en çok karşılaşılan rakip" roller TOPLANARAK bulunur,
+	// yoksa üç koridorda 2'şer oynanan bir rakip tek koridordaki 5'e yenilir.
+	sum := make(map[string]int64)
+	for _, row := range rows {
+		sum[row.Champ+"|"+row.Opp] += row.Games
+	}
 	top := make(map[string]string)
 	best := make(map[string]int64)
-	for _, row := range rows {
-		if row.Games > best[row.Champ] {
-			best[row.Champ] = row.Games
-			top[row.Champ] = row.Opp
+	for key, games := range sum {
+		i := strings.LastIndexByte(key, '|')
+		champ, opp := key[:i], key[i+1:]
+		if games > best[champ] {
+			best[champ] = games
+			top[champ] = opp
 		}
 	}
 	return top, nil
 }
 
-func (s *Service) playerRows(ctx context.Context, coll *mongo.Collection, puuid string, queueID *int, season, champ string) ([]PlayerChampionRow, error) {
+func (s *Service) playerRows(ctx context.Context, coll *mongo.Collection, puuid string, queueID *int, season, champ, role string) ([]PlayerChampionRow, error) {
 	if season == "" {
 		season = CurrentSeason()
 	}
@@ -395,6 +424,9 @@ func (s *Service) playerRows(ctx context.Context, coll *mongo.Collection, puuid 
 	}
 	if champ != "" {
 		filter["champ"] = champ
+	}
+	if role != "" {
+		filter["role"] = role
 	}
 	cur, err := coll.Find(ctx, filter,
 		options.Find().SetSort(bson.D{{Key: "games", Value: -1}}).SetLimit(400))

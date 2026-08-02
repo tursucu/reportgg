@@ -72,10 +72,10 @@ export const GQL_OPS: Record<string, string> = {
     }
   }`,
 
-  playerChampionMatchups: `query($g:String!,$t:String!,$r:String!,$c:String!,$q:Int){
+  playerChampionMatchups: `query($g:String!,$t:String!,$r:String!,$c:String!,$q:Int,$role:String){
     player(gameName:$g,tagLine:$t,region:$r){
-      player{ championMatchups(champion:$c,queueId:$q){
-        opponent games wins winrate avgKills avgDeaths avgAssists kda
+      player{ championMatchups(champion:$c,queueId:$q,role:$role){
+        opponent role games wins winrate avgKills avgDeaths avgAssists kda
         cspm damagePerMin visionPerGame avgCsDiff10 avgScore
         doubleKills tripleKills quadraKills pentaKills
       } }

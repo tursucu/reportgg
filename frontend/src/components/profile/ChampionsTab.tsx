@@ -41,6 +41,7 @@ type PoolRow = CareerRow & { parts: CareerRow[] };
 
 interface MatchupRow {
   opponent: string;
+  role: string;
   games: number;
   wins: number;
   winrate: number;
@@ -179,18 +180,30 @@ export default function ChampionsTab({
 
   const toggle = (champ: string, role: string) => {
     const key = champ + "|" + role;
-    void role;
     if (open === key) {
       setOpen(null);
       return;
     }
     setOpen(key);
-    if (!matchups[champ + "|" + queue]) {
-      op<MatchupResp>("playerChampionMatchups", { g: name, t: tag, r: platform, c: champ, q: queue })
+    // Rakip listesi KORİDOR bazlı istenir: Shen TOP ile Shen MID artık ayrı
+    // listeler (2026-08-02 kullanıcı bulgusu — ikisi de aynı listeyi
+    // veriyordu). Bir koridor seçiliyken o rol, birleşik satırda rol
+    // gönderilmez (tüm koridorların birleşimi doğru cevaptır).
+    const askRole = activeLane === "ALL" ? "" : activeLane;
+    const cacheKey = `${champ}|${queue}|${askRole}`;
+    if (!matchups[cacheKey]) {
+      op<MatchupResp>("playerChampionMatchups", {
+        g: name,
+        t: tag,
+        r: platform,
+        c: champ,
+        q: queue,
+        role: askRole || null,
+      })
         .then((d) =>
           setMatchups((m) => ({
             ...m,
-            [champ + "|" + queue]: d.player.player?.championMatchups ?? [],
+            [cacheKey]: d.player.player?.championMatchups ?? [],
           })),
         )
         .catch(() => {});
@@ -398,7 +411,10 @@ export default function ChampionsTab({
           {view.map((r, i) => {
             const key = r.champion + "|" + r.role;
             const wr = Math.round(r.winrate);
-            const mus = matchups[r.champion + "|" + queue];
+            const mus = matchups[`${r.champion}|${queue}|${activeLane === "ALL" ? "" : activeLane}`];
+            // Rol kırılımı henüz kurulmamış eski satırlar `role` alanını boş
+            // taşır: liste doğru ama TÜM koridorların birleşimi — söylüyoruz.
+            const musUnscoped = activeLane !== "ALL" && !!mus?.length && !mus[0].role;
             return (
               <div key={key} style={{ borderBottom: "1px solid var(--t05)" }}>
                 <div
@@ -622,6 +638,22 @@ export default function ChampionsTab({
                     )}
                     {!mus && (
                       <div style={{ fontSize: 12, color: "var(--faint)", padding: 12 }}>…</div>
+                    )}
+                    {musUnscoped && (
+                      <div
+                        style={{
+                          margin: "8px 18px 0",
+                          padding: "7px 11px",
+                          borderRadius: 9,
+                          background: "var(--t05)",
+                          fontSize: 11.5,
+                          color: "var(--mut)",
+                        }}
+                      >
+                        {tr
+                          ? "Bu liste tüm koridorların birleşimi — koridor kırılımı bu oyuncunun eski maçları için henüz kurulmadı."
+                          : "This list combines all lanes — the per-lane split hasn't been built for this player's older games yet."}
+                      </div>
                     )}
                     {mus && mus.length === 0 && (
                       <div style={{ fontSize: 12, color: "var(--faint)", padding: 12 }}>

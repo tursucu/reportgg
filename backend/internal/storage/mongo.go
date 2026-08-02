@@ -1148,6 +1148,27 @@ func (s *Store) DnaBackfillBatch(ctx context.Context, afterID string, limit int6
 	return docs, nil
 }
 
+// MatchesAfterID walks the whole match collection in _id order. Kullanan:
+// player_matchups rol kırılımlı yeniden kurma işi — bayrak alanı EKLEMEZ
+// (1.5M dokümana yeni alan yazmak diskte ve indekste bedava değil), ilerlemeyi
+// çağıran taraf agg_meta'daki imleçte tutar. _id indeksi zaten var.
+func (s *Store) MatchesAfterID(ctx context.Context, afterID string, limit int64) ([]MatchDoc, error) {
+	filter := bson.M{}
+	if afterID != "" {
+		filter["_id"] = bson.M{"$gt": afterID}
+	}
+	cur, err := s.matches.Find(ctx, filter, options.Find().
+		SetSort(bson.D{{Key: "_id", Value: 1}}).SetLimit(limit))
+	if err != nil {
+		return nil, err
+	}
+	var docs []MatchDoc
+	if err := cur.All(ctx, &docs); err != nil {
+		return nil, err
+	}
+	return docs, nil
+}
+
 // MarkTimelineFolded stamps the MATCH docs (persistent) so a timeline that
 // expires and gets refetched is never folded twice.
 func (s *Store) MarkTimelineFolded(ctx context.Context, matchIDs []string) error {

@@ -17,17 +17,17 @@ import (
 
 	"github.com/tursucu/reportgg/backend/graph"
 	"github.com/tursucu/reportgg/backend/internal/ads"
-	"github.com/tursucu/reportgg/backend/internal/blog"
 	"github.com/tursucu/reportgg/backend/internal/aggregate"
 	"github.com/tursucu/reportgg/backend/internal/analytics"
+	"github.com/tursucu/reportgg/backend/internal/blog"
 	"github.com/tursucu/reportgg/backend/internal/compact"
 	"github.com/tursucu/reportgg/backend/internal/config"
 	"github.com/tursucu/reportgg/backend/internal/crawler"
 	"github.com/tursucu/reportgg/backend/internal/errlog"
 	"github.com/tursucu/reportgg/backend/internal/riot"
 	"github.com/tursucu/reportgg/backend/internal/service"
-	"github.com/tursucu/reportgg/backend/internal/sysmon"
 	"github.com/tursucu/reportgg/backend/internal/storage"
+	"github.com/tursucu/reportgg/backend/internal/sysmon"
 )
 
 func main() {
@@ -116,6 +116,14 @@ func main() {
 		log.Println("aggregate/dna: DNA_BACKFILL=off — tek seferlik benchmark taraması kapalı")
 	} else {
 		go agg.RunDnaBackfill(ctx)
+	}
+	// player_matchups rol kırılımlı yeniden kurma (tek seferlik, imleçli).
+	// VARSAYILAN KAPALI: 1.5M maçın tam taraması dar cache'li bir kutuda
+	// kullanıcı yolunu yavaşlatır (DNA_BACKFILL ile aynı gerekçe). Açılana dek
+	// rol filtresi yalnız yeni katlanan maçlarda çalışır, okuma yolu eski
+	// rolsüz satırlara düşer ve UI bunu dürüstçe etiketler.
+	if os.Getenv("PLAYER_MATCHUP_REBUILD") == "on" {
+		go agg.RunPlayerMatchupRebuild(ctx)
 	}
 	// Timeline hattı: backfiller taze ranked maçlara fetch_timeline kuyruklar,
 	// agregatör inen timeline'ları champion_stats'a katlar (ability order,

@@ -131,8 +131,11 @@ type Player {
   (eski sezonlar analiz edilmez, sezon öncesi maçlar hiç katlanmaz)."""
   championStats(queueId: Int, season: String): [PlayerChampionStat!]!
   """Bu oyuncunun bir şampiyonuyla koridor rakiplerine karşı performansı
-  (ör. senin Yasuo'n vs Akali)."""
-  championMatchups(champion: String!, queueId: Int, season: String): [PlayerMatchupStat!]!
+  (ör. senin Yasuo'n vs Akali). role verilirse YALNIZ o koridorun
+  maçları (Shen TOP ile Shen MID artık ayrı listeler). Rol anahtara sonradan
+  eklendiğinden eski satırlarda boştur: o durumda satırların `role` alanı ""
+  gelir ve liste tüm koridorların birleşimidir."""
+  championMatchups(champion: String!, queueId: Int, season: String, role: String): [PlayerMatchupStat!]!
   """Parmak İzi + LP Reçetesi: son ranked solo maçlardan 6 eksenli davranış
   vektörü (0-100, rol-normalize, formüller açık) + kanıtlı tırmanma
   içgörüleri. Timeline türevli (sv2) maç yoksa eksenler boş, reçeteler yine
@@ -200,6 +203,8 @@ type PlayerChampionStat {
 type PlayerMatchupStat {
   champion: String!
   opponent: String!
+  """Bu satırın koridoru; eski (rol kırılımı öncesi) satırlarda boş."""
+  role: String!
   games: Int!
   wins: Int!
   winrate: Float!

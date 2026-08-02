@@ -1139,13 +1139,16 @@ func (r *Resolver) playerChampionStats(ctx context.Context, puuid string, queueI
 }
 
 // playerChampionMatchups is the body of Player.championMatchups.
-func (r *Resolver) playerChampionMatchups(ctx context.Context, puuid, champion string, queueID *int, season *string) ([]*model.PlayerMatchupStat, error) {
+func (r *Resolver) playerChampionMatchups(ctx context.Context, puuid, champion string, queueID *int, season, role *string) ([]*model.PlayerMatchupStat, error) {
 	champion = riotChampion(champion)
-	rows, err := r.Agg.PlayerMatchups(ctx, puuid, champion, queueID, deref(season))
+	rows, err := r.Agg.PlayerMatchups(ctx, puuid, champion, queueID, deref(season), deref(role))
 	if err != nil {
 		return nil, err
 	}
-	if queueID == nil {
+	// Rol verilmediyse satırlar rol başına bölünmüş olabilir (yeni anahtar):
+	// rakibe göre toplanır. queueId de verilmediyse aynı geçişte solo+flex
+	// birleşir — iki merge tek anahtarla yapılır.
+	if queueID == nil || deref(role) == "" {
 		rows = mergePlayerRows(rows, func(row aggregate.PlayerChampionRow) string {
 			return row.Champ + "|" + row.Opp
 		})
@@ -1155,6 +1158,7 @@ func (r *Resolver) playerChampionMatchups(ctx context.Context, puuid, champion s
 		c := toPlayerCareer(row)
 		out[i] = &model.PlayerMatchupStat{
 			Champion: ddChampion(row.Champ), Opponent: ddChampion(row.Opp),
+			Role:  row.Role,
 			Games: c.games, Wins: c.wins, Winrate: c.winrate,
 			AvgKills: c.avgK, AvgDeaths: c.avgD, AvgAssists: c.avgA, Kda: c.kda,
 			Cspm: c.cspm, GoldPerMin: c.gpm, DamagePerMin: c.dpm, VisionPerGame: c.vpg,
