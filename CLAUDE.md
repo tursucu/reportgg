@@ -558,6 +558,16 @@ uyuşmazlığı yok).
 - **Kendi beacon'ımız da onaya bağlı:** `AnalyticsBeacon` analitik onayı yoksa
   hiç istek atmaz (birinci-taraf da olsa zorunlu olmayan depolama: `rl-sid`).
   Sonuç: onay vermeyen ziyaretçi canlı ziyaretçi sayacına düşmez — kasıtlı.
+- **⚠️ Düzeltilen hata (aynı gün):** yeniden-açma bir SAYAÇTI ve `save()`
+  sıfırlamıyordu — footer'dan paneli bir kez açan kullanıcıda banner kabul
+  edilse bile kapanmıyordu ("kabul etsen de açık kalıyor"). Artık bayrak,
+  karar verilince düşüyor. Aynı turda: panel footer'dan açıldığında ayrıntılar
+  doğrudan açık gelir ve anahtarlar KAYITLI karardan başlar (karar yoksa
+  KAPALI — önceden işaretli kutu geçerli onay sayılmaz).
+- **Renk:** bant sayfayla aynı krem yüzeydeydi, fark edilmiyordu. Kendi
+  token seti var (`--ck-*`, globals.css): açık temada koyu sıcak kahve
+  (#262019), koyu temada yükseltilmiş yüzey (#302820), üstte terracotta
+  şerit. Link koyu zeminde #E09B7F (accent okunmuyor).
 - **Sürüm alanı (`v`)**: yeni bir çerez kategorisi eklenirse VERSION artırılır,
   onay yeniden sorulur (eski karar yeni kategoriyi kapsamış sayılmaz).
 - **`/cookies` sayfası**: rakiplerden farkı GERÇEK çerezlerin ad ad tablosu

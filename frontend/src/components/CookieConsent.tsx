@@ -23,9 +23,21 @@ export default function CookieConsent() {
     consentStore.getServerSnapshot,
   );
   const { decision, reopened, serverPass } = parseConsent(snapshot);
-  const [details, setDetails] = useState(false);
-  const [analytics, setAnalytics] = useState(true);
-  const [ads, setAds] = useState(true);
+  const [openDetails, setOpenDetails] = useState(false);
+  // Footer'dan "çerez ayarları" ile gelindiyse panel doğrudan açık gelir —
+  // kullanıcı zaten ayarları görmek istemiştir.
+  const details = openDetails || reopened;
+
+  // Anahtarların başlangıcı: önceki karar varsa O, yoksa KAPALI. Zorunlu
+  // olmayan kutuları önceden işaretli getirmek geçerli onay sayılmaz;
+  // "Tümünü kabul et" düğmesi zaten tek tıkla açık rızayı veriyor.
+  // Taslak, anlık görüntüye bağlanır: yeniden açılışta kayıtlı karara döner.
+  const [draft, setDraft] = useState<{ key: string; c: Consent } | null>(null);
+  const base: Consent = decision ?? { analytics: false, ads: false };
+  const current = draft && draft.key === snapshot ? draft.c : base;
+  const { analytics, ads } = current;
+  const setAnalytics = (v: boolean) => setDraft({ key: snapshot, c: { ...current, analytics: v } });
+  const setAds = (v: boolean) => setDraft({ key: snapshot, c: { ...current, ads: v } });
 
   // Sunucuda ve hidrasyon render'ında çizilmez; konsol/üyelik yüzeylerinde de
   // hiç görünmez (oralarda reklam/analitik zaten yüklenmiyor).
@@ -35,15 +47,15 @@ export default function CookieConsent() {
 
   const decide = (c: Consent) => {
     consentStore.save(c);
-    setDetails(false);
+    setOpenDetails(false);
   };
 
   const btn = (primary: boolean): React.CSSProperties => ({
     padding: "10px 18px",
     borderRadius: 11,
-    border: primary ? "none" : "1px solid var(--t14)",
-    background: primary ? "#BC5A3C" : "transparent",
-    color: primary ? "#FBF9F4" : "var(--sub)",
+    border: primary ? "none" : "1px solid var(--ck-line)",
+    background: primary ? "var(--accent)" : "transparent",
+    color: primary ? "#FBF9F4" : "var(--ck-ink)",
     fontFamily: "var(--font-karla), sans-serif",
     fontSize: 13.5,
     fontWeight: 700,
@@ -63,7 +75,7 @@ export default function CookieConsent() {
         alignItems: "flex-start",
         gap: 12,
         padding: "11px 0",
-        borderTop: "1px solid var(--t06)",
+        borderTop: "1px solid var(--ck-line)",
       }}
     >
       <button
@@ -81,7 +93,7 @@ export default function CookieConsent() {
           border: "none",
           padding: 2,
           cursor: setOn ? "pointer" : "not-allowed",
-          background: on ? "#4E7A62" : "var(--t14)",
+          background: on ? "var(--ck-on)" : "var(--ck-off)",
           opacity: setOn ? 1 : 0.6,
           display: "flex",
           justifyContent: on ? "flex-end" : "flex-start",
@@ -91,7 +103,7 @@ export default function CookieConsent() {
       </button>
       <div>
         <div style={{ fontSize: 13.5, fontWeight: 700 }}>{title}</div>
-        <div style={{ fontSize: 12.5, lineHeight: 1.55, color: "var(--mut)", marginTop: 2 }}>
+        <div style={{ fontSize: 12.5, lineHeight: 1.55, color: "var(--ck-sub)", marginTop: 2 }}>
           {body}
         </div>
       </div>
@@ -108,11 +120,12 @@ export default function CookieConsent() {
         right: 0,
         bottom: 0,
         zIndex: 200,
-        background: "var(--nav)",
-        backdropFilter: "blur(12px)",
-        borderTop: "1px solid var(--t12)",
-        boxShadow: "0 -8px 30px rgba(0,0,0,.14)",
-        padding: "16px 24px calc(16px + env(safe-area-inset-bottom))",
+        background: "var(--ck-bg)",
+        color: "var(--ck-ink)",
+        // Üstteki terracotta şerit bandı markaya bağlar ve sayfadan ayırır.
+        borderTop: "3px solid var(--accent)",
+        boxShadow: "0 -10px 34px rgba(0,0,0,.28)",
+        padding: "17px 24px calc(17px + env(safe-area-inset-bottom))",
       }}
     >
       <div style={{ maxWidth: 1120, margin: "0 auto" }}>
@@ -127,11 +140,12 @@ export default function CookieConsent() {
         >
           <div style={{ flex: "1 1 380px", minWidth: 260 }}>
             <div style={{ fontSize: 14.5, fontWeight: 700 }}>{L.ckTitle}</div>
-            <div style={{ marginTop: 4, fontSize: 13, lineHeight: 1.6, color: "var(--mut)" }}>
+            <div style={{ marginTop: 4, fontSize: 13, lineHeight: 1.6, color: "var(--ck-sub)" }}>
               {L.ckBody}{" "}
               <Link
                 href={localePath(lang, "/cookies")}
-                style={{ color: "#BC5A3C", fontWeight: 700, textDecoration: "none" }}
+                // Koyu zeminde terracotta okunmuyor: aydınlık tonu kullanılır.
+                style={{ color: "#E09B7F", fontWeight: 700, textDecoration: "underline" }}
               >
                 {L.ckPolicy}
               </Link>
@@ -139,7 +153,7 @@ export default function CookieConsent() {
           </div>
 
           <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
-            <button type="button" onClick={() => setDetails((v) => !v)} style={btn(false)}>
+            <button type="button" onClick={() => setOpenDetails((v) => !v)} style={btn(false)}>
               {L.ckSettings}
             </button>
             <button

@@ -30,6 +30,17 @@
   --win-pill: #eef2ea;
   --bar: #d8cdb9;
 
+  /* çerez bandı: sayfayla AYNI krem yüzeydeydi ve fark edilmiyordu
+     (kullanıcı: "renk olarak çok aynı"). Kendi koyu yüzeyi var — paletin
+     mürekkep tonundan türetilmiş sıcak koyu kahve, üstünde terracotta bir
+     şerit. Ayrı bir katman gibi okunur ama palete yabancı düşmez. */
+  --ck-bg: #262019;
+  --ck-ink: #f4efe4;
+  --ck-sub: #bbb1a0;
+  --ck-line: rgba(244, 239, 228, 0.16);
+  --ck-on: #6fa383;
+  --ck-off: rgba(244, 239, 228, 0.22);
+
   /* ink-alpha ramp: hairlines, hovers, wells */
   --t017: rgba(33, 30, 24, 0.017);
   --t025: rgba(33, 30, 24, 0.025);
@@ -67,6 +78,15 @@
   --coach-bg: #2b241e;
   --win-pill: #24302a;
   --bar: #4a4436;
+
+  /* koyu temada sayfa zaten koyu: bant YÜKSELTİLMİŞ bir yüzey olsun
+     (#161410 sayfa → #302820 bant), ayrım yine belirgin kalsın. */
+  --ck-bg: #302820;
+  --ck-ink: #ede8dd;
+  --ck-sub: #a29a8a;
+  --ck-line: rgba(237, 232, 221, 0.14);
+  --ck-on: #8fbf9f;
+  --ck-off: rgba(237, 232, 221, 0.2);
 
   /* alpha ramp inverted onto light ink */
   --t017: rgba(237, 232, 221, 0.017);
