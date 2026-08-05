@@ -542,6 +542,34 @@ cache-hit trafiği ölçülmüyor (GB başı ücret yok). **Cloudflare Images ü
 **R2** (10GB ücretsiz, $0 egress) da gerekmiyor: sunucuda yer var, ek servis
 bağlamaya değmez. Görsel maliyeti bugün $0.
 
+## SERP snippet turu — başlıklar dile bağlandı (2026-08-05)
+
+**Kullanıcı bulgusu (op.gg ile karşılaştırmalı ekran görüntüsü):** bizim
+snippet "report.gg — League of Legends Stats" + genel bir açıklama; op.gg'ninki
+aranan terimleri hedefliyor ("The Best LoL Builds and Tier List. Search Riot
+ID..."). İki ayrı kusur bulundu:
+- **Ana sayfa yalnız İNGİLİZCE** sabit metadata taşıyordu → Türkçe aramada
+  Google "bu sayfanın çevirisini yap" öneriyordu.
+- **Index sayfaları (champions/tiers/leaderboard) yalnız TÜRKÇE** sabit başlık
+  taşıyordu → İngilizce aramada Türkçe başlık çıkıyordu.
+
+**Yapılan:** `seoStrings.ts`'e `home_*`, `champs_*`, `tiers_*`, `board_*`
+eklendi (en+tr dolu, 12 dil EN'e düşer); dört sayfa da `generateMetadata` ile
+istek dilinde head üretiyor. Başlıklar marka duyurusu yerine terim hedefliyor
+("LoL Stats, Builds & Tier List — Search any Riot ID").
+- **Sitelinks searchbox:** WebSite JSON-LD'ye `potentialAction/SearchAction`
+  + `alternateName` eklendi; hedef yeni `/search?q=` sayfası (SSR, şampiyon +
+  sihirdar sonuçları, noindex — arama sonucu sayfaları indekslenmemeli).
+  Kutunun çıkması Google'ın kararı, biz koşulu sağlıyoruz.
+
+**⚠️ Fontlar artık DEPODA (aynı turda zorunlu oldu):** `next/font/google`
+build zamanında `fonts.gstatic.com`'a gidiyordu; o adres erişilemez olunca
+`.next` önbelleği silinmiş bir ortamda **sıfırdan build hiç yapılamadı**.
+`src/app/fonts/*.woff2` (@fontsource, Google'ın yayınladığı aynı sürümler) +
+`next/font/local`. Build ağdan bağımsız; çalışma zamanında da üçüncü taraf
+font isteği yok. Doğrulama: sayfada `fonts.gstatic.com` 0 referans, 8 yerel
+woff2.
+
 ## Ana sayfa yeniden kuruldu — AdSense "düşük değerli içerik" cevabı (2026-08-02)
 
 **Sorun:** ana sayfa hero + arama kutusu + üç tanıtım kartıydı ve arama kutusu

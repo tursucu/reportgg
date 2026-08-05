@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import HomeSearch from "@/components/home/HomeSearch";
 import { allPosts } from "@/lib/blog/source";
@@ -8,6 +9,8 @@ import { localePath } from "@/lib/locales";
 import { regionByPlatform } from "@/lib/regions";
 import { riotIdToSlug } from "@/lib/riotid";
 import { serverOp } from "@/lib/serverGql";
+import { seoFor } from "@/lib/seoStrings";
+import { hreflangAlternates } from "@/lib/locales";
 import {
   championTotals,
   isMainRole,
@@ -29,6 +32,23 @@ import {
 // Tek istemci parçası arama kutusu (components/home/HomeSearch.tsx).
 
 export const revalidate = 300;
+
+// Ana sayfanın head'i İSTEK DİLİNDE (op.gg deseni: lokalize head, dilsiz
+// canonical). Öncesi sabit İngilizceydi — Türkçe aramada Google snippet'i
+// çeviri teklifiyle gösteriyordu. Başlık da marka duyurusu yerine aranan
+// terimleri hedefliyor: "lol stats", "builds", "tier list", "riot id".
+export async function generateMetadata(): Promise<Metadata> {
+  const S = seoFor(await requestLang());
+  const title = S.home_t ?? "report.gg — League of Legends Stats";
+  const description = S.home_d ?? "";
+  return {
+    title,
+    description,
+    alternates: { canonical: "/", languages: hreflangAlternates("/") },
+    openGraph: { title, description, url: "/", type: "website", siteName: "report.gg" },
+    twitter: { card: "summary", title, description },
+  };
+}
 
 const ROLES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
 

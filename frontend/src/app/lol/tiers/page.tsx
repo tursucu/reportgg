@@ -1,15 +1,25 @@
 import type { Metadata } from "next";
 import { hreflangAlternates } from "@/lib/locales";
+import { requestLang } from "@/lib/i18nServer";
+import { seoFor } from "@/lib/seoStrings";
 import TiersClient from "./TiersClient";
 import { serverOp } from "@/lib/serverGql";
 import type { ChampionStatsPage } from "@/lib/champstats";
 
-export const metadata: Metadata = {
-  title: "LoL Tier Listesi — Metanın En İyi Şampiyonları | report.gg",
-  description:
-    "League of Legends tier listesi: güncel patch'te rol rol en güçlü şampiyonlar, S-A-B-C bantları ve winrate/pickrate temelli puanlama.",
-  alternates: { canonical: "/lol/tiers", languages: hreflangAlternates("/lol/tiers") },
-};
+// Head istek dilinde (op.gg deseni). Öncesi TÜRKÇE sabitti — İngilizce
+// aramada Türkçe başlık çıkıyordu; başlıklar da aranan terimlere göre
+// yeniden yazıldı ("champion stats", "tier list", "leaderboard").
+export async function generateMetadata(): Promise<Metadata> {
+  const S = seoFor(await requestLang());
+  const title = S.tiers_t ?? "";
+  const description = S.tiers_d ?? "";
+  return {
+    title,
+    description,
+    alternates: { canonical: "/lol/tiers", languages: hreflangAlternates("/lol/tiers") },
+    openGraph: { title, description, url: "/lol/tiers", type: "website" },
+  };
+}
 
 export default async function Page() {
   const initial = await serverOp<{ patches: string[]; championStats: ChampionStatsPage }>(

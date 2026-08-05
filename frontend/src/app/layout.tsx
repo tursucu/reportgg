@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { resolveDdPatch } from "@/lib/ddVersion";
 import { setDdPatch } from "@/lib/ddragon";
 import { cookies, headers } from "next/headers";
-import { Lora, Karla } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { PrefsProvider } from "@/lib/prefs";
 import Nav from "@/components/Nav";
@@ -17,24 +17,42 @@ import { SITE_URL } from "@/lib/site";
 import { fromAcceptLanguage, isLocale, localeDef, LOCALES } from "@/lib/locales";
 import { resolveStrings } from "@/lib/i18nServer";
 
-const lora = Lora({
+// Fontlar DEPODA (src/app/fonts, @fontsource woff2 dosyaları — Google'ın
+// yayınladığı aynı sürümler). Önceden next/font/google kullanılıyordu ve
+// build ZAMANINDA fonts.gstatic.com'a gidiyordu: 2026-08-05'te o adres
+// erişilemez olunca sıfırdan build hiç yapılamadı. Kendi dosyalarımızla
+// build ağdan bağımsız; ayrıca çalışma zamanında da üçüncü taraf font
+// isteği yok (çerez politikası açısından da daha temiz).
+const lora = localFont({
   variable: "--font-lora",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  display: "swap",
+  src: [
+    { path: "./fonts/lora-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/lora-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/lora-700.woff2", weight: "700", style: "normal" },
+  ],
 });
 
-const karla = Karla({
+const karla = localFont({
   variable: "--font-karla",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+  src: [
+    { path: "./fonts/karla-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/karla-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/karla-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/karla-700.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/karla-800.woff2", weight: "800", style: "normal" },
+  ],
 });
 
 export const metadata: Metadata = {
   // metadataBase: alt sayfaların canonical/OG URL'leri mutlaklaşır (SEO).
   metadataBase: new URL(SITE_URL),
-  title: "report.gg — League of Legends Stats",
+  // Varsayılan başlık/açıklama: kendi metadata'sını üretmeyen sayfalar için.
+  // Ana sayfa ve index'ler generateMetadata ile İSTEK DİLİNDE üretiyor.
+  title: "report.gg — LoL Stats, Builds & Tier List",
   description:
-    "Summoner profiles, match history, champion builds, tier lists and AI-powered coaching insights.",
+    "League of Legends summoner profiles, match history, champion builds, runes, counters and a live tier list from ranked games.",
   applicationName: "report.gg",
   // hreflang kümesi (op.gg deseni: ana sayfada tüm dil varyantları +
   // x-default; içerik sayfaları dilsiz canonical kullanır).
@@ -56,13 +74,27 @@ export const metadata: Metadata = {
 };
 
 // WebSite JSON-LD: marka + site adı zengin sonuçlarda doğru görünsün.
+//
+// potentialAction/SearchAction: Google'ın "sitelinks searchbox"ı — marka
+// aramasında sonucun altında site içi arama kutusu çıkarır (op.gg'de var,
+// bizde yoktu). Hedef /search sayfası; kutu Google'ın kararı, biz yalnızca
+// koşulunu sağlıyoruz.
 const websiteJsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: "report.gg",
+  alternateName: ["reportgg", "report gg"],
   url: `${SITE_URL}/`,
   description:
     "League of Legends champion builds, runes, counters, tier lists and live-tracked leaderboards.",
+  potentialAction: {
+    "@type": "SearchAction",
+    target: {
+      "@type": "EntryPoint",
+      urlTemplate: `${SITE_URL}/search?q={search_term_string}`,
+    },
+    "query-input": "required name=search_term_string",
+  },
 });
 
 // Organization JSON-LD: marka aramalarında ("report.gg") logo gösterimi +

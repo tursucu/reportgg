@@ -1,15 +1,25 @@
 import type { Metadata } from "next";
 import { hreflangAlternates } from "@/lib/locales";
+import { requestLang } from "@/lib/i18nServer";
+import { seoFor } from "@/lib/seoStrings";
 import LeaderboardClient from "./LeaderboardClient";
 import { serverOp } from "@/lib/serverGql";
 import type { LeaderboardRow } from "@/lib/graphql";
 
-export const metadata: Metadata = {
-  title: "LoL Liderlik Tablosu — Challenger Sıralaması | report.gg",
-  description:
-    "League of Legends liderlik tablosu: bölge bölge Challenger/Grandmaster/Master sıralaması, LP ve kazanma oranları — canlı takip edilen ladder.",
-  alternates: { canonical: "/lol/leaderboard", languages: hreflangAlternates("/lol/leaderboard") },
-};
+// Head istek dilinde (op.gg deseni). Öncesi TÜRKÇE sabitti — İngilizce
+// aramada Türkçe başlık çıkıyordu; başlıklar da aranan terimlere göre
+// yeniden yazıldı ("champion stats", "tier list", "leaderboard").
+export async function generateMetadata(): Promise<Metadata> {
+  const S = seoFor(await requestLang());
+  const title = S.board_t ?? "";
+  const description = S.board_d ?? "";
+  return {
+    title,
+    description,
+    alternates: { canonical: "/lol/leaderboard", languages: hreflangAlternates("/lol/leaderboard") },
+    openGraph: { title, description, url: "/lol/leaderboard", type: "website" },
+  };
+}
 
 export default async function Page() {
   const data = await serverOp<{ leaderboard: LeaderboardRow[] }>("leaderboardTop", {
