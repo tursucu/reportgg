@@ -3,11 +3,10 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import ChampionDetailClient from "../../ChampionDetailClient";
 import { canonicalChampion } from "../../slug";
 import { fetchDetail, LANE_ROLE, type LaneParam } from "../../detail";
-import { championDisplayName, championIcon, laneLabel } from "@/lib/ddragon";
-import { SITE_URL } from "@/lib/site";
-import { hreflangAlternates } from "@/lib/locales";
+import { championDisplayName, laneLabel } from "@/lib/ddragon";
+import { SITE_URL, ogChampion } from "@/lib/site";
 import { seoFor } from "@/lib/seoStrings";
-import { requestLang } from "@/lib/i18nServer";
+import { requestLang, resolveStrings, seoAlternates } from "@/lib/i18nServer";
 import { tpl } from "@/lib/i18n";
 
 // Koridor sayfaları: /lol/champions/Garen/build/top
@@ -76,14 +75,14 @@ export async function generateMetadata({
   return {
     title,
     description,
-    alternates: { canonical: path, languages: hreflangAlternates(path) },
+    alternates: await seoAlternates(path),
     openGraph: {
       title,
       description,
       url: path,
-      images: [{ url: championIcon(champId), width: 120, height: 120, alt: display }],
+      images: [ogChampion(champId, display)],
     },
-    twitter: { card: "summary", title, description, images: [championIcon(champId)] },
+    twitter: { card: "summary_large_image", title, description },
     // Örneklemi yetersiz koridor indekslenmez (ince sayfa üretmeyelim).
     robots: row ? undefined : { index: false, follow: true },
   };
@@ -136,6 +135,7 @@ export default async function Page({
         initial={initial}
         initialLane={lane as LaneParam}
         facetPath={`/build/${lane}`}
+        headingSuffix={tpl(resolveStrings(lang).h1LaneBuild, { lane: laneName })}
       />
     </>
   );

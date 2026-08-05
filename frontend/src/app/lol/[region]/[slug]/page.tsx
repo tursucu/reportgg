@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { OG_BRAND } from "@/lib/site";
 import type { Metadata } from "next";
 import ProfileClient from "@/components/profile/ProfileClient";
 import type { PlayerResult } from "@/lib/graphql";
@@ -6,6 +7,7 @@ import { GQL_OPS } from "@/lib/gqlOps.server";
 import { riotIdFromSlug } from "@/lib/riotid";
 import { serverOp } from "@/lib/serverGql";
 import { regionByPlatform } from "@/lib/regions";
+import { seoAlternates } from "@/lib/i18nServer";
 
 /**
  * Profil rotasının SUNUCU bileşeni (SEO): profil + ilk maç sayfası sunucuda
@@ -53,6 +55,14 @@ interface CareerRow {
 
 // Sezonluk karne — snippet'in "Rek'Sai 47G %71" kısmı için. cache(): aynı
 // render içinde tek çağrı; player_champion_stats indeksli, ucuz bir okuma.
+//
+// ⚠️ Satırlar KORİDOR bazlı gelir (anahtar: puuid|queue|sezon|champ|ROL). Ham
+// listeyi maça göre sıralayıp ilk 3'ü almak, çok rol oynanan bir şampiyonda
+// aynı ismi üç kez basıyordu — canlıda ölçüldü: "Riven 80G, Riven 29G,
+// Riven 25G" (2026-08-05 denetim bulgusu). Snippet'te şampiyon ÇEŞİTLİLİĞİ
+// gerekiyor, o yüzden roller şampiyon bazında toplanır: maçlar/galibiyetler
+// eklenir, WR ve KDA toplamlardan yeniden hesaplanır (oran ortalaması
+// alınmaz — 3 maçlık satır 100 maçlıkla eşit ağırlık kazanırdı).
 const fetchCareer = cache(async (region: string, slug: string): Promise<CareerRow[]> => {
   const id = riotIdFromSlug(slug);
   if (!id) return [];
@@ -60,7 +70,23 @@ const fetchCareer = cache(async (region: string, slug: string): Promise<CareerRo
     "playerChampionStats",
     { g: id.name, t: id.tag, r: region, q: 420 },
   ).catch(() => null);
-  return d?.player?.player?.championStats ?? [];
+  const rows = d?.player?.player?.championStats ?? [];
+
+  const byChamp = new Map<string, { games: number; wins: number; kdaSum: number }>();
+  for (const r of rows) {
+    const acc = byChamp.get(r.champion) ?? { games: 0, wins: 0, kdaSum: 0 };
+    acc.games += r.games;
+    acc.wins += r.wins;
+    acc.kdaSum += r.kda * r.games; // maç sayısıyla ağırlıklı
+    byChamp.set(r.champion, acc);
+  }
+  return [...byChamp].map(([champion, a]) => ({
+    champion,
+    games: a.games,
+    wins: a.wins,
+    winrate: a.games > 0 ? (a.wins / a.games) * 100 : 0,
+    kda: a.games > 0 ? a.kdaSum / a.games : 0,
+  }));
 });
 
 export async function generateMetadata({
@@ -114,9 +140,9 @@ export async function generateMetadata({
   return {
     title,
     description,
-    alternates: { canonical: path },
-    openGraph: { title, description, url: path, type: "profile" },
-    twitter: { card: "summary", title, description },
+    alternates: await seoAlternates(path),
+    openGraph: { title, description, url: path, type: "profile", images: [OG_BRAND] },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

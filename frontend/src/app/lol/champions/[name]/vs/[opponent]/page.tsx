@@ -3,11 +3,10 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { canonicalChampion } from "../../slug";
 import VsClient from "./VsClient";
 import { fetchDetail } from "../../detail";
-import { championDisplayName, championIcon } from "@/lib/ddragon";
-import { SITE_URL } from "@/lib/site";
-import { hreflangAlternates } from "@/lib/locales";
+import { championDisplayName } from "@/lib/ddragon";
+import { SITE_URL, ogChampion } from "@/lib/site";
 import { seoFor } from "@/lib/seoStrings";
-import { requestLang } from "@/lib/i18nServer";
+import { requestLang, seoAlternates } from "@/lib/i18nServer";
 import { tpl } from "@/lib/i18n";
 import type { MatchupStat } from "@/lib/champstats";
 
@@ -73,14 +72,14 @@ export async function generateMetadata({
   return {
     title,
     description,
-    alternates: { canonical: path, languages: hreflangAlternates(path) },
+    alternates: await seoAlternates(path),
     openGraph: {
       title,
       description,
       url: path,
-      images: [{ url: championIcon(champId), width: 120, height: 120, alt: vars.name }],
+      images: [ogChampion(champId, vars.name)],
     },
-    twitter: { card: "summary", title, description, images: [championIcon(champId)] },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

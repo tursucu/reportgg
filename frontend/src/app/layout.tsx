@@ -54,20 +54,20 @@ export const metadata: Metadata = {
   description:
     "League of Legends summoner profiles, match history, champion builds, runes, counters and a live tier list from ranked games.",
   applicationName: "report.gg",
-  // hreflang kümesi (op.gg deseni: ana sayfada tüm dil varyantları +
-  // x-default; içerik sayfaları dilsiz canonical kullanır).
-  alternates: {
-    canonical: "/",
-    languages: Object.fromEntries([
-      ["x-default", "/"],
-      ...LOCALES.map((l) => [l.htmlLang, l.code === "en" ? "/" : `/${l.code}`]),
-    ]),
-  },
+  // ⚠️ Burada canonical/hreflang TANIMLI DEĞİL — bilerek. Layout metadata'sı
+  // tüm alt rotalara miras kalır; sabit bir canonical: "/" kendi alternates'ini
+  // yazmayan her sayfayı ana sayfaya kanonikleştirirdi (sessiz index kaybı).
+  // İndekslenen her sayfa kendi `seoAlternates(path)` bloğunu üretir.
   openGraph: {
     siteName: "report.gg",
     type: "website",
     url: "/",
   },
+  // summary_large_image: küçük kare kart yerine tam genişlikte görsel kart.
+  // Görselin kendisi opengraph-image.tsx / twitter-image.tsx dosyalarından
+  // gelir (file-based metadata sayfa metadata'sını geçersiz kılar ve alt
+  // rotalara miras kalır — tek yerden tüm site).
+  twitter: { card: "summary_large_image" },
   // Meta keywords: Google 2009'dan beri yok sayıyor ama **Naver ve Yandex**
   // hÂlÂ okuyor — op.gg da tam bu yüzden tutuyor (Kore + Rusya pazarı).
   //

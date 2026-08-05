@@ -3,11 +3,10 @@ import { permanentRedirect, redirect } from "next/navigation";
 import ChampionDetailClient from "./ChampionDetailClient";
 import { canonicalChampion } from "./slug";
 import { fetchDetail, LANE_ROLE, type LaneParam } from "./detail";
-import { championDisplayName, championIcon } from "@/lib/ddragon";
-import { SITE_URL } from "@/lib/site";
-import { hreflangAlternates } from "@/lib/locales";
+import { championDisplayName } from "@/lib/ddragon";
+import { SITE_URL, ogChampion } from "@/lib/site";
 import { seoFor } from "@/lib/seoStrings";
-import { requestLang } from "@/lib/i18nServer";
+import { requestLang, resolveStrings, seoAlternates } from "@/lib/i18nServer";
 import { tpl } from "@/lib/i18n";
 
 // Facet alt sayfaları (op.gg deseni: /champions/ahri/counters gibi her facet
@@ -21,6 +20,14 @@ export interface FacetDef {
   view: "builds" | "runes";
   breadcrumb: string;
 }
+
+/** Facet → H1 eki sözlük anahtarı (denetim R4: beş sayfada da H1 "Aatrox"tu). */
+const H1_KEY: Record<FacetDef["slug"], "h1Counters" | "h1Runes" | "h1Items" | "h1Skills"> = {
+  counters: "h1Counters",
+  runes: "h1Runes",
+  items: "h1Items",
+  skills: "h1Skills",
+};
 
 export function facetMetadata(def: FacetDef) {
   return async function generateMetadata({
@@ -38,7 +45,8 @@ export function facetMetadata(def: FacetDef) {
     const games = detail?.roles?.reduce((s, r) => s + r.games, 0) ?? 0;
     const wr = primary ? primary.winrate.toFixed(1) : "";
 
-    // Head dili istek diline göre (op.gg deseni); canonical dilsiz kalır.
+    // Head dili istek diline göre; canonical KENDİ locale URL'ine döner
+    // (bkz. i18nServer.seoAlternates — dilsiz canonical 13 dili index dışı bırakıyordu).
     const S = seoFor(await requestLang());
     const vars = { name: display, patch, games: games.toLocaleString("en-US"), wr };
     const title = tpl(S[`${def.slug}_t`], vars);
@@ -47,14 +55,14 @@ export function facetMetadata(def: FacetDef) {
     return {
       title,
       description,
-      alternates: { canonical: path, languages: hreflangAlternates(path) },
+      alternates: await seoAlternates(path),
       openGraph: {
         title,
         description,
         url: path,
-        images: [{ url: championIcon(champId), width: 120, height: 120, alt: display }],
+        images: [ogChampion(champId, display)],
       },
-      twitter: { card: "summary", title, description, images: [championIcon(champId)] },
+      twitter: { card: "summary_large_image", title, description },
     };
   };
 }
@@ -77,6 +85,7 @@ export function facetPage(def: FacetDef) {
     const laneId = (lane && lane in LANE_ROLE ? lane : "all") as LaneParam;
     const initial = await fetchDetail(champId, LANE_ROLE[laneId] ?? null);
     const display = championDisplayName(champId);
+    const L = resolveStrings(await requestLang());
 
     const breadcrumbJsonLd = JSON.stringify({
       "@context": "https://schema.org",
@@ -104,6 +113,7 @@ export function facetPage(def: FacetDef) {
           initialTab={def.tab}
           initialView={def.view}
           facetPath={`/${def.slug}`}
+          headingSuffix={L[H1_KEY[def.slug]]}
         />
       </>
     );

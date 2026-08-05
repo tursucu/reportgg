@@ -3,11 +3,10 @@ import { permanentRedirect, redirect } from "next/navigation";
 import ChampionDetailClient from "./ChampionDetailClient";
 import { canonicalChampion } from "./slug";
 import { fetchDetail, LANE_ROLE } from "./detail";
-import { championDisplayName, championIcon } from "@/lib/ddragon";
-import { SITE_URL } from "@/lib/site";
-import { hreflangAlternates } from "@/lib/locales";
+import { championDisplayName } from "@/lib/ddragon";
+import { SITE_URL, ogChampion } from "@/lib/site";
 import { seoFor } from "@/lib/seoStrings";
-import { requestLang } from "@/lib/i18nServer";
+import { requestLang, seoAlternates } from "@/lib/i18nServer";
 import { tpl } from "@/lib/i18n";
 
 export async function generateMetadata({
@@ -38,7 +37,7 @@ export async function generateMetadata({
   const patch = detail?.patch ?? "";
   const games = detail?.roles?.reduce((s, r) => s + r.games, 0) ?? 0;
 
-  // Head dili istek diline göre (op.gg deseni: lokalize head, dilsiz canonical).
+  // Head dili istek diline göre; canonical kendi locale URL'ine döner (seoAlternates).
   const S = seoFor(await requestLang());
   const vars = {
     name: display,
@@ -61,17 +60,14 @@ export async function generateMetadata({
       "lol build",
       `lol ${patch}`,
     ],
-    alternates: {
-      canonical: `/lol/champions/${champId}`,
-      languages: hreflangAlternates(`/lol/champions/${champId}`),
-    },
+    alternates: await seoAlternates(`/lol/champions/${champId}`),
     openGraph: {
       title,
       description,
       url: `/lol/champions/${champId}`,
-      images: [{ url: championIcon(champId), width: 120, height: 120, alt: display }],
+      images: [ogChampion(champId, display)],
     },
-    twitter: { card: "summary", title, description, images: [championIcon(champId)] },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { hreflangAlternates } from "@/lib/locales";
-import { requestLang } from "@/lib/i18nServer";
+import { OG_BRAND } from "@/lib/site";
+import { requestLang, seoAlternates } from "@/lib/i18nServer";
 import { seoFor } from "@/lib/seoStrings";
 import { fillSeo, seoFacts } from "@/lib/seoFacts";
 import LeaderboardClient from "./LeaderboardClient";
@@ -19,8 +19,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical: "/lol/leaderboard", languages: hreflangAlternates("/lol/leaderboard") },
-    openGraph: { title, description, url: "/lol/leaderboard", type: "website" },
+    alternates: await seoAlternates("/lol/leaderboard"),
+    openGraph: { title, description, url: "/lol/leaderboard", type: "website", images: [OG_BRAND] },
   };
 }
 

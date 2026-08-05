@@ -60,6 +60,13 @@ const DD_DATA = () =>
 export const assetBase = () => ASSET_BASE;
 
 export const championIcon = (name: string) => `${DD()}/img/champion/${name}.png`;
+
+// Splash art (yamasız yol). OG kartı bunu SUNUCUDA fetch ettiği için mutlak
+// URL şart — göreli "/dd/..." çözülemez. CDN yoksa doğrudan Riot CDN'i
+// (DD_DATA ile aynı mantık).
+export const championSplash = (name: string) =>
+  `${CDN || (typeof window === "undefined" ? "https://ddragon.leagueoflegends.com/cdn" : "/dd")}` +
+  `/img/champion/splash/${name}_0.jpg`;
 export const profileIcon = (id: number) => `${DD()}/img/profileicon/${id}.png`;
 export const itemIcon = (id: number) => `${DD()}/img/item/${id}.png`;
 
