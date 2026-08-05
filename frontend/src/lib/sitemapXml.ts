@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { SITE_URL } from "@/lib/site";
+import { serverOp } from "@/lib/serverGql";
 import { isRealChampionId } from "@/lib/ddragon";
 import { resolveDdPatch } from "@/lib/ddVersion";
 
@@ -59,15 +61,41 @@ export async function championIds(): Promise<string[]> {
   }
 }
 
+/**
+ * Agregasyonun GERÇEK son güncelleme günü (YYYY-MM-DD).
+ *
+ * 2026-07-20'de lastmod bilerek kaldırılmıştı: her istekte "şimdi değişti"
+ * damgası basıyorduk ve Google tutarsız lastmod'u tespit edince sitemap
+ * sinyaline güvenini düşürür. Şimdi geri geliyor ama UYDURMA DEĞİL —
+ * champion_stats'ın `updatedAt` alanı, yani veri fiilen değiştiğinde değişen
+ * bir damga. Güne yuvarlanır ki istek başına oynamasın.
+ *
+ * Rakip (op.gg) sitemap'lerinde günlük lastmod var ve bu sürekli recrawl'ı
+ * besliyor; bizde de veri gerçekten günlük değiştiği için meşru.
+ */
+export const aggregateLastmod = cache(async (): Promise<string | undefined> => {
+  const d = await serverOp<{ championStats: { updatedAt?: string | null } }>(
+    "championStatsPage",
+    { tier: "ALL", patch: null, region: "GLOBAL" },
+    300,
+  ).catch(() => null);
+  const raw = d?.championStats?.updatedAt;
+  if (!raw) return undefined;
+  const t = new Date(raw);
+  return Number.isNaN(t.getTime()) ? undefined : t.toISOString().slice(0, 10);
+});
+
 /** Şampiyon facet sitemap'i: her şampiyon için tek facet URL'i. */
-// lastmod BİLEREK yok (2026-07-20): her istekte "şimdi değişti" damgası
-// basıyorduk — Google tutarsız lastmod'u tespit edince sitemap sinyaline
-// güveni düşürür ("tarandı ama dizine eklenmedi" sorununu besler). Gerçek
-// değişim zamanını URL başına bilmiyorsak yazmamak spec'in önerisi.
-export function championFacetUrlset(ids: string[], facet: string, priority: number): string {
+export function championFacetUrlset(
+  ids: string[],
+  facet: string,
+  priority: number,
+  lastmod?: string,
+): string {
   return urlset(
     ids.map((id) => ({
       loc: `${SITE_URL}/lol/champions/${id}${facet}`,
+      lastmod,
       changefreq: "daily",
       priority,
     })),

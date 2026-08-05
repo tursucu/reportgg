@@ -31,6 +31,9 @@ export interface SeoSet {
    * taşıyordu (Türkçe aramada Google "bu sayfanın çevirisini yap" öneriyor,
    * İngilizce aramada Türkçe başlık çıkıyordu).
    */
+  /** Koridor sayfası ({lane}=Top/Jungle/…, ayrıca {name} {patch} {games} {wr}). */
+  lane_t?: string;
+  lane_d?: string;
   home_t?: string;
   home_d?: string;
   champs_t?: string;
@@ -56,6 +59,9 @@ const en: SeoSet = {
   vs_d: "{name} vs {opp} matchup stats for patch {patch}: {name} wins {wr}% of {games} analyzed games. Lane tips, build and runes for the matchup.",
   lb_t: "Best {name} Players — Ranked Leaderboard | report.gg",
   lb_d: "The top {name} players this season, ranked by games played: win rate, KDA, region and current rank for the {games} highest-volume {name} mains we track.",
+  lane_t: "{name} {lane} Build — Runes, Items & Counters — LoL {patch} | report.gg",
+  lane_d:
+    "Best {name} {lane} build for patch {patch}: {wr}% win rate across {games} ranked {lane} games. Item order, rune pages, skill order, summoner spells and the matchups that beat you in lane.",
   home_t: "LoL {patch} Tier List, Builds & Summoner Stats | report.gg",
   home_d:
     "{games} ranked games analysed on patch {patch}. Search any Riot ID for match history, rank and per-game LP; get champion builds, runes and counters with the sample size shown. Free, no login.",
@@ -87,6 +93,9 @@ export const SEO: Record<string, SeoSet> = {
     vs_d: "Yama {patch} {name} vs {opp} eşleşmesi: {games} analiz edilen maçta {name} %{wr} kazanıyor. Koridor ipuçları, build ve rünler.",
     lb_t: "En İyi {name} Oyuncuları — Sıralama | report.gg",
     lb_d: "Bu sezon en çok {name} oynayan oyuncular: kazanma oranı, KDA, bölge ve güncel rank — takip ettiğimiz {games} {name} oyuncusu arasından.",
+    lane_t: "{name} {lane} Build — Rünler, Eşyalar ve Counterlar — LoL {patch} | report.gg",
+    lane_d:
+      "{patch} yaması için en iyi {name} {lane} buildi: {games} dereceli {lane} maçında %{wr} kazanma oranı. Eşya sırası, rün sayfaları, yetenek sırası, sihirdar büyüleri ve koridorda seni yenen eşleşmeler.",
     home_t: "LoL {patch} Tier Listesi, Buildler ve Sihirdar Ara | report.gg",
     home_d:
       "{patch} yamasında {games} dereceli maç analiz edildi. Riot ID ile maç geçmişi, rank ve maç başına LP; şampiyon buildleri, rünler ve counterlar — her sayının yanında örneklem yazılı. Ücretsiz, üyeliksiz.",

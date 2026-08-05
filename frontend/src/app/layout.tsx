@@ -68,6 +68,37 @@ export const metadata: Metadata = {
     type: "website",
     url: "/",
   },
+  // Meta keywords: Google 2009'dan beri yok sayıyor ama **Naver ve Yandex**
+  // hÂlÂ okuyor — op.gg da tam bu yüzden tutuyor (Kore + Rusya pazarı).
+  //
+  // Listede KAPANMIŞ rakiplerin adları var (Champion.gg, LOLKing, LoLNexus,
+  // LoLSkill, Probuilds...): op.gg'nin taktiği bu ve mantığı şu — bu siteler
+  // kapandı, markalarını arayan insanlar hÂlÂ var ve gidecek yer arıyorlar.
+  // Marka isimlerini SAHİPLENMİYORUZ, yalnız aynı ihtiyaca cevap verdiğimizi
+  // işaretliyoruz. (Sayfa metninde bu isimler geçmez — orada karşılaştırma
+  // yapmak yanıltıcı olurdu.)
+  keywords: [
+    "lol stats",
+    "league of legends stats",
+    "lol builds",
+    "lol tier list",
+    "champion builds",
+    "lol runes",
+    "lol counters",
+    "riot id search",
+    "summoner search",
+    "lol leaderboard",
+    "lol win rate",
+    "lol istatistik",
+    "lol build",
+    "şampiyon rehberi",
+    "sihirdar ara",
+    "champion.gg",
+    "lolking",
+    "lolnexus",
+    "lolskill",
+    "probuilds",
+  ],
   robots: { index: true, follow: true },
   // AdSense hesap doğrulaması (meta yöntemi; script AdSense.tsx'te).
   other: { "google-adsense-account": "ca-pub-5519008534028435" },

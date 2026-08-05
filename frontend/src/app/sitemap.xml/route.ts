@@ -7,6 +7,7 @@ export const revalidate = 3600;
 export async function GET() {
   const files = [
     "champions.xml",
+    "champions-lanes.xml",
     "champions-counters.xml",
     "champions-vs.xml",
     "classic.xml",

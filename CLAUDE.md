@@ -542,6 +542,29 @@ cache-hit trafiği ölçülmüyor (GB başı ücret yok). **Cloudflare Images ü
 **R2** (10GB ücretsiz, $0 egress) da gerekmiyor: sunucuda yer var, ek servis
 bağlamaya değmez. Görsel maliyeti bugün $0.
 
+## SEO: op.gg mimarisi analizi + uygulama (2026-08-05)
+
+Kullanıcı op.gg'nin canlı SEO analizini belge olarak verdi; **bize uyarlanmış
+hali `docs/seo-mimarisi.md`'de** (durum tablosu + kalan işler). Not: kaynak
+belge report.gg'yi Valorant tarzı bir site sanmış — aynı dikeydeyiz, formül
+uyarlanmıyor birebir uygulanıyor.
+
+Bu turda giren dördü:
+1. **Profil snippet'i canlı veriden** (op.gg'nin trafik bel kemiği): açıklama
+   artık rank + LP + W/L + WR + en çok oynanan 3 şampiyon (maç/WR/KDA).
+   Öncesi her oyuncuda AYNI statik cümleydi. Sezon karnesi `fetchCareer`
+   (React cache, aynı render'da tek çağrı). Profile canonical da eklendi.
+2. **Koridor sayfaları** `/lol/champions/{c}/build/{lane}`: `?lane=` sorgu
+   parametresiydi ve robots.txt Googlebot'a `/*?*` kapattığı için bu yüzey
+   arama motoruna **tamamen görünmezdi**. Rol payı %5 / 200 maç altı koridorlar
+   `noindex` + sitemap dışı (ince sayfa üretmiyoruz) — `champions-lanes.xml`.
+3. **`lastmod` geri geldi, uydurma DEĞİL**: `champion_stats.updatedAt`'ten,
+   güne yuvarlanmış. 2026-07-20'de "her istekte şimdi" damgası olduğu için
+   kaldırılmıştı; artık veri fiilen değiştiğinde değişiyor.
+4. **Meta keywords + kapanmış rakipler** (champion.gg, lolking, lolnexus,
+   lolskill, probuilds): Google yok sayar, **Naver/Yandex okur** — op.gg'nin
+   tutma sebebi bu. Marka adları yalnız keywords'te, sayfa metninde GEÇMEZ.
+
 ## SERP snippet turu — başlıklar dile bağlandı (2026-08-05)
 
 **Kullanıcı bulgusu (op.gg ile karşılaştırmalı ekran görüntüsü):** bizim

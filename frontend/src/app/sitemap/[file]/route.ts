@@ -3,6 +3,7 @@ import { REGIONS } from "@/lib/regions";
 import { serverOp } from "@/lib/serverGql";
 import { allPosts } from "@/lib/blog/source";
 import {
+  aggregateLastmod,
   championFacetUrlset,
   championIds,
   sitemapindex,
@@ -29,17 +30,27 @@ const FACETS: Record<string, { suffix: string; priority: number }> = {
   "champions-skills.xml": { suffix: "/skills", priority: 0.8 },
 };
 
+// Agregat rol adı → URL koridor eki (LANE_ROLE'ün tersi).
+const LANE_OF: Record<string, string> = {
+  TOP: "top",
+  JUNGLE: "jungle",
+  MIDDLE: "mid",
+  BOTTOM: "adc",
+  UTILITY: "support",
+};
+
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
 
   // Şampiyon leaderboard'ları: /lol/leaderboard/champions/{id}. Facet
   // fabrikasıyla üretilemez (farklı yol öneki), kendi urlset'i var.
   if (file === "champions-leaderboards.xml") {
-    const ids = await championIds();
+    const [ids, lastmod] = await Promise.all([championIds(), aggregateLastmod()]);
     return xmlResponse(
       urlset(
         ids.map((id) => ({
           loc: `${SITE_URL}/lol/leaderboard/champions/${id}`,
+          lastmod,
           changefreq: "daily" as const,
           priority: 0.6,
         })),
@@ -47,10 +58,40 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
     );
   }
 
+  // Koridor build sayfaları: /lol/champions/{id}/build/{lane}. Rakip (op.gg)
+  // burada 865 URL taşıyor. Bizde envanter GERÇEK veriden süzülür — yalnız
+  // rol payı ≥%5 ve ≥200 maçlık koridorlar listelenir, "Thresh top" gibi ince
+  // sayfalar sitemap'e hiç girmez (sayfası da noindex döner).
+  if (file === "champions-lanes.xml") {
+    const [data, lastmod] = await Promise.all([
+      serverOp<{ championStats: { items: { champion: string; role: string; games: number }[] } }>(
+        "championStatsPage",
+        { tier: "ALL", patch: null, region: "GLOBAL" },
+        300,
+      ),
+      aggregateLastmod(),
+    ]);
+    const rows = data?.championStats?.items ?? [];
+    const totals = new Map<string, number>();
+    for (const r of rows) totals.set(r.champion, (totals.get(r.champion) ?? 0) + r.games);
+    const entries = rows
+      .filter((r) => {
+        const total = totals.get(r.champion) ?? 0;
+        return LANE_OF[r.role] && r.games >= 200 && total > 0 && r.games / total >= 0.05;
+      })
+      .map((r) => ({
+        loc: `${SITE_URL}/lol/champions/${r.champion}/build/${LANE_OF[r.role]}`,
+        lastmod,
+        changefreq: "daily" as const,
+        priority: 0.9,
+      }));
+    return xmlResponse(urlset(entries));
+  }
+
   const facet = FACETS[file];
   if (facet) {
-    const ids = await championIds();
-    return xmlResponse(championFacetUrlset(ids, facet.suffix, facet.priority));
+    const [ids, lastmod] = await Promise.all([championIds(), aggregateLastmod()]);
+    return xmlResponse(championFacetUrlset(ids, facet.suffix, facet.priority, lastmod));
   }
 
   // "X vs Y" matchup sayfaları: yalnız yeterli örneklemli çiftler (ince/doorway

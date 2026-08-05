@@ -4,6 +4,8 @@ import ProfileClient from "@/components/profile/ProfileClient";
 import type { PlayerResult } from "@/lib/graphql";
 import { GQL_OPS } from "@/lib/gqlOps.server";
 import { riotIdFromSlug } from "@/lib/riotid";
+import { serverOp } from "@/lib/serverGql";
+import { regionByPlatform } from "@/lib/regions";
 
 /**
  * Profil rotasının SUNUCU bileşeni (SEO): profil + ilk maç sayfası sunucuda
@@ -41,6 +43,26 @@ const fetchPlayer = cache(
   },
 );
 
+interface CareerRow {
+  champion: string;
+  games: number;
+  wins: number;
+  winrate: number;
+  kda: number;
+}
+
+// Sezonluk karne — snippet'in "Rek'Sai 47G %71" kısmı için. cache(): aynı
+// render içinde tek çağrı; player_champion_stats indeksli, ucuz bir okuma.
+const fetchCareer = cache(async (region: string, slug: string): Promise<CareerRow[]> => {
+  const id = riotIdFromSlug(slug);
+  if (!id) return [];
+  const d = await serverOp<{ player: { player: { championStats: CareerRow[] } | null } }>(
+    "playerChampionStats",
+    { g: id.name, t: id.tag, r: region, q: 420 },
+  ).catch(() => null);
+  return d?.player?.player?.championStats ?? [];
+});
+
 export async function generateMetadata({
   params,
 }: {
@@ -54,15 +76,47 @@ export async function generateMetadata({
     return { title: "Sihirdar bulunamadı | report.gg" };
   }
   const solo = p.leagueEntries.find((e) => e.queueType === "RANKED_SOLO_5x5");
+  const cap = (t: string) => t.charAt(0) + t.slice(1).toLowerCase();
   const rank = solo
-    ? `${solo.tier.charAt(0) + solo.tier.slice(1).toLowerCase()} ${solo.rank} · ${solo.leaguePoints} LP · ${solo.wins}W ${solo.losses}L`
-    : `Seviye ${p.summonerLevel}`;
-  const title = `${p.gameName}#${p.tagLine} — ${rank} | report.gg`;
-  const description = `${p.gameName}#${p.tagLine} (${region.toUpperCase()}) LoL profili: maç geçmişi, şampiyon istatistikleri, LP grafiği ve sezonluk analiz.`;
+    ? `${cap(solo.tier)} ${solo.rank} · ${solo.leaguePoints} LP · ${solo.wins}W ${solo.losses}L`
+    : `Level ${p.summonerLevel}`;
+  const riotId = `${p.gameName}#${p.tagLine}`;
+  const rg = regionByPlatform(region);
+  const title = `${riotId} — ${rank} | report.gg`;
+
+  // AÇIKLAMA CANLI VERİDEN (op.gg deseni; rakip analizinin ana bulgusu):
+  // rank + LP + galibiyet/mağlubiyet + kazanma oranı + en çok oynanan üç
+  // şampiyon maç/WR ile. Milyonlarca oyuncu kendi ya da rakibinin adını
+  // arıyor; snippet'te gerçek sayı görmek tıklamayı belirliyor. Statik
+  // "profili: maç geçmişi, şampiyon istatistikleri…" metni bunu yapmıyordu.
+  const parts: string[] = [`${riotId} (${rg?.code ?? region.toUpperCase()})`];
+  if (solo) {
+    const total = solo.wins + solo.losses;
+    const wr = total > 0 ? Math.round((solo.wins / total) * 100) : 0;
+    parts.push(`${cap(solo.tier)} ${solo.rank} ${solo.leaguePoints} LP`);
+    parts.push(`${solo.wins}W ${solo.losses}L ${wr}% WR`);
+  } else {
+    parts.push(`Level ${p.summonerLevel}`);
+  }
+  const career = await fetchCareer(region, slug);
+  const top = [...career].sort((a, b) => b.games - a.games).slice(0, 3);
+  if (top.length > 0) {
+    parts.push(
+      top
+        .map((c) => `${c.champion} ${c.games}G ${Math.round(c.winrate)}% (${c.kda.toFixed(1)} KDA)`)
+        .join(", "),
+    );
+  }
+  parts.push("match history, LP graph and season analysis on report.gg");
+  const description = parts.join(" / ");
+
+  const path = `/lol/${region}/${slug}`;
   return {
     title,
     description,
-    openGraph: { title, description, type: "profile" },
+    alternates: { canonical: path },
+    openGraph: { title, description, url: path, type: "profile" },
+    twitter: { card: "summary", title, description },
   };
 }
 
