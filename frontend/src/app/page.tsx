@@ -10,6 +10,7 @@ import { regionByPlatform } from "@/lib/regions";
 import { riotIdToSlug } from "@/lib/riotid";
 import { serverOp } from "@/lib/serverGql";
 import { seoFor } from "@/lib/seoStrings";
+import { fillSeo, seoFacts } from "@/lib/seoFacts";
 import { hreflangAlternates } from "@/lib/locales";
 import {
   championTotals,
@@ -38,9 +39,13 @@ export const revalidate = 300;
 // çeviri teklifiyle gösteriyordu. Başlık da marka duyurusu yerine aranan
 // terimleri hedefliyor: "lol stats", "builds", "tier list", "riot id".
 export async function generateMetadata(): Promise<Metadata> {
-  const S = seoFor(await requestLang());
-  const title = S.home_t ?? "report.gg — League of Legends Stats";
-  const description = S.home_d ?? "";
+  const lang = await requestLang();
+  const S = seoFor(lang);
+  // Canlı yama + işlenen maç sayısı başlığa/açıklamaya girer: tazelik ve
+  // örneklem, arama sonucunda tıklamayı belirleyen iki sinyal.
+  const facts = await seoFacts(lang);
+  const title = fillSeo(S.home_t ?? "report.gg — League of Legends Stats", facts);
+  const description = fillSeo(S.home_d ?? "", facts);
   return {
     title,
     description,

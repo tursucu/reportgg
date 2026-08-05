@@ -557,6 +557,13 @@ ID..."). İki ayrı kusur bulundu:
 eklendi (en+tr dolu, 12 dil EN'e düşer); dört sayfa da `generateMetadata` ile
 istek dilinde head üretiyor. Başlıklar marka duyurusu yerine terim hedefliyor
 ("LoL Stats, Builds & Tier List — Search any Riot ID").
+- **Başlıklar CANLI sayı taşıyor** (`lib/seoFacts.ts`): yama numarası, işlenen
+  maç sayısı ve şampiyon sayısı şablonlara girer — "LoL Tier List" ile
+  "LoL 16.15 Tier List — 2.4M ranked games" arama sonucunda aynı şey değil
+  (tazelik + örneklem, tıklamayı belirleyen iki sinyal). Maliyeti ~0: sorgu
+  sayfa gövdesiyle ORTAK (React `cache()` + Next fetch önbelleği + backend
+  5dk memoize). Veri gelmezse `fillSeo` placeholder'ları temizler, head'de
+  asla ham `{patch}` görünmez. Sayılar locale'e göre biçimlenir (4,615 / 4.615).
 - **Sitelinks searchbox:** WebSite JSON-LD'ye `potentialAction/SearchAction`
   + `alternateName` eklendi; hedef yeni `/search?q=` sayfası (SSR, şampiyon +
   sihirdar sonuçları, noindex — arama sonucu sayfaları indekslenmemeli).

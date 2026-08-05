@@ -56,18 +56,18 @@ const en: SeoSet = {
   vs_d: "{name} vs {opp} matchup stats for patch {patch}: {name} wins {wr}% of {games} analyzed games. Lane tips, build and runes for the matchup.",
   lb_t: "Best {name} Players — Ranked Leaderboard | report.gg",
   lb_d: "The top {name} players this season, ranked by games played: win rate, KDA, region and current rank for the {games} highest-volume {name} mains we track.",
-  home_t: "LoL Stats, Builds & Tier List — Search any Riot ID | report.gg",
+  home_t: "LoL {patch} Tier List, Builds & Summoner Stats | report.gg",
   home_d:
-    "Search any Riot ID for match history, rank and LP tracking. Champion builds, runes, counters and a live tier list computed from millions of ranked games. Free, no login.",
-  champs_t: "LoL Champion Stats — Win Rate, Pick Rate & Ban Rate | report.gg",
+    "{games} ranked games analysed on patch {patch}. Search any Riot ID for match history, rank and per-game LP; get champion builds, runes and counters with the sample size shown. Free, no login.",
+  champs_t: "LoL {patch} Champion Stats — Win Rate, Pick & Ban Rate | report.gg",
   champs_d:
-    "Live League of Legends champion statistics by lane: win rate, pick rate, ban rate, KDA and worst matchups. Filter by rank, region and patch — updated continuously from ranked games.",
-  tiers_t: "LoL Tier List — Best Champions by Lane | report.gg",
+    "All {champs} champions ranked on patch {patch} from {games} ranked games: win rate, pick rate, ban rate, KDA and worst matchups by lane. Filter by rank, region and role.",
+  tiers_t: "LoL {patch} Tier List — Best Champions by Lane | report.gg",
   tiers_d:
-    "Current League of Legends tier list built from real ranked results: S to D tiers by lane, scored from win rate and pick rate with the sample size printed next to every champion.",
-  board_t: "LoL Leaderboard — Challenger & Grandmaster Rankings | report.gg",
+    "S to D tier list for patch {patch}, scored from {games} ranked games — win rate weighted by pick rate, off-role picks excluded, sample size printed next to every champion.",
+  board_t: "LoL Leaderboard — Challenger & Grandmaster LP Rankings | report.gg",
   board_d:
-    "Live League of Legends ladder: the highest-LP Challenger and Grandmaster players across 15 regions, each linked to a full profile with match history and champion stats.",
+    "Live ladder across 15 regions: highest-LP Challenger and Grandmaster players with win rates, updated continuously. Every name links to a full profile with match history and champion stats.",
 };
 
 export const SEO: Record<string, SeoSet> = {
@@ -87,18 +87,18 @@ export const SEO: Record<string, SeoSet> = {
     vs_d: "Yama {patch} {name} vs {opp} eşleşmesi: {games} analiz edilen maçta {name} %{wr} kazanıyor. Koridor ipuçları, build ve rünler.",
     lb_t: "En İyi {name} Oyuncuları — Sıralama | report.gg",
     lb_d: "Bu sezon en çok {name} oynayan oyuncular: kazanma oranı, KDA, bölge ve güncel rank — takip ettiğimiz {games} {name} oyuncusu arasından.",
-    home_t: "LoL İstatistik, Build ve Tier Listesi — Riot ID ile ara | report.gg",
+    home_t: "LoL {patch} Tier Listesi, Buildler ve Sihirdar Ara | report.gg",
     home_d:
-      "Riot ID ile maç geçmişi, rank ve LP takibi. Şampiyon buildleri, rünler, counterlar ve milyonlarca dereceli maçtan hesaplanan canlı tier listesi. Ücretsiz, üyelik yok.",
-    champs_t: "LoL Şampiyon İstatistikleri — Winrate, Pickrate, Ban | report.gg",
+      "{patch} yamasında {games} dereceli maç analiz edildi. Riot ID ile maç geçmişi, rank ve maç başına LP; şampiyon buildleri, rünler ve counterlar — her sayının yanında örneklem yazılı. Ücretsiz, üyeliksiz.",
+    champs_t: "LoL {patch} Şampiyon İstatistikleri — Winrate, Pick, Ban | report.gg",
     champs_d:
-      "Koridor koridor canlı League of Legends şampiyon istatistikleri: kazanma oranı, seçilme, banlanma, KDA ve en kötü eşleşmeler. Rank, bölge ve yamaya göre filtrele — dereceli maçlardan sürekli güncellenir.",
-    tiers_t: "LoL Tier Listesi — Koridor Koridor En İyi Şampiyonlar | report.gg",
+      "{patch} yamasında {games} dereceli maçtan {champs} şampiyonun tamamı: kazanma oranı, seçilme, banlanma, KDA ve koridor koridor en kötü eşleşmeler. Rank, bölge ve role göre filtrele.",
+    tiers_t: "LoL {patch} Tier Listesi — Koridora Göre En İyi Şampiyonlar | report.gg",
     tiers_d:
-      "Gerçek dereceli sonuçlardan kurulan güncel League of Legends tier listesi: koridora göre S'den D'ye, kazanma ve seçilme oranından puanlanmış, her şampiyonun yanında örneklem yazılı.",
-    board_t: "LoL Liderlik Tablosu — Challenger ve Grandmaster Sıralaması | report.gg",
+      "{patch} yaması için S'den D'ye tier listesi, {games} dereceli maçtan puanlandı — kazanma oranı seçilme oranıyla ağırlıklı, rol dışı seçimler elendi, her şampiyonun yanında örneklem yazılı.",
+    board_t: "LoL Liderlik Tablosu — Challenger ve Grandmaster LP Sıralaması | report.gg",
     board_d:
-      "Canlı League of Legends ladder'ı: 15 bölgede en yüksek LP'li Challenger ve Grandmaster oyuncuları, her biri maç geçmişi ve şampiyon istatistikleriyle tam profile bağlı.",
+      "15 bölgede canlı ladder: en yüksek LP'li Challenger ve Grandmaster oyuncuları, kazanma oranlarıyla ve sürekli güncel. Her isim maç geçmişi ve şampiyon istatistikleriyle tam profile bağlı.",
   },
   ko: {
     build_t: "{name} 빌드, 룬, 카운터 — LoL {patch} | report.gg",

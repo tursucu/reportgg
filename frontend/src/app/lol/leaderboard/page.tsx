@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { hreflangAlternates } from "@/lib/locales";
 import { requestLang } from "@/lib/i18nServer";
 import { seoFor } from "@/lib/seoStrings";
+import { fillSeo, seoFacts } from "@/lib/seoFacts";
 import LeaderboardClient from "./LeaderboardClient";
 import { serverOp } from "@/lib/serverGql";
 import type { LeaderboardRow } from "@/lib/graphql";
@@ -10,9 +11,11 @@ import type { LeaderboardRow } from "@/lib/graphql";
 // aramada Türkçe başlık çıkıyordu; başlıklar da aranan terimlere göre
 // yeniden yazıldı ("champion stats", "tier list", "leaderboard").
 export async function generateMetadata(): Promise<Metadata> {
-  const S = seoFor(await requestLang());
-  const title = S.board_t ?? "";
-  const description = S.board_d ?? "";
+  const lang = await requestLang();
+  const S = seoFor(lang);
+  const facts = await seoFacts(lang);
+  const title = fillSeo(S.board_t ?? "", facts);
+  const description = fillSeo(S.board_d ?? "", facts);
   return {
     title,
     description,

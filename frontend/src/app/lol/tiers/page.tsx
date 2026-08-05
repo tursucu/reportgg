@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { hreflangAlternates } from "@/lib/locales";
 import { requestLang } from "@/lib/i18nServer";
 import { seoFor } from "@/lib/seoStrings";
+import { fillSeo, seoFacts } from "@/lib/seoFacts";
 import TiersClient from "./TiersClient";
 import { serverOp } from "@/lib/serverGql";
 import type { ChampionStatsPage } from "@/lib/champstats";
@@ -10,9 +11,11 @@ import type { ChampionStatsPage } from "@/lib/champstats";
 // aramada Türkçe başlık çıkıyordu; başlıklar da aranan terimlere göre
 // yeniden yazıldı ("champion stats", "tier list", "leaderboard").
 export async function generateMetadata(): Promise<Metadata> {
-  const S = seoFor(await requestLang());
-  const title = S.tiers_t ?? "";
-  const description = S.tiers_d ?? "";
+  const lang = await requestLang();
+  const S = seoFor(lang);
+  const facts = await seoFacts(lang);
+  const title = fillSeo(S.tiers_t ?? "", facts);
+  const description = fillSeo(S.tiers_d ?? "", facts);
   return {
     title,
     description,
