@@ -34,6 +34,31 @@ Yük olaylarında kullanıcı sunucudaki `.env`/`compose`'u elle değiştirdi
 (`WORKERS_PER_REGION`, `wiredTigerCacheSizeGB`). Deploy öncesi kontrol et,
 "repoda öyle yazıyor" diye varsayma.
 
+## ⚠️ 2026-09-06 dersi: disk dolu çöküşü — deploy ÖNCESİ zorunlu kontrol
+
+```bash
+ssh -i ~/.ssh/reportgg_deploy root@49.12.198.104 'df -h / | tail -1; du -sh /var/lib/docker/containers/*/*-json.log | sort -rh | head -3'
+```
+**%85 üstüyse deploy ETME.** O gün disk %100'dü: Mongo'nun Docker log dosyası
+9,3 GB olmuştu (rotasyon yok), deploy'un 84 MB tarball'ı + yeni imaj katmanları
+son boşluğu yedi → Mongo WiredTiger log açamayıp `abort` (exit 14) → site düştü.
+`set -e` yüzünden script'in sonundaki `rm`/`prune` de koşmadı, tarball'lar
+`/root`'ta kaldı. Kurtarma: log dosyasını `truncate -s 0`, `docker builder
+prune -f`, `journalctl --vacuum-size=200M`, sonra `docker compose up -d`.
+
+**Mongo soğuk başlangıcında crawler'ı kapat.** Yeniden başlayan Mongo'nun
+cache'i boş (21 GB veri / 1 GB cache); crawler + worker'lar 5 dakikada 275k
+yazma yağdırınca Mongo %121 CPU, load 30, `unhealthy` → backend sorguları
+`context canceled`. Fren: `.env`'de `CRAWL_ENABLED=false`, `WORKERS_PER_REGION=1`,
+`WORKERS_INTERACTIVE=1`, sonra `docker compose up -d --no-deps backend`
+(Mongo unhealthy iken `--no-deps` şart, yoksa compose backend'i başlatmaz).
+Yük düşüp Mongo bir süre healthy kalınca kademeli geri aç. NOT: bu script
+`WORKERS_PER_REGION=2` yazar — mitigasyon sonrası deploy'da farkında ol.
+
+**Sistemik açık (henüz yapılmadı):** compose'da log rotasyonu yok. mongodb
+(ve diğer) servislere `logging: {driver: json-file, options: {max-size: "50m",
+max-file: "3"}}` eklenmeli; container yeniden yaratılır (~30 sn kesinti).
+
 ## Deploy sonrası doğrulama (atlanmaz)
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" https://report.gg/
