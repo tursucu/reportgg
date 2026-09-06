@@ -1,10 +1,19 @@
 # Prod compose — sunucuda /opt/reportgg/docker-compose.yml olarak durur.
 # Yanına .env koy (RIOT_API_KEY, ADMIN_TOKEN, NEXT_PUBLIC_SITE_URL, ...).
 # İlk kurulum + Caddy örneği: docs/deployment.md
+# Log rotasyonu (2026-09-06 dersi: Mongo'nun json log'u 9,3 GB olup diski
+# doldurdu, Mongo çöktü). Her servis en fazla 3×50 MB tutar.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
 services:
   redis:
     image: redis:7-alpine
     restart: always
+    logging: *default-logging
     command: redis-server --appendonly yes
     volumes:
       - redis-data:/data
@@ -17,8 +26,9 @@ services:
   mongodb:
     image: mongo:7
     restart: always
+    logging: *default-logging
     # zstd: maç payload'larında snappy'ye göre ~%30-50 daha küçük disk
-    command: mongod --wiredTigerCollectionBlockCompressor zstd
+    command: mongod --wiredTigerCollectionBlockCompressor zstd --wiredTigerCacheSizeGB 1.0
     environment:
       MONGO_INITDB_DATABASE: reportgg
     volumes:
@@ -32,6 +42,7 @@ services:
   backend:
     image: ghcr.io/tursucu/reportgg/backend:latest
     restart: always
+    logging: *default-logging
     env_file: .env
     environment:
       REDIS_ADDR: redis:6379
@@ -50,6 +61,7 @@ services:
   frontend:
     image: ghcr.io/tursucu/reportgg/frontend:latest
     restart: always
+    logging: *default-logging
     env_file: .env
     environment:
       GRAPHQL_INTERNAL_URL: http://backend:8080/query
