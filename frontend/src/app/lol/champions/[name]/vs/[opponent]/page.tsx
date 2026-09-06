@@ -42,7 +42,13 @@ async function loadVs(name: string, opponent: string) {
       .filter((m: MatchupStat) => m.opponent === oppId)
       .sort((a: MatchupStat, b: MatchupStat) => b.games - a.games);
   rows = pick(data);
-  if (rows.length === 0 && data?.patches?.length) {
+  // Eski patch'e düşüş YALNIZ güncel patch'te şampiyonun hiç eşleşme verisi
+  // yokken (patch başı, örneklem ince) — matchupPairs/sitemap'in mantığıyla
+  // aynı. Rakip-özel boşlukta da düşmek, her bot isteğinde iki soğuk
+  // eski-patch championDetail agregasyonu tetikliyordu (2026-09-06 canlı:
+  // veri olmayan vs sayfası 60 sn+, Mongo yükünün bir parçası).
+  const noSampleYet = (data?.championDetail?.matchups ?? []).length === 0;
+  if (rows.length === 0 && noSampleYet && data?.patches?.length) {
     for (const p of data.patches.slice(1, 3)) {
       const older = await fetchDetail(champId, null, p);
       const r = pick(older);
