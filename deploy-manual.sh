@@ -41,9 +41,9 @@ set -e
 gunzip -c /root/rgg-backend.tar.gz | docker load
 gunzip -c /root/rgg-frontend.tar.gz | docker load
 cd /opt/reportgg
-# Tüm platformlar: CRAWL_PLATFORMS satırını kaldır (boş = 15 platformun hepsi).
-# Kapsam Master+ kalır (CX23 tam kapsamı kaldırmaz — AX52 planına dek).
-sed -i 's/^CRAWL_PLATFORMS=/# CRAWL_PLATFORMS=/' .env
+# CRAWL_PLATFORMS'a DOKUNMA (2026-09-06): 15 platform CX23'ü boğdu (load 30,
+# Mongo unhealthy). Sunucudaki .env'de kr,euw1,na1,tr1 ile sınırlı; kapsamı
+# genişletmek bilinçli bir karar olmalı, deploy'un yan etkisi değil.
 # 2026-07-18 yük olayı: 4 worker CX23'ü boğdu (load 13.8) — AX52'ye dek 2.
 grep -q '^WORKERS_PER_REGION=' .env \
   && sed -i 's/^WORKERS_PER_REGION=.*/WORKERS_PER_REGION=2/' .env \
