@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { notFound } from "next/navigation";
 import { OG_BRAND } from "@/lib/site";
 import type { Metadata } from "next";
 import ProfileClient from "@/components/profile/ProfileClient";
@@ -19,11 +20,31 @@ import { seoAlternates } from "@/lib/i18nServer";
 const BACKEND = process.env.GRAPHQL_INTERNAL_URL ?? "http://localhost:8080/query";
 const PAGE_SIZE = 10;
 
+/**
+ * Yükleme sonucu ÜÇ durumlu.
+ *
+ * Neden: eskiden "veri yok" ile "backend cevap vermedi" aynı `null`du ve sayfa
+ * her iki halde de HTTP 200 + gövdede "Sihirdar bulunamadı" dönüyordu
+ * (yumuşak-404; üstelik head'de noindex bile yoktu, uydurulan her Ad-TAG
+ * kombinasyonu indekslenebilir bir sayfaydı). Artık:
+ *   "missing" → gerçek 404  (backend "PLAYER_NOT_FOUND"/"UNKNOWN_REGION" dedi)
+ *   "error"   → 200 + noindex (arıza/zaman aşımı; istemci telafi eder,
+ *                var olan bir profili 404 damgalamayız)
+ *   "ok"      → normal sayfa
+ */
+type LoadState = "ok" | "missing" | "error";
+interface Loaded {
+  state: LoadState;
+  data: PlayerResult | null;
+}
+
+const MISSING_CODES = new Set(["PLAYER_NOT_FOUND", "UNKNOWN_REGION", "INVALID_RIOT_ID"]);
+
 // cache(): aynı render içinde generateMetadata + Page tek fetch paylaşır.
 const fetchPlayer = cache(
-  async (region: string, slug: string): Promise<PlayerResult | null> => {
+  async (region: string, slug: string): Promise<Loaded> => {
     const id = riotIdFromSlug(slug);
-    if (!id) return null;
+    if (!id) return { state: "missing", data: null };
     try {
       const res = await fetch(BACKEND, {
         method: "POST",
@@ -38,9 +59,14 @@ const fetchPlayer = cache(
         signal: AbortSignal.timeout(6000),
       });
       const json = (await res.json()) as { data?: { player: PlayerResult } };
-      return json.data?.player ?? null;
+      const result = json.data?.player ?? null;
+      if (result?.player?.profile) return { state: "ok", data: result };
+      const code = result?.error?.code ?? "";
+      if (MISSING_CODES.has(code)) return { state: "missing", data: result };
+      // Bilinmeyen hata / boş yanıt: 404 damgalamak yerine istemciye bırak.
+      return { state: result ? "error" : "error", data: result };
     } catch {
-      return null; // backend kapalıysa istemci telafi eder (ProfileClient fallback)
+      return { state: "error", data: null }; // backend kapalıysa istemci telafi eder
     }
   },
 );
@@ -96,10 +122,15 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { region, slug } = await params;
   const id = riotIdFromSlug(slug);
-  const data = await fetchPlayer(region, slug);
+  if (!id || !regionByPlatform(region)) {
+    return { title: "404 · report.gg", robots: { index: false, follow: true } };
+  }
+  const { state, data } = await fetchPlayer(region, slug);
   const p = data?.player?.profile;
-  if (!id || !p) {
-    return { title: "Sihirdar bulunamadı | report.gg" };
+  if (state !== "ok" || !p) {
+    // Bulunamayan oyuncu artık gerçek 404 (aşağıda notFound); arıza halinde
+    // sayfa ayakta kalır ama HİÇBİR durumda indekslenmez.
+    return { title: "404 · report.gg", robots: { index: false, follow: true } };
   }
   const solo = p.leagueEntries.find((e) => e.queueType === "RANKED_SOLO_5x5");
   const cap = (t: string) => t.charAt(0) + t.slice(1).toLowerCase();
@@ -152,9 +183,13 @@ export default async function Page({
   params: Promise<{ region: string; slug: string }>;
 }) {
   const { region, slug } = await params;
-  const initial = await fetchPlayer(region, slug);
+  // Ucuz ön kontroller (ağ yok): geçersiz bölge kodu ya da tag'siz slug
+  // ("/lol/xx/Foo-BAR", "/lol/kr/noTagHere") hiç var olmayan URL'lerdir.
+  if (!regionByPlatform(region) || !riotIdFromSlug(slug)) notFound();
+  const { state, data } = await fetchPlayer(region, slug);
+  if (state === "missing") notFound();
   // key: slug değişince istemci durumu sıfırdan kurulsun (bayat state kalmasın)
   return (
-    <ProfileClient key={`${region}/${slug}`} region={region} slug={slug} initial={initial} />
+    <ProfileClient key={`${region}/${slug}`} region={region} slug={slug} initial={data} />
   );
 }

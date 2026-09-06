@@ -180,6 +180,58 @@ body {
   background: var(--t12);
 }
 
+/* Hesap menüsü satırları (NavAuth) */
+.navmenu-item:hover {
+  background: var(--t06);
+}
+
+/* Nav'ın sabit 1120px'lik kabı dar ekranda taşıyordu: 390px'te tema, dil ve
+   YENİ hesap köşesi ekranın dışında kalıyordu (giriş girişine mobilde
+   ulaşılamazdı — bu turun asıl şikâyeti). Sitede daha önce HİÇ media query
+   yoktu; buradaki kurallar bir mobil menü tasarlamıyor, yalnızca kabı
+   kullanılabilir kılıyor:
+     ≤860px  "Kayıt ol" pili düşer, "Giriş yap" ikona iner (etiket gizlenir),
+             sayfa linkleri yatayda kaydırılır, sağdaki araç kümesi sabit
+             kalır (tema/dil/hesap HER ZAMAN görünür).
+     ≤700px  nav araması gizlenir — telefonda 250px'lik kutuya yer yok;
+             arama yüzeyi ana sayfa hero'sunda ve 404'te duruyor.
+   (Gerçek bir mobil header/hamburger menü ayrı bir tasarım işi.) */
+.nav-pages {
+  flex-shrink: 0;
+}
+
+@media (max-width: 860px) {
+  .nav-pages {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav-pages::-webkit-scrollbar {
+    display: none;
+  }
+  .nav-tools {
+    flex-shrink: 0;
+  }
+  .nav-signup {
+    display: none !important;
+  }
+  .nav-auth-label {
+    display: none;
+  }
+  .nav-signin {
+    padding: 0 !important;
+    width: 32px;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 700px) {
+  .nav-search {
+    display: none;
+  }
+}
+
 /* Spinner (update button busy state) */
 @keyframes rlspin {
   to {

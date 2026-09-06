@@ -39,6 +39,11 @@ export async function op<T>(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ op: name, vars }),
+    // ⚠️ credentials:"include" ŞART — oturum HttpOnly `rgg_session` çerezinde
+    // taşınıyor ve login/register/logout mutasyonları token DÖNDÜRMÜYOR.
+    // (Aynı origin'de "same-origin" da yeterdi; "include" niyeti açık kılıyor
+    // ve member.report.gg gibi ayrı bir origin'den çağrıldığında da tutar.)
+    credentials: "include",
   });
   if (!res.ok) {
     throw new Error(`GraphQL HTTP ${res.status}`);

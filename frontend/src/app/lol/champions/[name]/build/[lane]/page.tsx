@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, permanentRedirect, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import ChampionDetailClient from "../../ChampionDetailClient";
 import { canonicalChampion } from "../../slug";
 import { fetchDetail, LANE_ROLE, type LaneParam } from "../../detail";
@@ -17,9 +17,23 @@ import { tpl } from "@/lib/i18n";
 // sorgu parametresiydi — üstelik robots.txt Googlebot'a `/*?*` yolunu
 // kapattığı için bu yüzey arama motoruna tamamen GÖRÜNMEZDİ.
 //
-// Örneklem eşiği: rol payı düşük koridorlar için sayfa açılmaz (notFound).
-// 3 maçlık "Thresh top" sayfası ince içeriktir; sitemap de yalnız gerçek
-// koridorları listeler (lib/sitemapXml).
+// ── Örneklem eşiği: ÜÇ durumlu, KASITLI (QA sorusu 2026-08-20) ────────────
+//   maç = 0            → notFound() (gerçek 404 + 404 UI)
+//   0 < maç < eşik     → 200 + `noindex, follow`, sayfa GERÇEK veriyle çizilir
+//   maç ≥ eşik         → 200 + indekslenebilir + sitemap'te
+// Eşik = rol payı ≥ %5 VE ≥ 200 maç (sitemap üreticisiyle birebir aynı:
+// app/sitemap/[file]/route.ts satır ~81 — ikisi ayrışırsa sitemap noindex
+// URL yayınlar).
+//
+// Orta durum neden 404 DEĞİL: bu sayfalar boş şablon değil, o koridorda
+// fiilen oynanmış maçlardan üretilmiş veri gösteriyor (rün/eşya/eşleşme).
+// Veriye sahip bir sayfaya 404 vermek kullanıcıya yalan söylemek olur ve
+// şampiyon detayındaki koridor anahtarını kırar (düşük paylı roller
+// segmentte gizli ama URL'den açılabiliyor — bilinçli bir kaçış yolu).
+// SEO riski zaten `noindex` + sitemap dışı bırakma ile kapanıyor: bu URL'ler
+// arama motoruna hiç görünmüyor, yani "ince şablon sayfa" sayımına girmiyor.
+// AdSense reddinin gerekçesi olan sınıf, VERİSİ OLMAYAN şablonlardı — o
+// sınıf yukarıdaki ilk kural (maç = 0 → 404) ile kapatıldı.
 
 export const LANES = ["top", "jungle", "mid", "adc", "support"] as const;
 
@@ -36,6 +50,20 @@ function laneRow(
   return row.games / total >= 0.05 && row.games >= 200 ? row : null;
 }
 
+/**
+ * Koridorda HİÇ maç var mı. Sıfırsa sayfa hiç açılmaz (gerçek 404):
+ * "Ahri support build" gibi URL'ler tamamen boş bir şablon çiziyordu —
+ * AdSense reddinin gerekçesindeki "şablon sayfa" sınıfının tam olarak bu.
+ * 0 < maç < eşik aralığı 200 döner ama noindex'tir (aşağıdaki laneRow).
+ */
+function laneGames(
+  roles: { role: string; games: number }[] | undefined,
+  lane: string,
+): number {
+  const role = LANE_ROLE[lane];
+  return roles?.find((r) => r.role === role)?.games ?? 0;
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -49,6 +77,9 @@ export async function generateMetadata({
   const lang = await requestLang();
   const data = await fetchDetail(champId, LANE_ROLE[lane] ?? null);
   const detail = data?.championDetail;
+  if (detail && laneGames(detail.roles, lane) === 0) {
+    return { title: "404 · report.gg", robots: { index: false, follow: true } };
+  }
   const row = laneRow(detail?.roles, lane);
   const display = championDisplayName(champId);
   const laneName = laneLabel(LANE_ROLE[lane] ?? "", lang);
@@ -98,10 +129,13 @@ export default async function Page({
 
   const champId = decodeURIComponent(name);
   const canonical = await canonicalChampion(name);
-  if (!canonical) redirect("/lol/champions");
+  if (!canonical) notFound();
   if (canonical !== champId) permanentRedirect(`/lol/champions/${canonical}/build/${lane}`);
 
   const initial = await fetchDetail(champId, LANE_ROLE[lane] ?? null);
+  // Bu şampiyon bu koridorda hiç oynanmıyorsa sayfa yok (boş şablon üretmeyiz).
+  // Veri gelmiyorsa (backend arızası) 404 vermeyiz — initial null ise geçeriz.
+  if (initial?.championDetail && laneGames(initial.championDetail.roles, lane) === 0) notFound();
   const display = championDisplayName(champId);
   const lang = await requestLang();
   const laneName = laneLabel(LANE_ROLE[lane] ?? "", lang);

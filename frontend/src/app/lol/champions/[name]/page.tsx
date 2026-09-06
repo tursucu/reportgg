@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { permanentRedirect, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import ChampionDetailClient from "./ChampionDetailClient";
 import { canonicalChampion } from "./slug";
-import { fetchDetail, LANE_ROLE } from "./detail";
+import { detailGames, fetchDetail, LANE_ROLE, thinRobots } from "./detail";
 import { championDisplayName } from "@/lib/ddragon";
 import { SITE_URL, ogChampion } from "@/lib/site";
 import { seoFor } from "@/lib/seoStrings";
@@ -17,11 +17,9 @@ export async function generateMetadata({
   const { name } = await params;
   const champId = decodeURIComponent(name);
 
-  // Olmayan şampiyon ("Zzzzzz"): sayfa /lol/champions'a yönlendirir ama Next 16
-  // metadata'yı STREAM ettiğinden yanıt 200 başlar — head zaten gitmiştir.
-  // O yüzden burada noindex + nötr başlık veriyoruz: aksi halde uydurma her URL
-  // "Zzzzzz Build, Runes & Counters" başlığıyla indekslenebilir bir yumuşak-404
-  // olurdu (championIds listesi cache'li, ek istek yok).
+  // Olmayan şampiyon ("Zzzzzz") artık sayfada notFound() ile GERÇEK 404
+  // döner (bu ağaçta loading.tsx yok — bkz. components/RouteSpinner.tsx).
+  // Head yine de tutarlı olsun: metadata sayfa render'ıyla paralel koşar.
   if (!(await canonicalChampion(name))) {
     return { title: "404 · report.gg", robots: { index: false, follow: true } };
   }
@@ -35,7 +33,7 @@ export async function generateMetadata({
   const detail = data?.championDetail;
   const primary = detail?.roles?.[0];
   const patch = detail?.patch ?? "";
-  const games = detail?.roles?.reduce((s, r) => s + r.games, 0) ?? 0;
+  const games = detailGames(data);
 
   // Head dili istek diline göre; canonical kendi locale URL'ine döner (seoAlternates).
   const S = seoFor(await requestLang());
@@ -68,6 +66,8 @@ export async function generateMetadata({
       images: [ogChampion(champId, display)],
     },
     twitter: { card: "summary_large_image", title, description },
+    // Agregatta hiç maçı olmayan şampiyon: sayfa açılır ama indekslenmez.
+    robots: thinRobots(games),
   };
 }
 
@@ -82,10 +82,12 @@ export default async function Page({
   const { lane } = await searchParams;
   const champId = decodeURIComponent(name);
   // "locke" gibi farklı yazımlar kanonik id'ye 308 (elle yazılan URL'ler);
-  // hiç eşleşmeyen ad ("thrshhh") şampiyon listesine döner (geçici redirect —
-  // yazım hatası URL'ini kalıcı sahiplenmeyelim).
+  // hiç eşleşmeyen ad ("thrshhh") GERÇEK 404 döner. Önceden /lol/champions'a
+  // yönlendiriliyordu: Google bunu "soft 404" sayar (alakasız bir sayfaya
+  // yönlendirme), üstelik loading.tsx yüzünden yönlendirme bile HTTP'ye
+  // yazılamıyor, 200 + istemci navigasyonu olarak kalıyordu.
   const canonical = await canonicalChampion(name);
-  if (!canonical) redirect("/lol/champions");
+  if (!canonical) notFound();
   if (canonical !== champId) permanentRedirect(`/lol/champions/${canonical}`);
   const laneId = lane && lane in LANE_ROLE ? lane : "all";
   const initial = await fetchDetail(champId, LANE_ROLE[laneId] ?? null);

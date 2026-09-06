@@ -91,6 +91,35 @@ export async function championIds(): Promise<string[]> {
 }
 
 /**
+ * Sitemap'e girecek şampiyonlar: DDragon envanteri ∩ AGREGATTA MAÇI OLANLAR.
+ *
+ * Neden (2026-08-19, AdSense reddine cevap): sitemap'ler `championIds()`
+ * listesini olduğu gibi basıyordu — yani henüz tek maçı bile işlenmemiş bir
+ * şampiyonun build/counters/runes/items/skills + leaderboard sayfaları da
+ * arama motoruna "işte 6 yeni sayfa" diye sunuluyordu. Denetçinin gördüğü
+ * "şablon sayfa" yığınının bir kısmı doğrudan buradan geliyor. Veri gelince
+ * şampiyon kendiliğinden envantere girer (kaynak championStats, 5dk cache).
+ *
+ * Backend cevap vermezse eski davranışa (tam liste) düşeriz: sitemap'i
+ * boşaltmak, yayınlanmış envanteri bir anda silmek demek olurdu.
+ */
+export const championIdsWithData = cache(async (): Promise<string[]> => {
+  const [ids, data] = await Promise.all([
+    championIds(),
+    serverOp<{ championStats: { items: { champion: string; games: number }[] } }>(
+      "championStatsPage",
+      { tier: "ALL", patch: null, region: "GLOBAL" },
+      300,
+    ).catch(() => null),
+  ]);
+  const rows = data?.championStats?.items ?? [];
+  if (rows.length === 0) return ids;
+  const played = new Set(rows.filter((r) => r.games > 0).map((r) => r.champion));
+  const filtered = ids.filter((id) => played.has(id));
+  return filtered.length > 0 ? filtered : ids;
+});
+
+/**
  * Agregasyonun GERÇEK son güncelleme günü (YYYY-MM-DD).
  *
  * 2026-07-20'de lastmod bilerek kaldırılmıştı: her istekte "şimdi değişti"

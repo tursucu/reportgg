@@ -16,6 +16,8 @@ import { consentBootScript } from "@/lib/consent";
 import { SITE_URL } from "@/lib/site";
 import { fromAcceptLanguage, isLocale, localeDef, LOCALES } from "@/lib/locales";
 import { resolveStrings } from "@/lib/i18nServer";
+import { getSession } from "@/lib/authServer";
+import { navAuthStrings } from "@/lib/authStrings";
 
 // Fontlar DEPODA (src/app/fonts, @fontsource woff2 dosyaları — Google'ın
 // yayınladığı aynı sürümler). Önceden next/font/google kullanılıyordu ve
@@ -174,6 +176,10 @@ export default async function RootLayout({
   // aynı sürüm iki tarafta da kullanılır, hidrasyon farkı olmaz.
   const ddp = await resolveDdPatch();
   setDdPatch(ddp);
+  // Header'ın oturum köşesi SUNUCUDA çözülür (SSR kuralı) — ilk HTML doğru
+  // durumu taşır. Oturum çerezi yoksa getSession hiç ağ isteği yapmaz, yani
+  // anonim ziyaretçide (trafiğin ezici çoğunluğu) ek maliyet sıfır.
+  const session = await getSession();
   const ddScript = `window.__DD_PATCH=${JSON.stringify(ddp)}`;
 
   return (
@@ -195,7 +201,13 @@ export default async function RootLayout({
         <PrefsProvider initialLang={lang} initialTheme={theme} initialStrings={L}>
           {/* Nav/Footer'ın kendi /admin guard'ı da kontrol host'unda tutmaz
               (yol "/" görünür) — konsol kendi kabuğunu getirir. */}
-          {!adminHost && <Nav />}
+          {!adminHost && (
+            <Nav
+              authS={navAuthStrings(lang)}
+              user={session.state === "ok" ? session.user : null}
+              siteUrl={SITE_URL}
+            />
+          )}
           {children}
           {!adminHost && <Footer />}
           <TooltipLayer />

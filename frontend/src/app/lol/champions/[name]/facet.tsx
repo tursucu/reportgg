@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { permanentRedirect, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import ChampionDetailClient from "./ChampionDetailClient";
 import { canonicalChampion } from "./slug";
-import { fetchDetail, LANE_ROLE, type LaneParam } from "./detail";
+import { detailGames, fetchDetail, LANE_ROLE, thinRobots, type LaneParam } from "./detail";
 import { championDisplayName } from "@/lib/ddragon";
 import { SITE_URL, ogChampion } from "@/lib/site";
 import { seoFor } from "@/lib/seoStrings";
@@ -37,12 +37,17 @@ export function facetMetadata(def: FacetDef) {
   }): Promise<Metadata> {
     const { name } = await params;
     const champId = decodeURIComponent(name);
+    // Bilinmeyen şampiyon: sayfa notFound() ile gerçek 404 döner, head de
+    // ona göre (facet URL'leri uydurulmuş adlarla indekslenmesin).
+    if (!(await canonicalChampion(name))) {
+      return { title: "404 · report.gg", robots: { index: false, follow: true } };
+    }
     const display = championDisplayName(champId);
     const data = await fetchDetail(champId, null);
     const detail = data?.championDetail;
     const primary = detail?.roles?.[0];
     const patch = detail?.patch ?? "";
-    const games = detail?.roles?.reduce((s, r) => s + r.games, 0) ?? 0;
+    const games = detailGames(data);
     const wr = primary ? primary.winrate.toFixed(1) : "";
 
     // Head dili istek diline göre; canonical KENDİ locale URL'ine döner
@@ -63,6 +68,8 @@ export function facetMetadata(def: FacetDef) {
         images: [ogChampion(champId, display)],
       },
       twitter: { card: "summary_large_image", title, description },
+      // Veri birikmemiş şampiyonun facet sayfası indekslenmez.
+      robots: thinRobots(games),
     };
   };
 }
@@ -79,7 +86,7 @@ export function facetPage(def: FacetDef) {
     const { lane } = await searchParams;
     const champId = decodeURIComponent(name);
     const canonical = await canonicalChampion(name);
-    if (!canonical) redirect("/lol/champions");
+    if (!canonical) notFound();
     if (canonical !== champId)
       permanentRedirect(`/lol/champions/${canonical}/${def.slug}`);
     const laneId = (lane && lane in LANE_ROLE ? lane : "all") as LaneParam;

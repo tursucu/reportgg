@@ -1,73 +1,111 @@
 "use client";
 
-import { usePrefs } from "@/lib/prefs";
-import { MemberCard, MemberShell } from "../../shell";
+import { useState } from "react";
+import { CardSub, CardTitle, MemberCard, MemberShell } from "../../shell";
+import { Divider, Field, GoogleButton, Note, PrimaryButton, TextLink } from "../../ui";
+import { authErrorText, type AuthStrings } from "@/lib/authStrings";
+import { authMutation, type AuthPayload } from "@/lib/authApi";
 
-// Giriş kartı: RSO client id env'de yoksa buton "onay bekleniyor" modunda.
-// redirect_url op.gg paritesi — girişten sonra dönülecek adres; RSO fazında
-// state parametresiyle callback'e taşınacak, şimdilik akışa hazır duruyor.
+// Giriş kartı: üstte Google, altında e-posta/şifre (kullanıcıların %80'i
+// sosyal girişi seçiyor — birincil eylem üstte). RSO butonu YOK.
+//
+// ⚠️ Google butonu `authConfig.googleEnabled` FALSE iken hiç çizilmez —
+// client id env'i gelmeden buton koyarsak kullanıcı 503'e tıklar. E-posta/
+// şifre yolu her hâlükârda çalışır.
 
 export default function LoginClient({
-  rsoClientId,
+  S,
+  base,
   redirectUrl,
-  callbackUrl,
+  initialError,
+  googleEnabled,
 }: {
-  rsoClientId: string;
+  S: AuthStrings;
+  base: string;
   redirectUrl: string;
-  callbackUrl: string;
+  initialError: string | null;
+  googleEnabled: boolean;
 }) {
-  const { L } = usePrefs();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(
+    initialError ? authErrorText(S, initialError) : null,
+  );
+  const [unavailable, setUnavailable] = useState(false);
 
-  const authUrl =
-    rsoClientId &&
-    `https://auth.riotgames.com/authorize?client_id=${encodeURIComponent(rsoClientId)}` +
-      `&redirect_uri=${encodeURIComponent(callbackUrl)}` +
-      `&response_type=code&scope=${encodeURIComponent("openid cpid offline_access")}` +
-      `&state=${encodeURIComponent(redirectUrl)}`;
+  // Google akışı 302 dansı: GraphQL'e sığmaz, /api/auth tüneliyle backend'in
+  // /auth/google/start ucuna gider (bkz. app/api/auth/[...path]/route.ts).
+  const googleHref = `/api/auth/google/start?next=${encodeURIComponent(redirectUrl)}`;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const res = await authMutation<AuthPayload>("login", { email, password });
+    setBusy(false);
+    if (res.unavailable) {
+      setUnavailable(true);
+      return;
+    }
+    if (!res.ok) {
+      setError(authErrorText(S, res.code));
+      return;
+    }
+    // Tam navigasyon: oturum çerezi sunucuda okunacak (SSR hesap sayfası).
+    window.location.assign(redirectUrl);
+  }
 
   return (
-    <MemberShell>
+    <MemberShell backLabel={S.brandBack}>
       <MemberCard>
-        <div className="serif" style={{ fontSize: 21 }}>{L.memberSignIn}</div>
-        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.65, color: "var(--mut)" }}>
-          {L.memberSignInSub}
-        </p>
-        {authUrl ? (
-          <a
-            href={authUrl}
-            style={{
-              display: "block",
-              padding: "12px 16px",
-              borderRadius: 12,
-              background: "#BC5A3C",
-              color: "#FBF9F4",
-              fontWeight: 800,
-              fontSize: 14,
-              textDecoration: "none",
-            }}
-          >
-            {L.memberSignIn}
-          </a>
-        ) : (
+        <CardTitle>{S.signInTitle}</CardTitle>
+        <CardSub>{S.signInSub}</CardSub>
+
+        {unavailable && <Note tone="info">{S.errUnavailable}</Note>}
+
+        {googleEnabled && (
           <>
-            <div
-              style={{
-                padding: "12px 16px",
-                borderRadius: 12,
-                background: "var(--t07)",
-                color: "var(--faint)",
-                fontWeight: 800,
-                fontSize: 14,
-                cursor: "not-allowed",
-              }}
-            >
-              {L.memberSignIn}
-            </div>
-            <div style={{ fontSize: 11.5, color: "var(--faint)", lineHeight: 1.6 }}>
-              {L.memberPending}
-            </div>
+            <GoogleButton href={googleHref} label={S.googleCta} />
+            <Divider label={S.or} />
           </>
         )}
+
+        <form onSubmit={submit} style={{ display: "grid", gap: 12 }}>
+          <Field
+            id="login-email"
+            label={S.emailLabel}
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <Field
+            id="login-password"
+            label={S.passwordLabel}
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          {error && <Note>{error}</Note>}
+          <PrimaryButton type="submit" busy={busy}>
+            {busy ? S.signInBusy : S.signInCta}
+          </PrimaryButton>
+        </form>
+
+        <div style={{ fontSize: 12.5, color: "var(--faint)" }}>
+          <TextLink href={`${base}/accounts/forgot`}>{S.forgotLink}</TextLink>
+        </div>
+        <div style={{ fontSize: 12.5, color: "var(--faint)" }}>
+          {S.noAccount}{" "}
+          <TextLink href={`${base}/accounts/signup`}>{S.signUpLink}</TextLink>
+        </div>
       </MemberCard>
     </MemberShell>
   );
