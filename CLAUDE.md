@@ -12,39 +12,49 @@ situational items, copy build, prose bölümü, related champions). Yeni ekran
 taşırken HER ZAMAN _last prototipinin ilgili satırlarını oku, birebir taşı
 (şampiyon ekranları: 980-1506; mantık: ~2600-3040).
 
-## 🔴 ŞU ANKİ DURUM — yeni oturum önce bunu oku (2026-08-19)
+## 🔴 ŞU ANKİ DURUM — yeni oturum önce bunu oku (2026-08-29)
 
 **Tam yol haritası:** `~/.claude/plans/imdi-art-k-claude-code-starry-quill.md`
 
-**Takım altyapısı KURULDU ve çalışır durumda:**
-agent teams açık (`~/.claude/settings.json`) · 7 rol `../.claude/agents/rgg-*.md` ·
-hook'lar (Go düzenlemesinde `go build`, görev kapanışında `build+test+tsc`) ·
-skill'ler `traffic-report` / `deploy` / `gsc-index` · CLAUDE.md 1186→232 satıra bölündü.
-⚠️ Agent teams oturum BAŞINDA kurulur — bu ayarlar açıkken başlayan oturumda takım hazırdır.
+**Takım altyapısı KURULDU:** agent teams açık (`~/.claude/settings.json`) · 7 rol
+`.claude/agents/rgg-*.md` · hook'lar · skill'ler `traffic-report`/`deploy`/`gsc-index`.
+⚠️ Agent teams oturum BAŞINDA kurulur.
 
-**Bu tur çalışacak takım (4 kişi, dosya sahipliği ayrı → çakışma yok):**
-| Rol | Ağaç | İlk işi |
+**19 Ağu turu TAMAMLANDI (PR `feat/auth-soft404-desktop`):**
+| Rol | Yapılan | Açık kalan |
 |---|---|---|
-| `rgg-backend` | `backend/**` | DNA faz 2 doğrulaması → `internal/auth` (Google OAuth + e-posta/şifre) → simge doğrulamalı hesap sahiplenme |
-| `rgg-frontend` | `frontend/src/**` | soft-404 düzeltmesi + `/contact` → giriş/kayıt ekranları → hesap sayfası |
-| `rgg-desktop` | `desktop/**` | `rustup` + Tauri v2 iskeleti → LCU lockfile + champ select → dereceli rün/eşya yazımı |
-| `rgg-qa` | *yok, salt okuma* | Üçünü `go build`/`go test`/`tsc`/preview ile doğrular |
+| `rgg-backend` | `internal/auth` (Google OAuth + e-posta/şifre, Mongo oturum, simge doğrulamalı sahiplenme) · DNA faz 2 canlı doğrulama testi | **DNA eksenleri doygun** (6 eksenin 4'ünde medyan=1.0, radar oyuncuyu ortalamadan ayırt etmiyor) — yüzdelik-çapa (p90=100) önerisi kullanıcı onayı bekliyor; sabitler `/lol/dna` sayfasıyla eşzamanlı değişmeli, Riot isteği gerektirmez |
+| `rgg-frontend` | soft-404 (gerçek 404) · `/contact` · üyelik ekranları GraphQL sözleşmesine bağlı · `NavAuth` header girişi · `/api/gql` çerez geçişi | **~500px altı mobil düzen yok** (site geneli) — ayrı iş |
+| `rgg-desktop` | Tauri v2 **tam istemci** (rün aktarıcı değil): zorunlu giriş, kalıcı cookie jar, 9 ekran, LCU wss gerçek istemciyle doğrulandı | gerçek champ select'te YAZMA denenmedi (onay ister) · public GraphQL host'u yok → üretim derlemesi veri çekemez · Windows lockfile denenmedi · updater pubkey boş · ikonlar şablon |
+
+**Ölçüm tuzakları (QA):** `tsc --noEmit`'i HER ZAMAN `npm run build`'den SONRA koş (bayat
+`.next/types` sahte TS2307 verir) · `next start` bu projede GEÇERSİZ (`output: standalone`) —
+rota/HTTP ölçümü `node .next/standalone/server.js` ile · canlı testler env-guard'lı
+(`DNA_VERIFY=1`, `AUTH_VERIFY=1`), CI Mongo'ya bağlanmaz · RUM artık tek başına "insan"
+demek DEĞİL — JS çalıştıran scraper'lar var, ülke kırılımına bak.
 
 **Kesinleşen ürün kararları:** kimlik = Google OAuth + e-posta/şifre (**RSO beklenmiyor**;
-oyuncu hesabını **simge doğrulamasıyla** kendisi sahiplenir, kullanıcı başına 1 hesap) ·
-masaüstü = **Tauri v2, ÜCRETSİZ**, v1 yalnız dereceli · ödeme = **Paddle** ·
-**derin analiz ücretli** (DNA benchmark, faz analizi, Recap, reklamsız), SEO yüzeyi asla paywall'a girmez.
+simge doğrulamasıyla sahiplenme, kullanıcı başına 1 hesap) · masaüstü = **Tauri v2, ücretsiz
+ama hesap ZORUNLU**, tam istemci · ödeme = **Paddle** · **derin analiz ücretli** (DNA
+benchmark, faz analizi, Recap, reklamsız), SEO yüzeyi asla paywall'a girmez.
 
-**Kullanıcıda bekleyen panel işleri (ajan yapamaz):** Cloudflare cache kuralı + bot filtresi
-(cache isabeti %1-3, günde ~187k istek origin'e gidiyor) · `contact@report.gg` MX +
-e-posta sağlayıcısı (auth e-postaları da buna bağlı — **aynı kurulum**) ·
-Google Cloud Console OAuth client · `member.report.gg` DNS+Caddy · `gh variable set DEPLOY_ENABLED`
-(CI yeşil ama Deploy her seferinde `skipped` — değişken hiç tanımlanmamış).
+**Kullanıcıda bekleyen panel işleri (ajan yapamaz):**
+- **Cloudflare Cache Rule + bot filtresi — EN ACİL.** 29 Ağu: isteklerin %78'i `dynamic`,
+  isabet %2,3; RUM'un %82'si Singapur (JS çalıştıran scraper çiftliği, footer sayfaları
+  ana sayfadan çok istiyor); origin P50 216ms / P95 8,7sn. **Sunucu yükseltme GEREKMEZ** —
+  önce cache + bot, sonra ölç.
+- Giden SMTP sağlayıcısı (`SMTP_*` + `MAIL_FROM`; Cloudflare Email Routing yalnız GELEN
+  posta) + `contact@report.gg` MX. Auth e-postaları ve contact formu buna bağlı.
+- Google Cloud Console OAuth client → `GOOGLE_CLIENT_ID/SECRET/REDIRECT_URL`
+  (URI `https://member.report.gg/auth/google/callback`). **Firebase gerekmez.**
+- `member.report.gg` DNS+Caddy · desktop için public GraphQL host'u (`api.report.gg`).
 
-**Bugün ölçülen gerçekler:** gerçek insan trafiği ~200-400 sayfa/gün (RUM;
-`browserMap`'teki Chrome sayıları UA taklit eden botlarla ~11 kat şişik) ·
-AdSense reddi = 17 özgün sayfaya karşı ~4.400 şablon sayfa + çalışmayan contact +
-veri olmayan `vs` sayfalarının HTTP 200 dönmesi · 10k$/ay: reklamla ~32-39 ay, abonelikle ~18-22 ay.
+**Deploy:** otomatik YOK (kullanıcı kararı; `deploy.yml` `DEPLOY_ENABLED` ile kapalı ve
+öyle kalır) — `./deploy-manual.sh`. Prod Riot anahtarı `.env.example`'da placeholder (2026-07-11).
+
+**Ölçülen gerçekler (29 Ağu):** gerçek insan ~300-700 sayfa/gün · 3 günde Google referer
+**3** — organik arama sıfır; dizin, soft-404 deploy'una bağlı · 10k$/ay: reklamla ~32-39 ay,
+abonelikle ~18-22 ay.
 
 ## Nereye bakmalı
 
@@ -95,8 +105,7 @@ ince sarmalayıcı kalmalı. Generate sonrası `go build ./...` + champion sorgu
 curl'le doğrula.
 
 - `backend/.env`: RIOT_API_KEY (**prod key**), ADMIN_TOKEN (dev: reportgg-dev-admin), ADMIN_PORT=8081
-- ⚠️ Prod key şu an `.env.example`'da da duruyor — **ilk commit'ten önce placeholder'a çevir**
-  (kullanıcıya söylendi, onayı alınmadı henüz). Git deposu var ama hiç commit atılmadı.
+- `.env.example`'daki RIOT_API_KEY placeholder'dır; gerçek anahtar yalnız `.env`'de.
 - Riot dev→prod key farkı yok kod tarafında; limiter header'lardan öğreniyor.
 
 ## Dokümanlar (önce bunları oku)
