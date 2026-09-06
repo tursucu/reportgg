@@ -39,10 +39,15 @@ ama hesap ZORUNLU**, tam istemci · ödeme = **Paddle** · **derin analiz ücret
 benchmark, faz analizi, Recap, reklamsız), SEO yüzeyi asla paywall'a girmez.
 
 **Kullanıcıda bekleyen panel işleri (ajan yapamaz):**
-- **Cloudflare Cache Rule + bot filtresi — EN ACİL.** 29 Ağu: isteklerin %78'i `dynamic`,
-  isabet %2,3; RUM'un %82'si Singapur (JS çalıştıran scraper çiftliği, footer sayfaları
-  ana sayfadan çok istiyor); origin P50 216ms / P95 8,7sn. **Sunucu yükseltme GEREKMEZ** —
-  önce cache + bot, sonra ölç.
+- ~~Cloudflare Cache Rule + bot filtresi~~ ✅ 6 Eyl (`deploy/cf-rules.py`, idempotent):
+  HTML edge cache 10 dk (api/member/auth/`rgg_session` hariç) · SG Managed Challenge ·
+  footer rate limit · Bot Fight Mode. Sonuç: SG %82→%1, JS-bot RUM ~0, origin P95 8,7→3,4 sn.
+  Kalan ABD trafiği gerçek dizinleyiciler (Applebot/Amazon/Semrush/Meta/Claude-SearchBot).
+- **6 Eyl disk-dolu çöküşü sonrası prod ayarı:** log rotasyonu açık (3×50 MB) ·
+  `CRAWL_PLATFORMS=kr,euw1,na1,tr1` (15 platform CX23'ü boğuyor: load 30, Mongo unhealthy;
+  4 platformda load ~5-8) · `WORKERS_PER_REGION=1`. Kapsamı genişletmek = sunucu büyütmek
+  (CX33/CX43, RAM için) ya da crawler'ın `BackfillPerCycle`'ını env'e çıkarıp düşürmek.
+  Ayrıntı: `.claude/skills/deploy/SKILL.md`.
 - Giden SMTP sağlayıcısı (`SMTP_*` + `MAIL_FROM`; Cloudflare Email Routing yalnız GELEN
   posta) + `contact@report.gg` MX. Auth e-postaları ve contact formu buna bağlı.
 - Google Cloud Console OAuth client → `GOOGLE_CLIENT_ID/SECRET/REDIRECT_URL`
