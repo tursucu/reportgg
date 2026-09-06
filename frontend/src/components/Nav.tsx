@@ -6,8 +6,21 @@ import { useState } from "react";
 import { usePrefs } from "@/lib/prefs";
 import { LOCALES } from "@/lib/locales";
 import SmartSearch from "@/components/SmartSearch";
+import NavAuth from "@/components/NavAuth";
+import type { AuthUser } from "@/lib/authApi";
+import type { NavAuthStrings } from "@/lib/authStrings";
 
-export default function Nav() {
+// Oturum SUNUCUDAN gelir (layout → getSession): header'ın sunucu-öncelikli
+// deseni korunur, "Giriş yap" ↔ kullanıcı menüsü geçişinde flash olmaz.
+export default function Nav({
+  authS,
+  user,
+  siteUrl,
+}: {
+  authS: NavAuthStrings;
+  user: AuthUser | null;
+  siteUrl: string;
+}) {
   const { L, theme, toggleTheme, setLang, lang } = usePrefs();
   const pathname = usePathname();
   const [langOpen, setLangOpen] = useState(false);
@@ -43,7 +56,10 @@ export default function Nav() {
           margin: "0 auto",
           display: "flex",
           alignItems: "center",
-          gap: 26,
+          // 26 → 18: hesap köşesi eklenince satır Türkçe menüde taşıyordu
+          // ("Tier Listesi" iki satıra kırılıyordu). Kap sabit 1120px, yani
+          // sorun ekran genişliğiyle değil bütçeyle ilgili.
+          gap: 18,
           padding: "13px 24px",
         }}
       >
@@ -87,7 +103,9 @@ export default function Nav() {
           </span>
         </Link>
 
-        <div style={{ display: "flex", gap: 4 }}>
+        {/* nav-pages: dar ekranda yatay kaydırılır (globals.css) —
+            sağdaki araç kümesi hep görünür kalsın diye. */}
+        <div className="nav-pages" style={{ display: "flex", gap: 2 }}>
           {pages.map((p) => {
             const active = pathname.startsWith(p.href);
             return (
@@ -96,8 +114,10 @@ export default function Nav() {
                 href={p.href}
                 className="navlink"
                 style={{
-                  padding: "7px 13px",
+                  padding: "7px 11px",
                   borderRadius: 9,
+                  // Etiket ASLA iki satıra kırılmasın (tr: "Tier Listesi").
+                  whiteSpace: "nowrap",
                   cursor: "pointer",
                   fontSize: 14,
                   fontWeight: 600,
@@ -130,17 +150,23 @@ export default function Nav() {
         </div>
 
         <div
+          className="nav-tools"
           style={{
             marginLeft: "auto",
             display: "flex",
             alignItems: "center",
-            gap: 10,
+            gap: 8,
+            minWidth: 0,
           }}
         >
           {/* Nav araması artık SmartSearch: şampiyon önerilerinin YANINDA
               sunucudan gelen sihirdar önerileri de var (aynı mantık 404
               sayfası ve ana sayfa hero'suyla paylaşılır). */}
-          {!isHome && <SmartSearch variant="nav" />}
+          {!isHome && (
+            <span className="nav-search">
+              <SmartSearch variant="nav" />
+            </span>
+          )}
           <button
             onClick={toggleTheme}
             title={L.themeTip}
@@ -238,6 +264,10 @@ export default function Nav() {
               </div>
             )}
           </div>
+          {/* Hesap köşesi EN SAĞDA: oturum yoksa Giriş yap (+ Kayıt ol),
+              varsa kullanıcı menüsü. Dar ekranda etiketler CSS ile daralır
+              (globals.css → .nav-auth-label / .nav-signup). */}
+          <NavAuth S={authS} user={user} siteUrl={siteUrl} showSignUp={isHome} />
         </div>
       </div>
     </div>

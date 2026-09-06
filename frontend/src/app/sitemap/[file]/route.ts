@@ -5,7 +5,7 @@ import { allPosts } from "@/lib/blog/source";
 import {
   aggregateLastmod,
   championFacetUrlset,
-  championIds,
+  championIdsWithData,
   sitemapindex,
   urlset,
   xmlResponse,
@@ -45,11 +45,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
   // Şampiyon leaderboard'ları: /lol/leaderboard/champions/{id}. Facet
   // fabrikasıyla üretilemez (farklı yol öneki), kendi urlset'i var.
   if (file === "champions-leaderboards.xml") {
-    const [ids, lastmod] = await Promise.all([championIds(), aggregateLastmod()]);
+    const [ids, lastmod] = await Promise.all([championIdsWithData(), aggregateLastmod()]);
     return xmlResponse(
       urlset(
         ids.map((id) => ({
           loc: `${SITE_URL}/lol/leaderboard/champions/${id}`,
+          path: `/lol/leaderboard/champions/${id}`,
           lastmod,
           changefreq: "daily" as const,
           priority: 0.6,
@@ -81,6 +82,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
       })
       .map((r) => ({
         loc: `${SITE_URL}/lol/champions/${r.champion}/build/${LANE_OF[r.role]}`,
+        path: `/lol/champions/${r.champion}/build/${LANE_OF[r.role]}`,
         lastmod,
         changefreq: "daily" as const,
         priority: 0.9,
@@ -90,7 +92,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
 
   const facet = FACETS[file];
   if (facet) {
-    const [ids, lastmod] = await Promise.all([championIds(), aggregateLastmod()]);
+    // Envanter yalnız veri BİRİKMİŞ şampiyonlar (bkz. championIdsWithData).
+    const [ids, lastmod] = await Promise.all([championIdsWithData(), aggregateLastmod()]);
     return xmlResponse(championFacetUrlset(ids, facet.suffix, facet.priority, lastmod));
   }
 
@@ -104,6 +107,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
       urlset(
         (data?.matchupPairs ?? []).map((p) => ({
           loc: `${SITE_URL}/lol/champions/${p.champion}/vs/${p.opponent}`,
+          path: `/lol/champions/${p.champion}/vs/${p.opponent}`,
           changefreq: "daily" as const,
           priority: 0.7,
         })),
@@ -129,11 +133,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
   if (file === "common.xml") {
     return xmlResponse(
       urlset([
-        { loc: `${SITE_URL}`, changefreq: "daily", priority: 1 },
-        { loc: `${SITE_URL}/lol/champions`, changefreq: "hourly", priority: 0.9 },
-        { loc: `${SITE_URL}/lol/tiers`, changefreq: "daily", priority: 0.8 },
-        { loc: `${SITE_URL}/lol/leaderboard`, changefreq: "hourly", priority: 0.6 },
-        { loc: `${SITE_URL}/lol/dna`, changefreq: "monthly", priority: 0.6 },
+        { loc: `${SITE_URL}`, path: "/", changefreq: "daily", priority: 1 },
+        { loc: `${SITE_URL}/lol/champions`, path: "/lol/champions", changefreq: "hourly", priority: 0.9 },
+        { loc: `${SITE_URL}/lol/tiers`, path: "/lol/tiers", changefreq: "daily", priority: 0.8 },
+        { loc: `${SITE_URL}/lol/leaderboard`, path: "/lol/leaderboard", changefreq: "hourly", priority: 0.6 },
+        { loc: `${SITE_URL}/lol/dna`, path: "/lol/dna", changefreq: "monthly", priority: 0.6 },
         { loc: `${SITE_URL}/blog`, changefreq: "weekly", priority: 0.8 },
         // Panelden yazılan yazılar da envantere girer (statikle birleşik liste).
         ...(await allPosts()).map((p) => ({
@@ -143,6 +147,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
           priority: 0.7,
         })),
         { loc: `${SITE_URL}/about`, changefreq: "monthly", priority: 0.4 },
+        { loc: `${SITE_URL}/contact`, changefreq: "monthly", priority: 0.4 },
         { loc: `${SITE_URL}/privacy`, changefreq: "monthly", priority: 0.2 },
         { loc: `${SITE_URL}/cookies`, changefreq: "monthly", priority: 0.2 },
         { loc: `${SITE_URL}/terms`, changefreq: "monthly", priority: 0.2 },

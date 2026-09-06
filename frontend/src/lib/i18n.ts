@@ -401,6 +401,14 @@ const en = {
   whyBuild:
     "{build} is the highest-sample core for this filter: {wr}% win rate over {games} games, {delta} points vs the champion's average. Numbers refresh as new matches are analyzed.",
   countersTitle: "{name} counters — best and worst matchups for {role}",
+  // Facet/koridor alt sayfalarının H1 ekleri. Denetim bulgusu R4: beş facet
+  // sayfasında da H1 tek kelimeydi ("Aatrox") — başlıklar ayrışıyordu ama
+  // sayfanın intenti H1'de kayboluyordu. Ana şampiyon sayfasında ek YOK.
+  h1Counters: "Counters",
+  h1Items: "Item Build",
+  h1Runes: "Runes",
+  h1Skills: "Skill Order",
+  h1LaneBuild: "{lane} Build",
   bestMatchH: "Best matchups",
   bestMatchIntro: "In patch {patch} the best possible matchups for {name} {role} are:",
   worstMatchH: "Worst matchups",
@@ -811,6 +819,11 @@ const tr: Strings = {
   whyBuild:
     "{build}, bu filtredeki en yüksek örneklemli çekirdek: {games} maçta %{wr} kazanma — şampiyon ortalamasına göre {delta} puan. Yeni maçlar analiz edildikçe sayılar güncellenir.",
   countersTitle: "{name} counterları — {role} için en iyi ve en kötü eşleşmeler",
+  h1Counters: "Counterları",
+  h1Items: "Eşya Dizilimi",
+  h1Runes: "Rünleri",
+  h1Skills: "Yetenek Sırası",
+  h1LaneBuild: "{lane} Buildi",
   bestMatchH: "En iyi eşleşmeler",
   bestMatchIntro: "Yama {patch}'te {name} {role} için en iyi eşleşmeler:",
   worstMatchH: "En kötü eşleşmeler",

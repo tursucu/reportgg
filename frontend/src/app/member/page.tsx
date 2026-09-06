@@ -1,16 +1,27 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
-import MemberHome from "./MemberHome";
+import { redirect } from "next/navigation";
+import AccountClient from "./AccountClient";
+import ServiceComingSoon from "./ServiceComingSoon";
+import { authStrings } from "@/lib/authStrings";
+import { requestLang } from "@/lib/i18nServer";
+import { getSession, memberBase } from "@/lib/authServer";
 
 export const metadata: Metadata = {
   title: "Account | report.gg",
   robots: { index: false, follow: false },
 };
 
+// Hesap kökü (member.report.gg/). SSR kuralı: oturum SUNUCUDA çözülür ve
+// hesap dolu olarak gelir — istemci ilk fetch'i atlar (initial prop deseni).
 export default async function Page() {
-  // member host'unda linkler öneksiz (/accounts/login), ana host'tan
-  // /member/... erişiminde önekli — proxy x-member başlığı söyler.
-  const isMemberHost = (await headers()).get("x-member") === "1";
-  const base = isMemberHost ? "" : "/member";
-  return <MemberHome loginHref={`${base}/accounts/login`} />;
+  const base = await memberBase();
+  const S = authStrings(await requestLang());
+  const session = await getSession();
+
+  // Auth servisi henüz açık değilse kullanıcıyı login'e atmak anlamsız —
+  // orada da aynı duvara çarpar. Dürüst durum kartı gösterilir.
+  if (session.state === "unavailable") return <ServiceComingSoon S={S} />;
+  if (session.state === "anon") redirect(`${base}/accounts/login`);
+
+  return <AccountClient S={S} base={base} initial={session.user} />;
 }

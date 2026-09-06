@@ -6,6 +6,18 @@ import (
 	"github.com/tursucu/reportgg/backend/graph/custom"
 )
 
+// Bekleyen simge meydan okuması: oyuncu profil simgesini targetIcon yapmalı.
+type AccountClaim struct {
+	GameName string `json:"gameName"`
+	TagLine  string `json:"tagLine"`
+	Region   string `json:"region"`
+	// Kullanıcının oyunda seçmesi gereken profil simgesi (varsayılan simge havuzu).
+	TargetIcon int `json:"targetIcon"`
+	// Meydan okuma açılırken hesabın simgesi (hedef bundan HER ZAMAN farklıdır).
+	FromIcon  int    `json:"fromIcon"`
+	ExpiresAt string `json:"expiresAt"`
+}
+
 type ActivityDay struct {
 	Date        string `json:"date"`
 	Games       int    `json:"games"`
@@ -43,6 +55,27 @@ type AnalyticsSummary struct {
 	Pageviews       int     `json:"pageviews"`
 	AvgDurationSec  float64 `json:"avgDurationSec"`
 	PagesPerSession float64 `json:"pagesPerSession"`
+}
+
+// Giriş ekranının hangi yöntemleri gösterebileceği (env'e bağlı).
+type AuthConfig struct {
+	// Google OAuth client tanımlıysa true — değilse frontend butonu gizler.
+	GoogleEnabled bool `json:"googleEnabled"`
+	// Google akışının başlangıç yolu (yönlendirme public sunucuda).
+	GoogleStartPath string `json:"googleStartPath"`
+	// Aktif e-posta taşıyıcısı: log (sağlayıcı yok) veya smtp:<host>.
+	Mailer string `json:"mailer"`
+}
+
+// Tipli üyelik hatası — GraphQL error yalnız sistem hatalarında.
+type AuthError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+type AuthPayload struct {
+	Me    *Me        `json:"me,omitempty"`
+	Error *AuthError `json:"error,omitempty"`
 }
 
 // Panelden yazılan blog yazısı. Bloklar JSON metni olarak taşınır: blok
@@ -174,6 +207,21 @@ type ChampionStatsPage struct {
 	// Agregatların en son ilerlediği an (RFC3339); null = henüz veri yok.
 	UpdatedAt *string         `json:"updatedAt,omitempty"`
 	Items     []*ChampionStat `json:"items"`
+}
+
+type ClaimPayload struct {
+	Claim *AccountClaim `json:"claim,omitempty"`
+	Me    *Me           `json:"me,omitempty"`
+	Error *AuthError    `json:"error,omitempty"`
+}
+
+// Simge doğrulamasıyla sahiplenilmiş Riot hesabı.
+type ClaimedAccount struct {
+	Puuid     string `json:"puuid"`
+	GameName  string `json:"gameName"`
+	TagLine   string `json:"tagLine"`
+	Region    string `json:"region"`
+	ClaimedAt string `json:"claimedAt"`
 }
 
 type CrawlerPlatformStatus struct {
@@ -348,6 +396,21 @@ type MatchupStat struct {
 type MaxOrderCount struct {
 	Slots []int `json:"slots"`
 	Games int   `json:"games"`
+}
+
+// Giriş yapmış kullanıcının kendi kaydı (başkasının kaydı ASLA dönmez).
+type Me struct {
+	ID            string  `json:"id"`
+	Email         string  `json:"email"`
+	EmailVerified bool    `json:"emailVerified"`
+	Name          *string `json:"name,omitempty"`
+	Picture       *string `json:"picture,omitempty"`
+	// free | premium — derin analiz (DNA benchmark, faz analizi, Recap) premium.
+	Plan string `json:"plan"`
+	// Sahiplenilmiş Riot hesabı (kullanıcı başına en fazla 1).
+	Account *ClaimedAccount `json:"account,omitempty"`
+	// Devam eden simge doğrulaması (varsa).
+	PendingClaim *AccountClaim `json:"pendingClaim,omitempty"`
 }
 
 type Mutation struct {

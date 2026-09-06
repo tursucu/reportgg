@@ -31,3 +31,21 @@ export const fetchDetail = cache(async (champId: string, role: string | null, pa
     role,
   }),
 );
+
+/**
+ * Şampiyonun bu yamada toplam dereceli maç sayısı (tüm roller).
+ *
+ * Boş şablon sayfa ölçütü: DDragon'da var olan ama agregatta HİÇ maçı olmayan
+ * şampiyon (yeni çıkan / rework'te devre dışı) sayfası açılır ama İNDEKSLENMEZ
+ * — 404 vermiyoruz çünkü lansman haftasında "X build" araması gerçek ve sayfa
+ * DDragon iskeletiyle (ikon, isim) hâlâ anlamlı; veri düşünce kendiliğinden
+ * indekslenebilir hale gelir. Örneklem ince ama sıfır değilse indekslenir.
+ */
+export function detailGames(data: DetailPageData | null): number {
+  return data?.championDetail?.roles?.reduce((s, r) => s + r.games, 0) ?? 0;
+}
+
+/** Veri yoksa noindex (ince şablon sayfa arama sonuçlarına girmesin). */
+export function thinRobots(games: number) {
+  return games > 0 ? undefined : { index: false, follow: true };
+}

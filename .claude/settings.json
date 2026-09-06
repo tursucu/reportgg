@@ -1,0 +1,48 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(go build *)",
+      "Bash(go test *)",
+      "Bash(go vet *)",
+      "Bash(go run github.com/99designs/gqlgen *)",
+      "Bash(npx tsc *)",
+      "Bash(npm run *)",
+      "Bash(npm ci)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(curl -s http://localhost:*)",
+      "Bash(curl -s https://report.gg/*)",
+      "Bash(docker compose *)",
+      "Bash(docker ps *)",
+      "mcp__51dc8f93-fcbc-48a4-b47f-9090de550978__graphql_query",
+      "mcp__51dc8f93-fcbc-48a4-b47f-9090de550978__zones_list",
+      "mcp__51dc8f93-fcbc-48a4-b47f-9090de550978__graphql_schema_search",
+      "mcp__b348b46f-92a5-4d59-b4ba-8116786d9167__search_cloudflare_documentation"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/mehmettursucu/github.com/tursucu/reportgg/.claude/hooks/verify-edit.sh"
+          }
+        ]
+      }
+    ],
+    "TaskCompleted": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/mehmettursucu/github.com/tursucu/reportgg/.claude/hooks/verify-task.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

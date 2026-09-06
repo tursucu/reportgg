@@ -1,20 +1,33 @@
 import type { Metadata } from "next";
-import { notFound, permanentRedirect, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { canonicalChampion } from "../../slug";
 import VsClient from "./VsClient";
 import { fetchDetail } from "../../detail";
-import { championDisplayName, championIcon } from "@/lib/ddragon";
-import { SITE_URL } from "@/lib/site";
-import { hreflangAlternates } from "@/lib/locales";
+import { championDisplayName } from "@/lib/ddragon";
+import { SITE_URL, ogChampion } from "@/lib/site";
 import { seoFor } from "@/lib/seoStrings";
-import { requestLang } from "@/lib/i18nServer";
+import { requestLang, seoAlternates } from "@/lib/i18nServer";
 import { tpl } from "@/lib/i18n";
 import type { MatchupStat } from "@/lib/champstats";
 
 // "X vs Y" matchup sayfası ("ahri vs lux" tarzı aramalar — op.gg paritesi).
 // Veri ana şampiyon sayfasıyla aynı championDetail fetch'ini paylaşır (cache).
-// Örneklem yoksa 404: ince/doorway sayfa üretmeyiz, sitemap envanteri de
-// (matchupPairs, min 50 maç) yalnız gerçek eşleşmeleri listeler.
+//
+// ÖRNEKLEM EŞİKLERİ (2026-08-19, AdSense "şablon sayfa" reddine cevap):
+//   maç < MIN_VS_GAMES        → sayfa YOK, gerçek 404 (HTTP durumu da 404;
+//                               bu ağaçta loading.tsx kaldırıldı, bkz.
+//                               components/RouteSpinner.tsx)
+//   MIN_VS_GAMES ≤ maç < 50   → sayfa var, ama noindex (iç linklerden
+//                               gezilebilir, arama sonuçlarına girmez)
+//   maç ≥ 50                  → indekslenir; sitemap envanteri de bu eşiği
+//                               kullanır (matchupPairs, min 50)
+// Önceki hal: rows.length > 0 yeterliydi — 1 maçlık "Ahri vs Rammus" sayfası
+// açılıyor, veri hiç yokken de HTTP 200 + gövdede 404 UI dönüyordu.
+
+/** Sayfanın var olması için gereken en az maç (iki şampiyonun tüm rolleri). */
+export const MIN_VS_GAMES = 20;
+/** Bu eşiğin altındaki sayfa açılır ama indekslenmez (sitemap eşiğiyle aynı). */
+export const MIN_VS_INDEX_GAMES = 50;
 
 async function loadVs(name: string, opponent: string) {
   const champId = decodeURIComponent(name);
@@ -40,7 +53,8 @@ async function loadVs(name: string, opponent: string) {
       }
     }
   }
-  return { champId, oppId, data, rows };
+  const games = rows.reduce((n, r) => n + r.games, 0);
+  return { champId, oppId, data, rows, games };
 }
 
 export async function generateMetadata({
@@ -49,13 +63,14 @@ export async function generateMetadata({
   params: Promise<{ name: string; opponent: string }>;
 }): Promise<Metadata> {
   const { name, opponent } = await params;
-  const { champId, oppId, data, rows } = await loadVs(name, opponent);
-  // notFound() burada (metadata aşaması): loading boundary body'yi erken
-  // stream'lemeden 404 status'un header'a yazılabilmesi için — aksi halde
-  // veri olmayan çift 200 + soft-404 döner (SEO denetim bulgusu).
-  if (!data?.championDetail || rows.length === 0) notFound();
+  const [cn, co] = await Promise.all([canonicalChampion(name), canonicalChampion(opponent)]);
+  if (!cn || !co) return { title: "404 · report.gg", robots: { index: false, follow: true } };
+  const { champId, oppId, data, rows, games } = await loadVs(name, opponent);
+  if (!data?.championDetail || games < MIN_VS_GAMES) {
+    return { title: "404 · report.gg", robots: { index: false, follow: true } };
+  }
   const patch = data?.championDetail?.patch ?? "";
-  const total = rows.reduce((s, r) => s + r.games, 0);
+  const total = games;
   const wins = rows.reduce((s, r) => s + r.wins, 0);
   const wr = total > 0 ? ((wins / total) * 100).toFixed(1) : "";
 
@@ -73,14 +88,16 @@ export async function generateMetadata({
   return {
     title,
     description,
-    alternates: { canonical: path, languages: hreflangAlternates(path) },
+    alternates: await seoAlternates(path),
     openGraph: {
       title,
       description,
       url: path,
-      images: [{ url: championIcon(champId), width: 120, height: 120, alt: vars.name }],
+      images: [ogChampion(champId, vars.name)],
     },
-    twitter: { card: "summary", title, description, images: [championIcon(champId)] },
+    twitter: { card: "summary_large_image", title, description },
+    // İnce örneklemli eşleşme gezilebilir ama indekslenmez.
+    robots: total >= MIN_VS_INDEX_GAMES ? undefined : { index: false, follow: true },
   };
 }
 
@@ -90,23 +107,30 @@ export default async function Page({
   params: Promise<{ name: string; opponent: string }>;
 }) {
   const { name, opponent } = await params;
-  // Farklı büyük/küçük yazımlar kanonik çifte 308; bilinmeyen ad şampiyon
-  // listesine (rakip bilinmiyorsa bilinen şampiyonun sayfasına) düşer.
+  // Farklı büyük/küçük yazımlar kanonik çifte 308; bilinmeyen ad artık
+  // GERÇEK 404 (önce şampiyon listesine yönlendiriliyordu — Google bunu
+  // soft-404 sayar).
   const [cName, cOpp] = await Promise.all([canonicalChampion(name), canonicalChampion(opponent)]);
-  if (!cName) redirect("/lol/champions");
-  if (!cOpp) redirect(`/lol/champions/${cName}`);
+  if (!cName || !cOpp) notFound();
   if (cName !== decodeURIComponent(name) || cOpp !== decodeURIComponent(opponent))
     permanentRedirect(`/lol/champions/${cName}/vs/${cOpp}`);
-  const { champId, oppId, data, rows } = await loadVs(name, opponent);
-  if (!data?.championDetail || rows.length === 0) notFound();
+  const { champId, oppId, data, rows, games } = await loadVs(name, opponent);
+  if (!data?.championDetail || games < MIN_VS_GAMES) notFound();
 
   const detail = data.championDetail;
   const stats = data.championStats?.items ?? [];
   const byGames = (a: { games: number }, b: { games: number }) => b.games - a.games;
   const champStat = stats.filter((s) => s.champion === champId).sort(byGames)[0] ?? null;
   const oppStat = stats.filter((s) => s.champion === oppId).sort(byGames)[0] ?? null;
+  // İç link ağı yalnız GERÇEKTEN var olan sayfalara: eşiğin altındaki
+  // rakipler pill olarak çizilirse 404'e link vermiş oluruz.
+  const otherGames = new Map<string, number>();
+  for (const m of detail.matchups as MatchupStat[]) {
+    otherGames.set(m.opponent, (otherGames.get(m.opponent) ?? 0) + m.games);
+  }
   const otherMatchups = detail.matchups
     .filter((m: MatchupStat) => m.opponent !== oppId)
+    .filter((m: MatchupStat) => (otherGames.get(m.opponent) ?? 0) >= MIN_VS_GAMES)
     .sort(byGames)
     .slice(0, 12);
 

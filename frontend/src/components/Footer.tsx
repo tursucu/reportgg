@@ -50,6 +50,10 @@ export default function Footer() {
           <Link href="/about" className="hover-accent" style={{ color: "var(--faint)", textDecoration: "none", fontWeight: 600 }}>
             About
           </Link>
+          {/* AdSense/yayıncı beklentisi: her sayfadan ulaşılabilir iletişim yolu. */}
+          <Link href="/contact" className="hover-accent" style={{ color: "var(--faint)", textDecoration: "none", fontWeight: 600 }}>
+            Contact
+          </Link>
           {/* Onayın geri alınabilir olması yasal gereklilik: banner'ı kararı
               silmeden yeniden açar. */}
           <CookieSettingsLink inline />

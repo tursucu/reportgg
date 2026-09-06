@@ -3,13 +3,13 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { canonicalChampion } from "../../../champions/[name]/slug";
 import { championDisplayName, championIcon, tierLabel } from "@/lib/ddragon";
-import { hreflangAlternates, localePath } from "@/lib/locales";
-import { requestLang } from "@/lib/i18nServer";
+import { localePath } from "@/lib/locales";
+import { requestLang, seoAlternates } from "@/lib/i18nServer";
 import { seoFor } from "@/lib/seoStrings";
 import { tpl } from "@/lib/i18n";
 import { serverOp } from "@/lib/serverGql";
 import { riotIdToSlug } from "@/lib/riotid";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, ogChampion } from "@/lib/site";
 
 // Şampiyon leaderboard'ı (op.gg paritesi: /lol/leaderboards/champions/garen).
 // Veri ZATEN vardı — player_champion_stats sezon satırları championDetail.
@@ -57,8 +57,8 @@ export async function generateMetadata({
   return {
     title: tpl(S.lb_t ?? "", vars),
     description: tpl(S.lb_d ?? "", vars),
-    alternates: { canonical: path, languages: hreflangAlternates(path) },
-    openGraph: { title: tpl(S.lb_t ?? "", vars), url: path, type: "website" },
+    alternates: await seoAlternates(path),
+    openGraph: { title: tpl(S.lb_t ?? "", vars), url: path, type: "website", images: [ogChampion(champ, display)] },
     // Örneklem yokken indeksleme istemiyoruz: veri gelince kendiliğinden açılır.
     robots: rows.length === 0 ? { index: false, follow: true } : undefined,
   };

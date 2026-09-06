@@ -50,3 +50,38 @@ export async function requestLang(): Promise<Lang> {
   if (isLocale(cookieLang)) return cookieLang;
   return fromAcceptLanguage(hdrs.get("accept-language")) ?? "en";
 }
+
+/**
+ * YALNIZ URL'deki locale öneki (proxy'nin x-locale'i), cookie/Accept-Language
+ * fallback'i YOK — canonical üretiminin tek doğru kaynağı.
+ *
+ * requestLang() burada kullanılamaz: öneksiz `/lol/champions/Ahri` adresini
+ * Türkçe cookie'li bir tarayıcı istediğinde canonical `/tr/lol/champions/Ahri`
+ * olurdu; yani sayfa KENDİ URL'ini değil başka bir URL'i kanonikleştirirdi.
+ * Öneki olmayan istek her zaman "en" sayılır.
+ */
+export async function urlLocale(): Promise<Lang> {
+  const { headers } = await import("next/headers");
+  const seg = (await headers()).get("x-locale");
+  return isLocale(seg) ? seg : "en";
+}
+
+/**
+ * Bir içerik sayfasının `alternates` bloğu: **kendine dönen** canonical +
+ * 14 dil hreflang'i.
+ *
+ * Neden kritik (2026-08-05 denetim bulgusu R1): canonical dilsiz sabitti, yani
+ * `/tr/lol/champions/Aatrox` sayfası Google'a "ben İngilizce sayfanın
+ * kopyasıyım, onu indeksle" diyordu. **13 dilin tamamı bu yüzden index dışı
+ * kalıyordu**; üstelik canonical hreflang ile çeliştiği için Google hreflang
+ * setini de bütünüyle yok sayıyordu — çeviri emeği arama motoruna hiç
+ * ulaşmıyordu. (op.gg'de de aynı hata var, bkz. docs/seo-mimarisi.md §4;
+ * kopyalanacak bir desen değil.)
+ */
+export async function seoAlternates(path: string) {
+  const { hreflangAlternates, localePath } = await import("./locales");
+  return {
+    canonical: localePath(await urlLocale(), path),
+    languages: hreflangAlternates(path),
+  };
+}

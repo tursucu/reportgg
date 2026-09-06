@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { OG_BRAND } from "@/lib/site";
 import Link from "next/link";
 import HomeSearch from "@/components/home/HomeSearch";
 import { allPosts } from "@/lib/blog/source";
 import { championIcon, laneLabel, nameColor, tierLabel, LANE_PATHS } from "@/lib/ddragon";
-import { requestLang, resolveStrings } from "@/lib/i18nServer";
+import { requestLang, resolveStrings, seoAlternates } from "@/lib/i18nServer";
 import { tpl } from "@/lib/i18n";
 import { localePath } from "@/lib/locales";
 import { regionByPlatform } from "@/lib/regions";
@@ -49,9 +50,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical: "/", languages: hreflangAlternates("/") },
-    openGraph: { title, description, url: "/", type: "website", siteName: "report.gg" },
-    twitter: { card: "summary", title, description },
+    alternates: await seoAlternates("/"),
+    openGraph: { title, description, url: "/", type: "website", siteName: "report.gg", images: [OG_BRAND] },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

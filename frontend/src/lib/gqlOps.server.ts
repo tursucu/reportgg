@@ -26,7 +26,40 @@ const MATCH_FIELDS = `matchId queueId gameDurationSec gameEndTs
     phaseScore{laning mid late comeback total}
     lp{diff beforeLp beforeTier beforeRank afterLp afterTier afterRank promoted demoted}}`;
 
+// Üyelik (2026-08-20): oturum HttpOnly `rgg_session` çerezinde taşınır ve
+// mutasyonlar TOKEN DÖNDÜRMEZ — /api/gql proxy'si çerezi iki yönde de
+// geçirir (bkz. app/api/gql/route.ts). Bu yüzden auth için ayrı bir REST
+// yüzeyi YOK: her şey aynı GraphQL uçundan gider.
+const ME_FIELDS = `id email emailVerified name picture plan
+  account{puuid gameName tagLine region claimedAt}
+  pendingClaim{gameName tagLine region targetIcon fromIcon expiresAt}`;
+
+const AUTH_PAYLOAD = `me{${ME_FIELDS}} error{code message}`;
+
 export const GQL_OPS: Record<string, string> = {
+  // ---- üyelik: oturum + kimlik ----------------------------------------
+  me: `query{me{${ME_FIELDS}}}`,
+  authConfig: `query{authConfig{googleEnabled googleStartPath mailer}}`,
+  register: `mutation($email:String!,$password:String!){register(email:$email,password:$password){${AUTH_PAYLOAD}}}`,
+  login: `mutation($email:String!,$password:String!){login(email:$email,password:$password){${AUTH_PAYLOAD}}}`,
+  logout: `mutation{logout}`,
+  requestPasswordReset: `mutation($email:String!){requestPasswordReset(email:$email)}`,
+  resetPassword: `mutation($token:String!,$password:String!){resetPassword(token:$token,password:$password){${AUTH_PAYLOAD}}}`,
+  verifyEmail: `mutation($token:String!){verifyEmail(token:$token){${AUTH_PAYLOAD}}}`,
+  resendVerification: `mutation{resendVerification}`,
+  changePassword: `mutation($old:String!,$new:String!){changePassword(oldPassword:$old,newPassword:$new){${AUTH_PAYLOAD}}}`,
+
+  // ---- üyelik: simge doğrulamalı hesap sahiplenme ----------------------
+  startAccountClaim: `mutation($g:String!,$t:String!,$r:String!){
+    startAccountClaim(gameName:$g,tagLine:$t,region:$r){
+      claim{gameName tagLine region targetIcon fromIcon expiresAt} ${AUTH_PAYLOAD}
+    }
+  }`,
+  verifyAccountClaim: `mutation{
+    verifyAccountClaim{claim{gameName tagLine region targetIcon fromIcon expiresAt} ${AUTH_PAYLOAD}}
+  }`,
+  releaseAccount: `mutation{releaseAccount{${AUTH_PAYLOAD}}}`,
+
   // Parmak İzi + LP Reçetesi (profil DNA kartı)
   playerFingerprint: `query($g:String!,$t:String!,$r:String!){
     player(gameName:$g,tagLine:$t,region:$r){

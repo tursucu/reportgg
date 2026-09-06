@@ -108,6 +108,7 @@ export default function ChampionDetailClient({
   initialTab = "build",
   initialView = "builds",
   facetPath = "",
+  headingSuffix = "",
 }: {
   name: string;
   initial: PageData | null;
@@ -119,6 +120,10 @@ export default function ChampionDetailClient({
   initialView?: "builds" | "runes";
   /** Facet sayfasında lane değişimi URL'in facet yolunu korusun ("/counters"). */
   facetPath?: string;
+  /** H1'e eklenen intent ("Counters", "Top Build"). Ana şampiyon sayfasında
+   *  boş — orada başlık yalnız şampiyon adıdır (prototipe sadık). Facet ve
+   *  koridor sayfalarında H1 sayfanın hedefini taşımalı (denetim R4). */
+  headingSuffix?: string;
 }) {
   const champId = decodeURIComponent(name);
   const { L, lang } = usePrefs();
@@ -830,7 +835,7 @@ export default function ChampionDetailClient({
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <h1 className="serif" style={{ fontSize: 30, letterSpacing: "-.01em", margin: 0 }}>
-              {displayName}
+              {headingSuffix ? `${displayName} ${headingSuffix}` : displayName}
             </h1>
             {band && (
               <span

@@ -207,6 +207,61 @@ func (r *adminResolver) LadderSize(ctx context.Context, obj *custom.AdminModel) 
 	return int(n), err
 }
 
+// Register is the resolver for the register field.
+func (r *mutationResolver) Register(ctx context.Context, email string, password string) (*model.AuthPayload, error) {
+	return r.Resolver.register(ctx, email, password)
+}
+
+// Login is the resolver for the login field.
+func (r *mutationResolver) Login(ctx context.Context, email string, password string) (*model.AuthPayload, error) {
+	return r.Resolver.login(ctx, email, password)
+}
+
+// Logout is the resolver for the logout field.
+func (r *mutationResolver) Logout(ctx context.Context) (bool, error) {
+	return r.Resolver.logout(ctx)
+}
+
+// RequestPasswordReset is the resolver for the requestPasswordReset field.
+func (r *mutationResolver) RequestPasswordReset(ctx context.Context, email string) (bool, error) {
+	return r.Resolver.requestPasswordReset(ctx, email)
+}
+
+// ResetPassword is the resolver for the resetPassword field.
+func (r *mutationResolver) ResetPassword(ctx context.Context, token string, password string) (*model.AuthPayload, error) {
+	return r.Resolver.resetPassword(ctx, token, password)
+}
+
+// VerifyEmail is the resolver for the verifyEmail field.
+func (r *mutationResolver) VerifyEmail(ctx context.Context, token string) (*model.AuthPayload, error) {
+	return r.Resolver.verifyEmail(ctx, token)
+}
+
+// ResendVerification is the resolver for the resendVerification field.
+func (r *mutationResolver) ResendVerification(ctx context.Context) (bool, error) {
+	return r.Resolver.resendVerification(ctx)
+}
+
+// ChangePassword is the resolver for the changePassword field.
+func (r *mutationResolver) ChangePassword(ctx context.Context, oldPassword string, newPassword string) (*model.AuthPayload, error) {
+	return r.Resolver.changePassword(ctx, oldPassword, newPassword)
+}
+
+// StartAccountClaim is the resolver for the startAccountClaim field.
+func (r *mutationResolver) StartAccountClaim(ctx context.Context, gameName string, tagLine string, region string) (*model.ClaimPayload, error) {
+	return r.Resolver.startAccountClaim(ctx, gameName, tagLine, region)
+}
+
+// VerifyAccountClaim is the resolver for the verifyAccountClaim field.
+func (r *mutationResolver) VerifyAccountClaim(ctx context.Context) (*model.ClaimPayload, error) {
+	return r.Resolver.verifyAccountClaim(ctx)
+}
+
+// ReleaseAccount is the resolver for the releaseAccount field.
+func (r *mutationResolver) ReleaseAccount(ctx context.Context) (*model.AuthPayload, error) {
+	return r.Resolver.releaseAccount(ctx)
+}
+
 // UpdateSummoner is the resolver for the updateSummoner field.
 func (r *mutationResolver) UpdateSummoner(ctx context.Context, gameName string, tagLine string, region string) (*model.Summoner, error) {
 	p, err := r.Svc.UpdateSummoner(ctx, gameName, tagLine, region)
@@ -399,6 +454,16 @@ func (r *playerResolver) Fingerprint(ctx context.Context, obj *custom.PlayerMode
 		return nil, err
 	}
 	return v.(*model.Fingerprint), nil // nil olabilir (örneklem yok)
+}
+
+// Me is the resolver for the me field.
+func (r *queryResolver) Me(ctx context.Context) (*model.Me, error) {
+	return r.Resolver.me(ctx)
+}
+
+// AuthConfig is the resolver for the authConfig field.
+func (r *queryResolver) AuthConfig(ctx context.Context) (*model.AuthConfig, error) {
+	return r.Resolver.authConfig(), nil
 }
 
 // Player is the resolver for the player field.

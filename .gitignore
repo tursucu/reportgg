@@ -17,3 +17,6 @@ frontend/out/
 
 # macOS
 .DS_Store
+
+# Claude Code yerel izinler (kişisel)
+.claude/settings.local.json

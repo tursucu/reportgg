@@ -21,14 +21,15 @@ import (
 	"github.com/tursucu/reportgg/backend/internal/ads"
 	"github.com/tursucu/reportgg/backend/internal/aggregate"
 	"github.com/tursucu/reportgg/backend/internal/analytics"
+	"github.com/tursucu/reportgg/backend/internal/auth"
 	"github.com/tursucu/reportgg/backend/internal/blog"
 	"github.com/tursucu/reportgg/backend/internal/enrich"
 	"github.com/tursucu/reportgg/backend/internal/errlog"
 	"github.com/tursucu/reportgg/backend/internal/insight"
 	"github.com/tursucu/reportgg/backend/internal/riot"
 	"github.com/tursucu/reportgg/backend/internal/service"
-	"github.com/tursucu/reportgg/backend/internal/sysmon"
 	"github.com/tursucu/reportgg/backend/internal/storage"
+	"github.com/tursucu/reportgg/backend/internal/sysmon"
 	"go.mongodb.org/mongo-driver/bson"
 )
 
@@ -40,7 +41,8 @@ type Resolver struct {
 	Errs       *errlog.Logger
 	Agg        *aggregate.Service
 	Sys        *sysmon.Guard // disk/RAM göstergesi + ingest bekçisi durumu
-	AdminToken string // boşsa admin API tamamen kapalı
+	Auth       *auth.Service // üyelik: Google OAuth + e-posta/şifre + hesap sahiplenme
+	AdminToken string        // boşsa admin API tamamen kapalı
 
 	memo sync.Map // championStats/championDetail yanıt cache'i (kısa TTL)
 }
@@ -900,12 +902,24 @@ type matchPayload struct {
 			TeamID     int  `bson:"teamId"`
 			Win        bool `bson:"win"`
 			Objectives struct {
-				Champion   struct{ Kills int `bson:"kills"` } `bson:"champion"`
-				Tower      struct{ Kills int `bson:"kills"` } `bson:"tower"`
-				Inhibitor  struct{ Kills int `bson:"kills"` } `bson:"inhibitor"`
-				Baron      struct{ Kills int `bson:"kills"` } `bson:"baron"`
-				Dragon     struct{ Kills int `bson:"kills"` } `bson:"dragon"`
-				RiftHerald struct{ Kills int `bson:"kills"` } `bson:"riftHerald"`
+				Champion struct {
+					Kills int `bson:"kills"`
+				} `bson:"champion"`
+				Tower struct {
+					Kills int `bson:"kills"`
+				} `bson:"tower"`
+				Inhibitor struct {
+					Kills int `bson:"kills"`
+				} `bson:"inhibitor"`
+				Baron struct {
+					Kills int `bson:"kills"`
+				} `bson:"baron"`
+				Dragon struct {
+					Kills int `bson:"kills"`
+				} `bson:"dragon"`
+				RiftHerald struct {
+					Kills int `bson:"kills"`
+				} `bson:"riftHerald"`
 			} `bson:"objectives"`
 		} `bson:"teams"`
 		Participants []struct {
@@ -936,14 +950,14 @@ type matchPayload struct {
 					} `bson:"selections"`
 				} `bson:"styles"`
 			} `bson:"perks"`
-			Item0                       int    `bson:"item0"`
-			Item1                       int    `bson:"item1"`
-			Item2                       int    `bson:"item2"`
-			Item3                       int    `bson:"item3"`
-			Item4                       int    `bson:"item4"`
-			Item5                       int    `bson:"item5"`
-			Item6                       int    `bson:"item6"`
-			Win                         bool   `bson:"win"`
+			Item0 int  `bson:"item0"`
+			Item1 int  `bson:"item1"`
+			Item2 int  `bson:"item2"`
+			Item3 int  `bson:"item3"`
+			Item4 int  `bson:"item4"`
+			Item5 int  `bson:"item5"`
+			Item6 int  `bson:"item6"`
+			Win   bool `bson:"win"`
 		} `bson:"participants"`
 	} `bson:"info"`
 }
@@ -1210,10 +1224,10 @@ func mergePlayerRows(rows []aggregate.PlayerChampionRow, key func(aggregate.Play
 
 // playerCareer holds the derived averages of one aggregate row.
 type playerCareer struct {
-	games, wins                 int
-	winrate, avgK, avgD, avgA   float64
-	kda, cspm, gpm, dpm, vpg    float64
-	csd, kp, score              *float64
+	games, wins               int
+	winrate, avgK, avgD, avgA float64
+	kda, cspm, gpm, dpm, vpg  float64
+	csd, kp, score            *float64
 }
 
 // toPlayerCareer converts running sums into the averages the UI shows.
@@ -1361,4 +1375,365 @@ func toModelLpChange(lc *storage.LpChange) *model.LpChange {
 		Promoted:   lc.Promoted,
 		Demoted:    lc.Demoted,
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Üyelik (internal/auth) — Google OAuth + e-posta/şifre + simge doğrulamalı
+// hesap sahiplenme. Gövdeler BURADA yaşar; schema.resolvers.go'daki
+// resolver'lar ince sarmalayıcıdır (gqlgen generate o dosyayı yeniden yazar).
+// ---------------------------------------------------------------------------
+
+// authPayloadErr: tipli hata taşıyan boş yanıt.
+func authPayloadErr(code, msg string) *model.AuthPayload {
+	return &model.AuthPayload{Error: &model.AuthError{Code: code, Message: msg}}
+}
+
+func claimPayloadErr(code, msg string) *model.ClaimPayload {
+	return &model.ClaimPayload{Error: &model.AuthError{Code: code, Message: msg}}
+}
+
+// authErrorOf maps internal/auth + service errors to stable UI codes.
+// Bilinmeyen hata nil döner → çağıran GraphQL error'a yükseltir (gerçek
+// sistem hatası kullanıcıya "yanlış şifre" gibi gösterilmemeli).
+func authErrorOf(err error) *model.AuthError {
+	code, msg := "", ""
+	switch {
+	case errors.Is(err, auth.ErrInvalidEmail):
+		code, msg = "INVALID_EMAIL", "Geçerli bir e-posta adresi gir."
+	case errors.Is(err, auth.ErrWeakPassword):
+		code, msg = "WEAK_PASSWORD", "Şifre en az 8, en fazla 128 karakter olmalı."
+	case errors.Is(err, auth.ErrEmailTaken):
+		code, msg = "EMAIL_TAKEN", "Bu e-posta zaten kayıtlı."
+	case errors.Is(err, auth.ErrInvalidLogin):
+		code, msg = "INVALID_CREDENTIALS", "E-posta veya şifre hatalı."
+	case errors.Is(err, auth.ErrNoPassword):
+		code, msg = "NO_PASSWORD", "Bu hesap Google ile açılmış; Google ile giriş yap."
+	case errors.Is(err, auth.ErrRateLimited):
+		code, msg = "RATE_LIMITED", "Çok fazla deneme. Biraz sonra tekrar dene."
+	case errors.Is(err, auth.ErrInvalidToken):
+		code, msg = "INVALID_TOKEN", "Bağlantı geçersiz ya da süresi dolmuş."
+	case errors.Is(err, auth.ErrNotFound):
+		code, msg = "UNAUTHENTICATED", "Oturum bulunamadı."
+	case errors.Is(err, auth.ErrClaimExists):
+		code, msg = "ALREADY_CLAIMED", "Zaten bağlı bir hesabın var."
+	case errors.Is(err, auth.ErrAccountTaken):
+		code, msg = "ACCOUNT_TAKEN", "Bu hesap başka bir kullanıcı tarafından sahiplenilmiş."
+	case errors.Is(err, auth.ErrClaimMismatch):
+		code, msg = "ICON_MISMATCH", "Profil simgesi henüz istenen simge değil."
+	case errors.Is(err, auth.ErrNoClaim):
+		code, msg = "NO_CLAIM", "Bekleyen bir doğrulama yok."
+	case errors.Is(err, riot.ErrNotFound):
+		code, msg = "PLAYER_NOT_FOUND", "Bu Riot ID bu bölgede bulunamadı."
+	case errors.Is(err, service.ErrUnknownRegion):
+		code, msg = "UNKNOWN_REGION", "Bilinmeyen bölge."
+	case errors.Is(err, service.ErrCooldown):
+		code, msg = "COOLDOWN", "Profil az önce yenilendi; 1 dakika sonra tekrar dene."
+	default:
+		return nil
+	}
+	return &model.AuthError{Code: code, Message: msg}
+}
+
+// authReady: auth servisi bağlı mı (env eksikse main nil bırakabilir).
+func (r *Resolver) authReady() bool { return r.Auth != nil }
+
+// meModel converts a user record to the GraphQL type, including the pending
+// icon challenge (tek ek Mongo okuması).
+func (r *Resolver) meModel(ctx context.Context, u *auth.User) *model.Me {
+	if u == nil {
+		return nil
+	}
+	m := &model.Me{
+		ID: u.ID, Email: u.Email, EmailVerified: u.EmailVerified,
+		Plan: u.Plan,
+	}
+	if m.Plan == "" {
+		m.Plan = "free"
+	}
+	if u.Name != "" {
+		n := u.Name
+		m.Name = &n
+	}
+	if u.Picture != "" {
+		p := u.Picture
+		m.Picture = &p
+	}
+	if u.PUUID != "" {
+		m.Account = &model.ClaimedAccount{
+			Puuid: u.PUUID, GameName: u.GameName, TagLine: u.TagLine,
+			Region: u.Region, ClaimedAt: u.ClaimedAt.UTC().Format(time.RFC3339),
+		}
+	} else if c, err := r.Auth.PendingClaim(ctx, u.ID); err == nil {
+		m.PendingClaim = claimModel(c)
+	}
+	return m
+}
+
+func claimModel(c *auth.Claim) *model.AccountClaim {
+	if c == nil {
+		return nil
+	}
+	return &model.AccountClaim{
+		GameName: c.GameName, TagLine: c.TagLine, Region: c.Region,
+		TargetIcon: c.TargetIcon, FromIcon: c.FromIcon,
+		ExpiresAt: c.ExpiresAt.UTC().Format(time.RFC3339),
+	}
+}
+
+// currentUser: istek bağlamındaki oturum sahibi (middleware koyar).
+func currentUser(ctx context.Context) *auth.User { return auth.UserFrom(ctx) }
+
+// clientMeta: rate limit + oturum kaydı için IP/UA.
+func clientMeta(ctx context.Context) (ip, ua string) {
+	req := auth.RequestFrom(ctx)
+	if req == nil {
+		return "", ""
+	}
+	return auth.ClientIP(req), req.UserAgent()
+}
+
+// me is the body of Query.me.
+func (r *Resolver) me(ctx context.Context) (*model.Me, error) {
+	if !r.authReady() {
+		return nil, nil
+	}
+	u := currentUser(ctx)
+	if u == nil {
+		return nil, nil // oturum yok = anonim; hata değil
+	}
+	return r.meModel(ctx, u), nil
+}
+
+// authConfig is the body of Query.authConfig.
+func (r *Resolver) authConfig() *model.AuthConfig {
+	if !r.authReady() {
+		return &model.AuthConfig{GoogleEnabled: false, GoogleStartPath: "/auth/google/start", Mailer: "none"}
+	}
+	return &model.AuthConfig{
+		GoogleEnabled:   r.Auth.GoogleEnabled(),
+		GoogleStartPath: "/auth/google/start",
+		Mailer:          r.Auth.MailerName(),
+	}
+}
+
+// register is the body of Mutation.register.
+func (r *Resolver) register(ctx context.Context, email, password string) (*model.AuthPayload, error) {
+	if !r.authReady() {
+		return authPayloadErr("INTERNAL", "Üyelik servisi kapalı."), nil
+	}
+	ip, ua := clientMeta(ctx)
+	u, token, err := r.Auth.Register(ctx, email, password, ip, ua)
+	if err != nil {
+		if ae := authErrorOf(err); ae != nil {
+			return &model.AuthPayload{Error: ae}, nil
+		}
+		return nil, err
+	}
+	r.Auth.SetSessionCookie(ctx, token)
+	return &model.AuthPayload{Me: r.meModel(ctx, u)}, nil
+}
+
+// login is the body of Mutation.login.
+func (r *Resolver) login(ctx context.Context, email, password string) (*model.AuthPayload, error) {
+	if !r.authReady() {
+		return authPayloadErr("INTERNAL", "Üyelik servisi kapalı."), nil
+	}
+	ip, ua := clientMeta(ctx)
+	u, token, err := r.Auth.Login(ctx, email, password, ip, ua)
+	if err != nil {
+		if ae := authErrorOf(err); ae != nil {
+			return &model.AuthPayload{Error: ae}, nil
+		}
+		return nil, err
+	}
+	r.Auth.SetSessionCookie(ctx, token)
+	return &model.AuthPayload{Me: r.meModel(ctx, u)}, nil
+}
+
+// logout is the body of Mutation.logout.
+func (r *Resolver) logout(ctx context.Context) (bool, error) {
+	if !r.authReady() {
+		return false, nil
+	}
+	if err := r.Auth.Logout(ctx, auth.TokenFrom(ctx)); err != nil {
+		return false, err
+	}
+	r.Auth.ClearSessionCookie(ctx)
+	return true, nil
+}
+
+// requestPasswordReset is the body of Mutation.requestPasswordReset. Hesap
+// sayımı sızdırmamak için her durumda true döner.
+func (r *Resolver) requestPasswordReset(ctx context.Context, email string) (bool, error) {
+	if !r.authReady() {
+		return false, nil
+	}
+	ip, _ := clientMeta(ctx)
+	if err := r.Auth.RequestPasswordReset(ctx, email, ip); err != nil && !errors.Is(err, auth.ErrRateLimited) {
+		if r.Errs != nil {
+			r.Errs.Capture(ctx, "auth", "reset_mail", err, nil)
+		}
+	}
+	return true, nil
+}
+
+// resetPassword is the body of Mutation.resetPassword.
+func (r *Resolver) resetPassword(ctx context.Context, token, password string) (*model.AuthPayload, error) {
+	if !r.authReady() {
+		return authPayloadErr("INTERNAL", "Üyelik servisi kapalı."), nil
+	}
+	u, err := r.Auth.ResetPassword(ctx, token, password)
+	if err != nil {
+		if ae := authErrorOf(err); ae != nil {
+			return &model.AuthPayload{Error: ae}, nil
+		}
+		return nil, err
+	}
+	// Sıfırlama TÜM oturumları düşürür; kullanıcı burada yeniden giriş yapar.
+	r.Auth.ClearSessionCookie(ctx)
+	return &model.AuthPayload{Me: r.meModel(ctx, u)}, nil
+}
+
+// verifyEmail is the body of Mutation.verifyEmail.
+func (r *Resolver) verifyEmail(ctx context.Context, token string) (*model.AuthPayload, error) {
+	if !r.authReady() {
+		return authPayloadErr("INTERNAL", "Üyelik servisi kapalı."), nil
+	}
+	u, err := r.Auth.VerifyEmail(ctx, token)
+	if err != nil {
+		if ae := authErrorOf(err); ae != nil {
+			return &model.AuthPayload{Error: ae}, nil
+		}
+		return nil, err
+	}
+	return &model.AuthPayload{Me: r.meModel(ctx, u)}, nil
+}
+
+// resendVerification is the body of Mutation.resendVerification.
+func (r *Resolver) resendVerification(ctx context.Context) (bool, error) {
+	if !r.authReady() {
+		return false, nil
+	}
+	u := currentUser(ctx)
+	if u == nil {
+		return false, nil
+	}
+	if err := r.Auth.SendVerification(ctx, u); err != nil {
+		if r.Errs != nil {
+			r.Errs.Capture(ctx, "auth", "verify_mail", err, nil)
+		}
+		return false, nil
+	}
+	return true, nil
+}
+
+// changePassword is the body of Mutation.changePassword.
+func (r *Resolver) changePassword(ctx context.Context, oldPassword, newPassword string) (*model.AuthPayload, error) {
+	if !r.authReady() {
+		return authPayloadErr("INTERNAL", "Üyelik servisi kapalı."), nil
+	}
+	u := currentUser(ctx)
+	if u == nil {
+		return authPayloadErr("UNAUTHENTICATED", "Önce giriş yap."), nil
+	}
+	if err := r.Auth.ChangePassword(ctx, u.ID, oldPassword, newPassword); err != nil {
+		if ae := authErrorOf(err); ae != nil {
+			return &model.AuthPayload{Error: ae}, nil
+		}
+		return nil, err
+	}
+	fresh, err := r.Auth.UserByID(ctx, u.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &model.AuthPayload{Me: r.meModel(ctx, fresh)}, nil
+}
+
+// startAccountClaim is the body of Mutation.startAccountClaim: hedef profil
+// simgesini üretir. Profil OKUMA yolundan gelir (cache→Mongo→Riot) — ekstra
+// Riot çağrısı yaratmaz.
+func (r *Resolver) startAccountClaim(ctx context.Context, gameName, tagLine, region string) (*model.ClaimPayload, error) {
+	if !r.authReady() {
+		return claimPayloadErr("INTERNAL", "Üyelik servisi kapalı."), nil
+	}
+	u := currentUser(ctx)
+	if u == nil {
+		return claimPayloadErr("UNAUTHENTICATED", "Önce giriş yap."), nil
+	}
+	p, err := r.Svc.GetSummoner(ctx, gameName, tagLine, region)
+	if err != nil {
+		if ae := authErrorOf(err); ae != nil {
+			return &model.ClaimPayload{Error: ae}, nil
+		}
+		return nil, err
+	}
+	c, err := r.Auth.StartClaim(ctx, u.ID, auth.ClaimTarget{
+		PUUID: p.PUUID, GameName: p.GameName, TagLine: p.TagLine, Region: p.Region,
+	}, p.ProfileIconID)
+	if err != nil {
+		if ae := authErrorOf(err); ae != nil {
+			return &model.ClaimPayload{Error: ae}, nil
+		}
+		return nil, err
+	}
+	fresh, err := r.Auth.UserByID(ctx, u.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &model.ClaimPayload{Claim: claimModel(c), Me: r.meModel(ctx, fresh)}, nil
+}
+
+// verifyAccountClaim is the body of Mutation.verifyAccountClaim: profili
+// TAZELER (service.UpdateSummoner — 60sn cooldown + rate limiter aynen
+// geçerli) ve simge hedefi tutuyorsa hesabı bağlar. Bayat profille
+// doğrulama YAPILMAZ; cooldown'a takılırsa dürüst COOLDOWN kodu döner.
+func (r *Resolver) verifyAccountClaim(ctx context.Context) (*model.ClaimPayload, error) {
+	if !r.authReady() {
+		return claimPayloadErr("INTERNAL", "Üyelik servisi kapalı."), nil
+	}
+	u := currentUser(ctx)
+	if u == nil {
+		return claimPayloadErr("UNAUTHENTICATED", "Önce giriş yap."), nil
+	}
+	c, err := r.Auth.PendingClaim(ctx, u.ID)
+	if err != nil {
+		if ae := authErrorOf(err); ae != nil {
+			return &model.ClaimPayload{Error: ae}, nil
+		}
+		return nil, err
+	}
+	p, err := r.Svc.UpdateSummoner(ctx, c.GameName, c.TagLine, c.Region)
+	if err != nil {
+		if ae := authErrorOf(err); ae != nil {
+			return &model.ClaimPayload{Claim: claimModel(c), Error: ae}, nil
+		}
+		return nil, err
+	}
+	fresh, err := r.Auth.CompleteClaim(ctx, u.ID, p.ProfileIconID)
+	if err != nil {
+		if ae := authErrorOf(err); ae != nil {
+			return &model.ClaimPayload{Claim: claimModel(c), Error: ae}, nil
+		}
+		return nil, err
+	}
+	return &model.ClaimPayload{Me: r.meModel(ctx, fresh)}, nil
+}
+
+// releaseAccount is the body of Mutation.releaseAccount.
+func (r *Resolver) releaseAccount(ctx context.Context) (*model.AuthPayload, error) {
+	if !r.authReady() {
+		return authPayloadErr("INTERNAL", "Üyelik servisi kapalı."), nil
+	}
+	u := currentUser(ctx)
+	if u == nil {
+		return authPayloadErr("UNAUTHENTICATED", "Önce giriş yap."), nil
+	}
+	fresh, err := r.Auth.ReleaseClaim(ctx, u.ID)
+	if err != nil {
+		if ae := authErrorOf(err); ae != nil {
+			return &model.AuthPayload{Error: ae}, nil
+		}
+		return nil, err
+	}
+	return &model.AuthPayload{Me: r.meModel(ctx, fresh)}, nil
 }

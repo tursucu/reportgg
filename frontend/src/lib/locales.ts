@@ -33,11 +33,16 @@ export const LOCALES: LocaleDef[] = [
 /** İçerik sayfası hreflang kümesi: dilsiz x-default + 14 dil varyantı.
  * (Şimdiye dek yalnız ana sayfadaydı; SEO denetimi bulgusuyla 2026-07-17'de
  * şampiyon/facet/vs/index sayfalarına da açıldı — lokalize aramalarda
- * doğru dil varyantının sıralanması için.) */
+ * doğru dil varyantının sıralanması için.)
+ *
+ * ⚠️ URL'ler localePath'ten üretilir: ana sayfada eskiden "/tr/" çıkıyordu ve
+ * o adres 308'le "/tr"ye gidiyordu — **yönlendirmeye işaret eden hreflang'i
+ * Google geçersiz sayar** (2026-08-05 denetim bulgusu R2). Sondaki slash
+ * politikası tek: hiçbir yolun sonunda slash yok. */
 export function hreflangAlternates(path: string): Record<string, string> {
   return Object.fromEntries([
     ["x-default", path],
-    ...LOCALES.map((l) => [l.htmlLang, l.code === "en" ? path : `/${l.code}${path}`]),
+    ...LOCALES.map((l) => [l.htmlLang, localePath(l.code, path)]),
   ]);
 }
 

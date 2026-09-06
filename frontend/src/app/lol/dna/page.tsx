@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { hreflangAlternates } from "@/lib/locales";
-import { requestLang, resolveStrings } from "@/lib/i18nServer";
+import { requestLang, resolveStrings, seoAlternates } from "@/lib/i18nServer";
 
 // Oyun Tarzı DNA şeffaflık sayfası — vizyonun çekirdeği: rakiplerin kapalı
 // kutu skorlarına karşı HESABI GÖSTERİLEN analiz. Eksen formülleri, arketip
@@ -9,12 +8,14 @@ import { requestLang, resolveStrings } from "@/lib/i18nServer";
 // sözlükte (en+tr; diğer 12 dil EN görür) — global i18n şişmesin; eksen ve
 // arketip ADLARI global sözlükten gelir (kartla birebir aynı terimler).
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  return {
   title: "Playstyle DNA — How Your Profile Is Calculated | report.gg",
   description:
     "Every formula behind the report.gg Playstyle DNA card: the six behaviour axes, role normalization, archetypes, tier benchmarks and evidence-based climbing recipes. No black boxes.",
-  alternates: { canonical: "/lol/dna", languages: hreflangAlternates("/lol/dna") },
-};
+  alternates: await seoAlternates("/lol/dna"),
+  };
+}
 
 const AX_ORDER = ["aggression", "tempo", "objective", "discipline", "economy", "vision"] as const;
 

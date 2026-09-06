@@ -109,30 +109,127 @@ sayfa metninde bu isimler geçmiyor, orada karşılaştırma yapmak yanıltıcı
 
 ---
 
+## 2b. Denetim turu 2 (2026-08-05, ikinci belge) — 5 kusur + düzeltmeleri
+
+Kullanıcı canlı site taramasına dayalı ikinci bir denetim belgesi verdi.
+Beş bulgunun **hepsi canlı HTML'de doğrulandı**, hepsi düzeltildi.
+
+### R1 — Lokalize sayfalarda canonical İngilizce'yi gösteriyordu 🔴
+
+En pahalı hata: `/tr/lol/champions/Aatrox` sayfasının canonical'ı
+`https://report.gg/lol/champions/Aatrox` idi. Bu Google'a "TR sayfası EN'in
+kopyası, sadece EN'i indeksle" demek — **13 dilin tamamı index dışıydı** ve
+canonical hreflang ile çeliştiği için Google hreflang setini de bütünüyle yok
+sayıyordu. 14 dillik çeviri emeği arama motoruna hiç ulaşmıyordu.
+
+Düzeltme: `i18nServer.seoAlternates(path)` — canonical artık **kendi locale
+URL'ine** döner. Dil, `requestLang()` ile DEĞİL yalnız proxy'nin `x-locale`
+başlığıyla çözülür; cookie/Accept-Language'a bakmak, öneksiz URL'i Türkçe
+cookie'li bir tarayıcıda `/tr/...`'ye kanonikleştirirdi.
+
+⚠️ İçeriği her dilde AYNI İngilizce olan sayfalar (privacy/terms/cookies/
+about/blog/classic) bilerek dilsiz canonical'da bırakıldı — orada gerçek
+çeviri yok, doğru davranış kopya konsolidasyonu.
+
+Ayrıca layout'un varsayılan `alternates` bloğu KALDIRILDI: miras kalan sabit
+`canonical: "/"`, kendi alternates'ini yazmayan her sayfayı ana sayfaya
+kanonikleştiriyordu (sessiz index kaybı tuzağı).
+
+### R2 — hreflang yönlendirmeye işaret ediyordu 🔴
+
+Ana sayfa hreflang'i `https://report.gg/tr/` gösteriyordu, o adres 308'le
+`/tr`ye gidiyor. Google **redirect'e giden hreflang'i geçersiz sayar**.
+`hreflangAlternates` artık `localePath`'ten üretiyor; sondaki slash politikası
+tek: hiçbir yolun sonunda slash yok.
+
+### R3 — og:image yoktu, Twitter kartı küçüktü 🔴
+
+Sitede hiç `og:image` yoktu (şampiyon sayfasındaki 120×120 ikon sosyal kart
+olamaz) ve `twitter:card=summary` idi. Şimdi iki kart:
+- `app/opengraph-image.tsx` — marka kartı (koyu zemin, terracotta şerit,
+  başlık + yüzey pilleri). Build zamanında üretiliyor, 58KB.
+- `app/lol/champions/[name]/opengraph-image.tsx` — **şampiyon kartı**: splash
+  art + gerçek yama + WR + örneklem. Veri `fetchDetail` cache'ini paylaşır,
+  ek backend yükü yok (ölçüm: 0.76s soğuk üretim).
+
+⚠️ **İki tuzak** (ikisi de ölçülerek bulundu):
+1. Metadata **shallow** merge edilir: bir sayfa kendi `openGraph` bloğunu
+   yazdığı an layout'unki (ve oraya iliştirilen file-based görsel) komple
+   düşer. İlk denemede /lol/tiers, /counters, /vs ve koridor sayfalarında
+   og:image HİÇ basılmıyordu. Çözüm `lib/site.ts`'teki `OG_BRAND` /
+   `ogChampion()` sabitleri, her openGraph'a açıkça yayılır. Aynısı
+   `twitter.card` için de geçerli — her sayfa kendisi yazmalı.
+2. **satori**, birden çok çocuğu olan her `<div>`'de açık `display` ister;
+   metin + ifade yan yana konunca render 500 veriyor. Kartlarda çok parçalı
+   metinler tek şablon dizesine toplandı.
+
+### R4 — Facet sayfalarında H1 farklılaşmıyordu 🟡
+
+`/counters`, `/items`, `/runes`, `/skills` ve koridor sayfalarının hepsinde
+H1 = "Aatrox". Başlıklar ayrışıyordu ama sayfanın intenti H1'de kayboluyordu.
+`ChampionDetailClient`'a `headingSuffix` prop'u eklendi: "Aatrox Counters",
+"Aatrox Item Build", "Aatrox Runes", "Aatrox Skill Order", "Aatrox Top Build".
+Ana şampiyon sayfası değişmedi (prototipe sadık, orada yalnız ad).
+
+### R5 — Sitemap'lerde locale URL'i hiç yoktu 🟡
+
+Envanterlerde yalnız İngilizce URL'ler vardı. `urlset()` artık opsiyonel
+`path` alanı taşıyan girdilere 14 dilin `xhtml:link` alternatifini basıyor
+(x-default dahil 15 satır). Yalnız GERÇEKTEN lokalize yüzeylerde açık:
+şampiyon + facet + koridor + vs + şampiyon leaderboard + ana sayfa/champions/
+tiers/leaderboard/dna. Sabit İngilizce sayfalarda (blog, yasal metinler)
+alternatif yazmak yanlış sinyal olurdu.
+
+### Ek — profil snippet'inde tekrarlı şampiyon (canlıda ölçüldü)
+
+`player_champion_stats` satırları KORİDOR bazlı (`…|champ|ROL`). Ham listeyi
+maça göre sıralayıp ilk 3'ü almak çok rol oynanan şampiyonda aynı ismi üç kez
+basıyordu: **"Riven 80G, Riven 29G, Riven 25G"**. Roller artık şampiyon
+bazında toplanıyor (WR/KDA ham toplamlardan yeniden hesaplanır, oran
+ortalaması alınmaz). Doğrulama (canlı backend): **"Riven 139G 60% (2.8 KDA),
+Qiyana 9G 44%, Camille 7G 57%"**.
+
+### Denetim belgesinin katılmadığım tek noktası
+
+Belge, `/lol/champions/{c}/build/{lane}` envanterinin 331 URL olmasını op.gg'nin
+865'iyle kıyaslayıp eksik gibi gösteriyor. Bu bilinçli: rol payı %5 ve 200 maç
+altındaki koridorlar `noindex` döner ve sitemap'e girmez. 3 maçlık "Thresh
+top" sayfası basmak ince içerik üretmektir; sayı veri büyüdükçe kendiliğinden
+artar.
+
+---
+
 ## 3. Kalan işler — öncelik sırasıyla
 
-1. **OG görseli (1200×630)** — op.gg'de sabit marka görseli + `width/height`
-   etiketleri var, bizde hiç yok. Paylaşımlarda kart boş görünüyor.
-   `opengraph-image.tsx` ile dinamik üretmek en temizi (binary varlık yok,
-   şampiyon sayfasında şampiyon adı/WR basılabilir).
-2. **Trend sayfaları** `/lol/champions/{c}/trends` — patch kovaları zaten
+1. **Kolay kazançlar (yeni veri gerekmez):** koridor bazlı tier list
+   `/lol/tiers/{lane}` (5 sayfa), rank bazlı `/lol/tiers/{rank}` (~8), bölge
+   leaderboard'ları `/lol/leaderboard/{region}` (15). Üçü de mevcut sorgularla
+   çalışır; "top lane tier list", "euw leaderboard" ayrı arama hacimleri.
+2. **Sayfa tipine özel schema:** şampiyon sayfasına FAQPage (SERP akordeonu),
+   counters/leaderboard'a ItemList, profile ProfilePage. Cevaplar zaten
+   sayfadaki veriden üretilebilir.
+3. **Dinamik profil OG kartı** — rank + LP + top şampiyonlar. Şampiyon kartının
+   altyapısı hazır; profil paylaşan her oyuncu organik reklam olur.
+4. **Trend sayfaları** `/lol/champions/{c}/trends` — patch kovaları zaten
    agregatta; çoklu patch okuyan bir alan + çizgi grafik. Yeni veri gerekmez.
-3. **Jungle rotaları** `/jungle-paths` — `jgr.<rota>` sayaçları birikiyor,
+5. **Jungle rotaları** `/jungle-paths` — `jgr.<rota>` sayaçları birikiyor,
    GraphQL alanı + mini harita çizimi gerek.
-4. **Sinerjiler** `/synergies` — takım-içi ikili sayacı (matchup'ın ayna hali);
+6. **Sinerjiler** `/synergies` — takım-içi ikili sayacı (matchup'ın ayna hali);
    agg bayrağı sıfırlamasıyla geriye dönük sayılır.
-5. **ARAM kararı** — mod sayfaları op.gg'de 7 mod × 173 şampiyon. Bizde queue
+7. **ARAM kararı** — mod sayfaları op.gg'de 7 mod × 173 şampiyon. Bizde queue
    450 hiç toplanmıyor; açmak Riot bütçesi + disk demek. **Karar senin.**
-6. **Naver Search Advisor + Yandex Webmaster kaydı** — meta keywords'ün karşılığı
+8. **Naver Search Advisor + Yandex Webmaster kaydı** — meta keywords'ün karşılığı
    ancak site kayıtlıysa alınır.
-7. **Ahrefs/benzeri site denetimi** — op.gg'de doğrulama metası var, sürekli
+9. **Ahrefs/benzeri site denetimi** — op.gg'de doğrulama metası var, sürekli
    teknik denetim yaptıklarının işareti.
 
 ## 4. Kopyalamadığımız şey (bilinçli)
 
 - **op.gg'nin TR sayfasında İngilizce canonical** var (SSR locale çözümü
-  cookie'ye bağlı olduğu için). Bu bir hata, kopyalanmamalı — bizde locale
-  sayfaları kendi canonical'ını taşıyor.
+  cookie'ye bağlı olduğu için). Bu bir hata, kopyalanmamalı.
+  ⚠️ 2026-08-05'e dek AYNI hata bizde de vardı (bu belge yanlışlıkla
+  "bizde locale sayfaları kendi canonical'ını taşıyor" diyordu — kod dilsiz
+  canonical üretiyordu). §2b/R1'de düzeltildi.
 - **op.gg ana sayfasında H1 yok.** Bizde var ve olmalı: ana sayfa artık gerçek
   içerik taşıyan bir sayfa, sadece arama kutusu hub'ı değil (AdSense reddinin
   cevabı da buydu).

@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/site";
  * - Googlebot/Bingbot query-string URL'lerini taramaz (?lane= vb. kopya
  *   içerik üretir; kanonik SEO yüzeyi facet alt sayfalarıdır:
  *   /champions/ahri/counters gibi). op.gg aynı sebeple "Disallow: /*?*".
- * - Herkese açık; /admin + /api hiç indekslenmez.
+ * - Herkese açık; /admin + /api + /member (hesap yüzeyi) hiç indekslenmez.
  * - Mediapartners-Google (AdSense) açıkça serbest: reklam eşleştirmesi
  *   sayfa içeriğini okuyabilmeli.
  * - Sitemap: index /sitemap.xml (kategoriler /sitemap/ altında).
@@ -17,17 +17,17 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "Googlebot",
         allow: "/",
-        disallow: ["/admin", "/api/", "/*?*"],
+        disallow: ["/admin", "/api/", "/member", "/*?*"],
       },
       {
         userAgent: "Bingbot",
         allow: "/",
-        disallow: ["/admin", "/api/", "/*?*"],
+        disallow: ["/admin", "/api/", "/member", "/*?*"],
       },
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin", "/api/"],
+        disallow: ["/admin", "/api/", "/member"],
       },
       {
         userAgent: "Mediapartners-Google",

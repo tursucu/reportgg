@@ -572,6 +572,12 @@ type PageCount {
 }
 
 type Query {
+  """Giriş yapmış kullanıcı; oturum yoksa null (hata DEĞİL)."""
+  me: Me
+
+  """Giriş ekranının yetenekleri (Google açık mı, posta taşıyıcısı ne)."""
+  authConfig: AuthConfig!
+
   """v2: oyuncu kök objesi — profil + sayfalı maçlar + LP geçmişi, tipli hatayla."""
   player(gameName: String!, tagLine: String!, region: String!): PlayerResult!
 
@@ -688,6 +694,43 @@ type LeaderboardRow {
 }
 
 type Mutation {
+  # ---- üyelik (oturum HttpOnly çerezle döner) ----
+
+  """E-posta + şifre ile kayıt; başarıda oturum çerezi yazılır."""
+  register(email: String!, password: String!): AuthPayload!
+
+  """E-posta + şifre ile giriş."""
+  login(email: String!, password: String!): AuthPayload!
+
+  """Oturumu kapat (yalnız bu cihaz)."""
+  logout: Boolean!
+
+  """Şifre sıfırlama bağlantısı iste — kayıtlı olmasa da true döner."""
+  requestPasswordReset(email: String!): Boolean!
+
+  """Sıfırlama bağlantısındaki token ile yeni şifre; tüm oturumlar düşer."""
+  resetPassword(token: String!, password: String!): AuthPayload!
+
+  """E-posta doğrulama bağlantısındaki token."""
+  verifyEmail(token: String!): AuthPayload!
+
+  """Doğrulama e-postasını yeniden gönder (oturum gerekir)."""
+  resendVerification: Boolean!
+
+  """Oturum içi şifre değişimi."""
+  changePassword(oldPassword: String!, newPassword: String!): AuthPayload!
+
+  # ---- simge doğrulamalı hesap sahiplenme ----
+
+  """Sahiplenme başlat: hedef profil simgesi döner (oyunda o simgeye geçilmeli)."""
+  startAccountClaim(gameName: String!, tagLine: String!, region: String!): ClaimPayload!
+
+  """Sahiplenmeyi doğrula: profil Riot'tan tazelenir, simge tutarsa hesap bağlanır."""
+  verifyAccountClaim: ClaimPayload!
+
+  """Bağlı hesabı bırak."""
+  releaseAccount: AuthPayload!
+
   """Force-refresh from Riot (profile + latest match ids into the job queue)."""
   updateSummoner(gameName: String!, tagLine: String!, region: String!): Summoner
 
@@ -710,4 +753,77 @@ type Mutation {
 
   """Processing listesinde takılı işleri kuyruğa geri al."""
   adminRequeueStuck: Int!
+}
+
+# ---------------------------------------------------------------------------
+# Üyelik (2026-08-19): Google OAuth + e-posta/şifre. RSO BEKLENMİYOR — oyuncu
+# hesabı "simge doğrulaması" ile sahiplenilir (internal/auth/claim.go).
+# Oturum HttpOnly çerezle taşınır; bu yüzden mutasyonlar token DÖNMEZ.
+# ---------------------------------------------------------------------------
+
+"""Giriş yapmış kullanıcının kendi kaydı (başkasının kaydı ASLA dönmez)."""
+type Me {
+  id: ID!
+  email: String!
+  emailVerified: Boolean!
+  name: String
+  picture: String
+  """free | premium — derin analiz (DNA benchmark, faz analizi, Recap) premium."""
+  plan: String!
+  """Sahiplenilmiş Riot hesabı (kullanıcı başına en fazla 1)."""
+  account: ClaimedAccount
+  """Devam eden simge doğrulaması (varsa)."""
+  pendingClaim: AccountClaim
+}
+
+"""Simge doğrulamasıyla sahiplenilmiş Riot hesabı."""
+type ClaimedAccount {
+  puuid: String!
+  gameName: String!
+  tagLine: String!
+  region: String!
+  claimedAt: String!
+}
+
+"""Bekleyen simge meydan okuması: oyuncu profil simgesini targetIcon yapmalı."""
+type AccountClaim {
+  gameName: String!
+  tagLine: String!
+  region: String!
+  """Kullanıcının oyunda seçmesi gereken profil simgesi (varsayılan simge havuzu)."""
+  targetIcon: Int!
+  """Meydan okuma açılırken hesabın simgesi (hedef bundan HER ZAMAN farklıdır)."""
+  fromIcon: Int!
+  expiresAt: String!
+}
+
+"""Tipli üyelik hatası — GraphQL error yalnız sistem hatalarında."""
+type AuthError {
+  # INVALID_EMAIL | WEAK_PASSWORD | EMAIL_TAKEN | INVALID_CREDENTIALS |
+  # NO_PASSWORD | RATE_LIMITED | INVALID_TOKEN | UNAUTHENTICATED |
+  # ALREADY_CLAIMED | ACCOUNT_TAKEN | ICON_MISMATCH | NO_CLAIM |
+  # PLAYER_NOT_FOUND | UNKNOWN_REGION | COOLDOWN | INTERNAL
+  code: String!
+  message: String!
+}
+
+type AuthPayload {
+  me: Me
+  error: AuthError
+}
+
+type ClaimPayload {
+  claim: AccountClaim
+  me: Me
+  error: AuthError
+}
+
+"""Giriş ekranının hangi yöntemleri gösterebileceği (env'e bağlı)."""
+type AuthConfig {
+  """Google OAuth client tanımlıysa true — değilse frontend butonu gizler."""
+  googleEnabled: Boolean!
+  """Google akışının başlangıç yolu (yönlendirme public sunucuda)."""
+  googleStartPath: String!
+  """Aktif e-posta taşıyıcısı: log (sağlayıcı yok) veya smtp:<host>."""
+  mailer: String!
 }

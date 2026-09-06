@@ -16,6 +16,8 @@ import { consentBootScript } from "@/lib/consent";
 import { SITE_URL } from "@/lib/site";
 import { fromAcceptLanguage, isLocale, localeDef, LOCALES } from "@/lib/locales";
 import { resolveStrings } from "@/lib/i18nServer";
+import { getSession } from "@/lib/authServer";
+import { navAuthStrings } from "@/lib/authStrings";
 
 // Fontlar DEPODA (src/app/fonts, @fontsource woff2 dosyaları — Google'ın
 // yayınladığı aynı sürümler). Önceden next/font/google kullanılıyordu ve
@@ -54,20 +56,20 @@ export const metadata: Metadata = {
   description:
     "League of Legends summoner profiles, match history, champion builds, runes, counters and a live tier list from ranked games.",
   applicationName: "report.gg",
-  // hreflang kümesi (op.gg deseni: ana sayfada tüm dil varyantları +
-  // x-default; içerik sayfaları dilsiz canonical kullanır).
-  alternates: {
-    canonical: "/",
-    languages: Object.fromEntries([
-      ["x-default", "/"],
-      ...LOCALES.map((l) => [l.htmlLang, l.code === "en" ? "/" : `/${l.code}`]),
-    ]),
-  },
+  // ⚠️ Burada canonical/hreflang TANIMLI DEĞİL — bilerek. Layout metadata'sı
+  // tüm alt rotalara miras kalır; sabit bir canonical: "/" kendi alternates'ini
+  // yazmayan her sayfayı ana sayfaya kanonikleştirirdi (sessiz index kaybı).
+  // İndekslenen her sayfa kendi `seoAlternates(path)` bloğunu üretir.
   openGraph: {
     siteName: "report.gg",
     type: "website",
     url: "/",
   },
+  // summary_large_image: küçük kare kart yerine tam genişlikte görsel kart.
+  // Görselin kendisi opengraph-image.tsx / twitter-image.tsx dosyalarından
+  // gelir (file-based metadata sayfa metadata'sını geçersiz kılar ve alt
+  // rotalara miras kalır — tek yerden tüm site).
+  twitter: { card: "summary_large_image" },
   // Meta keywords: Google 2009'dan beri yok sayıyor ama **Naver ve Yandex**
   // hÂlÂ okuyor — op.gg da tam bu yüzden tutuyor (Kore + Rusya pazarı).
   //
@@ -174,6 +176,10 @@ export default async function RootLayout({
   // aynı sürüm iki tarafta da kullanılır, hidrasyon farkı olmaz.
   const ddp = await resolveDdPatch();
   setDdPatch(ddp);
+  // Header'ın oturum köşesi SUNUCUDA çözülür (SSR kuralı) — ilk HTML doğru
+  // durumu taşır. Oturum çerezi yoksa getSession hiç ağ isteği yapmaz, yani
+  // anonim ziyaretçide (trafiğin ezici çoğunluğu) ek maliyet sıfır.
+  const session = await getSession();
   const ddScript = `window.__DD_PATCH=${JSON.stringify(ddp)}`;
 
   return (
@@ -195,7 +201,13 @@ export default async function RootLayout({
         <PrefsProvider initialLang={lang} initialTheme={theme} initialStrings={L}>
           {/* Nav/Footer'ın kendi /admin guard'ı da kontrol host'unda tutmaz
               (yol "/" görünür) — konsol kendi kabuğunu getirir. */}
-          {!adminHost && <Nav />}
+          {!adminHost && (
+            <Nav
+              authS={navAuthStrings(lang)}
+              user={session.state === "ok" ? session.user : null}
+              siteUrl={SITE_URL}
+            />
+          )}
           {children}
           {!adminHost && <Footer />}
           <TooltipLayer />

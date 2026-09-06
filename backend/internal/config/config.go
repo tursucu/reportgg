@@ -20,8 +20,15 @@ type Config struct {
 
 	// Domain ayrımı: report.gg (public) / kontrol.report.gg (admin).
 	PublicOrigin string // public /query CORS izni (frontend origin'i)
-	AdminOrigin  string // admin /query CORS izni (kontrol paneli origin'i)
-	AdminBind    string // admin sunucu bind adresi; prod'da reverse proxy arkasında localhost kalır
+	// PublicOrigins: birden çok tarayıcı origin'i (üyelik member.report.gg'de
+	// ayrı host'ta yaşıyor). PUBLIC_ORIGINS="https://report.gg,https://member.report.gg".
+	// Boşsa yalnız PublicOrigin geçerlidir. Çerezli (credentials) istekler
+	// joker origin kabul etmez — liste bu yüzden AÇIK tutulur.
+	PublicOrigins []string
+	// SiteURL: e-posta bağlantılarının ve OAuth dönüşlerinin tabanı.
+	SiteURL     string
+	AdminOrigin string // admin /query CORS izni (kontrol paneli origin'i)
+	AdminBind   string // admin sunucu bind adresi; prod'da reverse proxy arkasında localhost kalır
 
 	// Ladder crawler (League-EXP). CRAWL_ENABLED=false kapatır;
 	// CRAWL_PLATFORMS="tr1,euw1" ile bölge kısıtlanır (boş = hepsi).
@@ -92,9 +99,11 @@ func Load() Config {
 		MongoDB:    envDefault("MONGO_DB", "reportgg"),
 		AdminToken: os.Getenv("ADMIN_TOKEN"),
 
-		PublicOrigin: envDefault("PUBLIC_ORIGIN", "http://localhost:3000"),
-		AdminOrigin:  envDefault("ADMIN_ORIGIN", "http://localhost:3000"),
-		AdminBind:    envDefault("ADMIN_BIND", "localhost"),
+		PublicOrigin:  envDefault("PUBLIC_ORIGIN", "http://localhost:3000"),
+		PublicOrigins: splitList(os.Getenv("PUBLIC_ORIGINS")),
+		SiteURL:       envDefault("SITE_URL", envDefault("PUBLIC_ORIGIN", "http://localhost:3000")),
+		AdminOrigin:   envDefault("ADMIN_ORIGIN", "http://localhost:3000"),
+		AdminBind:     envDefault("ADMIN_BIND", "localhost"),
 
 		CrawlEnabled:   envDefault("CRAWL_ENABLED", "true") != "false",
 		CrawlPlatforms: platforms,
@@ -187,4 +196,15 @@ func loadDotEnv(path string) {
 			os.Setenv(key, value)
 		}
 	}
+}
+
+// splitList parses a comma separated env list, trimming blanks.
+func splitList(raw string) []string {
+	var out []string
+	for _, p := range strings.Split(raw, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
