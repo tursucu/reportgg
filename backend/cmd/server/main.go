@@ -19,6 +19,7 @@ import (
 	"github.com/tursucu/reportgg/backend/internal/ads"
 	"github.com/tursucu/reportgg/backend/internal/aggregate"
 	"github.com/tursucu/reportgg/backend/internal/analytics"
+	"github.com/tursucu/reportgg/backend/internal/auth"
 	"github.com/tursucu/reportgg/backend/internal/blog"
 	"github.com/tursucu/reportgg/backend/internal/compact"
 	"github.com/tursucu/reportgg/backend/internal/config"
@@ -150,6 +151,21 @@ func main() {
 	adsSvc := ads.New(store.Database())
 	blogSvc := blog.New(store.Database()) // panelden yönetilen editoryal içerik
 
+	// Üyelik: Google OAuth + e-posta/şifre (RSO YOK — 2026-08-19 ürün kararı).
+	// Google client id / SMTP env'i olmadan da açılır: Google girişi kapalı
+	// görünür, e-postalar log taşıyıcısına düşer (bkz. internal/auth).
+	authSvc, err := auth.New(ctx, store.Database(), auth.Options{
+		Mailer:  auth.MailerFromEnv(),
+		Google:  auth.GoogleConfigFromEnv(),
+		SiteURL: cfg.SiteURL,
+	})
+	if err != nil {
+		log.Fatalf("auth: %v", err)
+	}
+	authSvc.SetCookies(auth.CookieConfigFromEnv(cfg.SiteURL))
+	log.Printf("auth: google=%v mail=%s site=%s",
+		authSvc.GoogleEnabled(), authSvc.MailerName(), cfg.SiteURL)
+
 	if cfg.AdminToken == "" {
 		log.Println("UYARI: ADMIN_TOKEN ayarlanmamış — admin API kapalı")
 	}
@@ -212,6 +228,7 @@ func main() {
 		Errs:       errs,
 		Agg:        agg,
 		Sys:        guard,
+		Auth:       authSvc,
 		AdminToken: cfg.AdminToken,
 	}
 	srv := handler.New(graph.NewExecutableSchema(graph.Config{Resolvers: rsv}))
@@ -235,8 +252,14 @@ func main() {
 	if devTools {
 		publicMux.Handle("/", playground.Handler("reportgg", "/query"))
 	}
-	publicMux.Handle("/query", cors(cfg.PublicOrigin, srv))
-	publicMux.Handle("/events", cors(cfg.PublicOrigin, an.Handler()))
+	// Oturum çerezi middleware'i: isteği anonim de bırakabilir (public
+	// sorgular herkese açık), ama giriş yapmışsa ctx'e kullanıcıyı koyar ve
+	// mutasyonların çerez yazmasına izin verir.
+	origins := append([]string{cfg.PublicOrigin}, cfg.PublicOrigins...)
+	publicMux.Handle("/query", cors(origins, authSvc.Middleware(srv)))
+	publicMux.Handle("/events", cors(origins, an.Handler()))
+	// Google OAuth yönlendirmeleri (tarayıcı üst-seviye gezinme; CORS dışı).
+	publicMux.Handle("/auth/", authSvc.Handler())
 	publicMux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
@@ -253,7 +276,7 @@ func main() {
 	if devTools {
 		adminMux.Handle("/", playground.Handler("reportgg admin", "/query"))
 	}
-	adminMux.Handle("/query", cors(cfg.AdminOrigin, adminAuth(srv)))
+	adminMux.Handle("/query", cors([]string{cfg.AdminOrigin}, adminAuth(srv)))
 	adminMux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
@@ -284,10 +307,28 @@ func main() {
 	_ = adminSrv.Shutdown(shutdownCtx)
 }
 
-// cors allows the configured frontend origin to call the API.
-func cors(origin string, next http.Handler) http.Handler {
+// cors allows the configured frontend origins to call the API.
+//
+// Çerezli (credentials) istekler joker "*" origin KABUL ETMEZ — bu yüzden
+// gelen Origin başlığı listeye karşı doğrulanır ve birebir yansıtılır.
+// Liste dışı origin'de başlık hiç yazılmaz (tarayıcı isteği düşürür).
+func cors(allowed []string, next http.Handler) http.Handler {
+	set := make(map[string]bool, len(allowed))
+	for _, o := range allowed {
+		if o != "" {
+			set[o] = true
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", origin)
+		origin := r.Header.Get("Origin")
+		if origin != "" && set[origin] {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Add("Vary", "Origin")
+		} else if origin == "" && len(allowed) > 0 {
+			// Tarayıcı dışı çağrı (curl/SSR): eski davranış korunur.
+			w.Header().Set("Access-Control-Allow-Origin", allowed[0])
+		}
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		if r.Method == http.MethodOptions {
