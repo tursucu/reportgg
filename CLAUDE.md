@@ -46,7 +46,8 @@ benchmark, faz analizi, Recap, reklamsız), SEO yüzeyi asla paywall'a girmez.
 - **6 Eyl disk-dolu çöküşü sonrası prod ayarı:** log rotasyonu açık (3×50 MB) ·
   `CRAWL_PLATFORMS=kr,euw1,na1,tr1` (15 platform CX23'ü boğuyor: load 30, Mongo unhealthy;
   4 platformda load ~5-8) · `WORKERS_PER_REGION=1`. Kapsamı genişletmek = sunucu büyütmek
-  (CX33/CX43, RAM için) ya da crawler'ın `BackfillPerCycle`'ını env'e çıkarıp düşürmek.
+  (CX33/CX43, RAM için) ya da `CRAWL_BACKFILL_PER_CYCLE` (env, commit 0dd443c; sabit 2000 →
+  CX23'te 200 öner) — henüz deploy edilmedi, sıradaki tur.
   Ayrıntı: `.claude/skills/deploy/SKILL.md`.
 - Giden SMTP sağlayıcısı (`SMTP_*` + `MAIL_FROM`; Cloudflare Email Routing yalnız GELEN
   posta) + `contact@report.gg` MX. Auth e-postaları ve contact formu buna bağlı.
