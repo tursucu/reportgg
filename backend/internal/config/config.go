@@ -35,6 +35,10 @@ type Config struct {
 	CrawlEnabled   bool
 	CrawlPlatforms []string
 	CrawlMinTier   string // en düşük taranan tier, default PLATINUM
+	// CrawlBackfillPerCycle: döngüde platform başına sezon backfill'ine kuyruklanan
+	// oyuncu sayısı. 0 = crawler varsayılanı (2000). CX23'te 15 platform × 2000
+	// Mongo'yu boğdu (2026-09-06); küçük makinede düşür (ör. 200).
+	CrawlBackfillPerCycle int
 
 	// Sezon backfill: bu tarihten (YYYY-MM-DD) bugüne tüm ranked solo maçları
 	// indirilir. Boş string = kapalı (yalnızca son 20 maç modu).
@@ -105,9 +109,10 @@ func Load() Config {
 		AdminOrigin:   envDefault("ADMIN_ORIGIN", "http://localhost:3000"),
 		AdminBind:     envDefault("ADMIN_BIND", "localhost"),
 
-		CrawlEnabled:   envDefault("CRAWL_ENABLED", "true") != "false",
-		CrawlPlatforms: platforms,
-		CrawlMinTier:   strings.ToUpper(envDefault("CRAWL_MIN_TIER", "PLATINUM")),
+		CrawlEnabled:          envDefault("CRAWL_ENABLED", "true") != "false",
+		CrawlPlatforms:        platforms,
+		CrawlMinTier:          strings.ToUpper(envDefault("CRAWL_MIN_TIER", "PLATINUM")),
+		CrawlBackfillPerCycle: envInt("CRAWL_BACKFILL_PER_CYCLE", 0),
 
 		SeasonStart: parseSeasonStart(envDefault("SEASON_START", "2026-01-08")),
 		ColdDrain:   envDefault("COLD_DRAIN", "on") != "off",
@@ -162,6 +167,16 @@ func parseSeasonStart(v string) int64 {
 		return 0
 	}
 	return t.Unix()
+}
+
+// envInt: sayısal env; boş veya bozuksa fallback.
+func envInt(key string, fallback int) int {
+	if v := os.Getenv(key); v != "" {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil {
+			return n
+		}
+	}
+	return fallback
 }
 
 func envDefault(key, fallback string) string {

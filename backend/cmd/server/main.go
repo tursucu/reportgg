@@ -213,6 +213,9 @@ func main() {
 		if cfg.CrawlMinTier != "" {
 			ccfg.MinTier = cfg.CrawlMinTier
 		}
+		if cfg.CrawlBackfillPerCycle > 0 {
+			ccfg.BackfillPerCycle = cfg.CrawlBackfillPerCycle
+		}
 		ccfg.Paused = guard.Paused
 		go crawler.New(rc, store, cache, errs, ccfg).Run(riot.Background(ctx))
 	} else {
