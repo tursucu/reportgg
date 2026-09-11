@@ -28,9 +28,9 @@ services:
     restart: always
     logging: *default-logging
     # zstd: maç payload'larında snappy'ye göre ~%30-50 daha küçük disk
-    # WT cache: CX23'te 1.0 (4 GB RAM). CX53 (32 GB, 2026-09-10 rescale) → 12: indeksler
-    # (~3.5 GB) + sıcak belgeler RAM'de kalır, 15 platform taraması diski süpürmez.
-    command: mongod --wiredTigerCollectionBlockCompressor zstd --wiredTigerCacheSizeGB 12
+    # WT cache: RAM'in ~yarısı. CX23 (4 GB) → 1.0 · CX33 (8 GB, 2026-09-11) → 4 ·
+    # CX53 (32 GB) → 12. Plan büyüyünce burayı ve sunucudaki kopyayı birlikte güncelle.
+    command: mongod --wiredTigerCollectionBlockCompressor zstd --wiredTigerCacheSizeGB 4
     environment:
       MONGO_INITDB_DATABASE: reportgg
     volumes:
