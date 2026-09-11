@@ -44,10 +44,10 @@ cd /opt/reportgg
 # CRAWL_PLATFORMS'a DOKUNMA (2026-09-06): 15 platform CX23'ü boğdu (load 30,
 # Mongo unhealthy). Sunucudaki .env'de kr,euw1,na1,tr1 ile sınırlı; kapsamı
 # genişletmek bilinçli bir karar olmalı, deploy'un yan etkisi değil.
-# 2026-07-18 yük olayı: 4 worker CX23'ü boğdu (load 13.8) — AX52'ye dek 2.
-grep -q '^WORKERS_PER_REGION=' .env \
-  && sed -i 's/^WORKERS_PER_REGION=.*/WORKERS_PER_REGION=2/' .env \
-  || echo 'WORKERS_PER_REGION=2' >> .env
+# WORKERS_PER_REGION'a DOKUNMA (2026-09-11): CX33'te 2 worker load 11'e çıkardı
+# (4 çekirdek), 1 worker ~3'te stabil. Değer sunucudaki .env'de yaşar; artırmak
+# bilinçli bir karar olmalı, deploy'un yan etkisi değil. Yoksa 1 ile başlat.
+grep -q '^WORKERS_PER_REGION=' .env || echo 'WORKERS_PER_REGION=1' >> .env
 # DNA benchmark backfill CX23'te KAPALI: tek seferlik tarama 1.5M maçı okur,
 # 1GB WiredTiger cache'ini süpürür (tl_candidates dersi). Benchmark sayaçları
 # fold-time yolundan zaten dolar — yalnız yavaş. AX52'ye taşınınca .env'den
