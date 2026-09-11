@@ -43,11 +43,10 @@ benchmark, faz analizi, Recap, reklamsız), SEO yüzeyi asla paywall'a girmez.
   HTML edge cache 10 dk (api/member/auth/`rgg_session` hariç) · SG Managed Challenge ·
   footer rate limit · Bot Fight Mode. Sonuç: SG %82→%1, JS-bot RUM ~0, origin P95 8,7→3,4 sn.
   Kalan ABD trafiği gerçek dizinleyiciler (Applebot/Amazon/Semrush/Meta/Claude-SearchBot).
-- **6 Eyl disk-dolu çöküşü sonrası prod ayarı:** log rotasyonu açık (3×50 MB) ·
-  `CRAWL_PLATFORMS=kr,euw1,na1,tr1` (15 platform CX23'ü boğuyor: load 30, Mongo unhealthy;
-  4 platformda load ~5-8) · `WORKERS_PER_REGION=1`. Kapsamı genişletmek = sunucu büyütmek
-  (CX33/CX43, RAM için) ya da `CRAWL_BACKFILL_PER_CYCLE` (env, commit 0dd443c; sabit 2000 →
-  CX23'te 200 öner) — henüz deploy edilmedi, sıradaki tur.
+- **Sunucu 11 Eyl'den beri CX33** (4 vCPU / 8 GB / 76 GB; CX53 stoksuzdu). Log rotasyonu açık ·
+  WT cache 4 GB · `CRAWL_PLATFORMS=kr,euw1,na1,tr1` · `CRAWL_BACKFILL_PER_CYCLE=200` (deploy edildi) ·
+  `WORKERS_PER_REGION=2`. 15 platform için CX53 (cache 12 GB) beklenir; 6 Eyl'de 15 platform CX23'ü
+  boğmuştu (load 30). Global veri ~0,6-1,5 GB/gün → yılda 250-500 GB, saklama politikası gerekecek.
   Ayrıntı: `.claude/skills/deploy/SKILL.md`.
 - Giden SMTP sağlayıcısı (`SMTP_*` + `MAIL_FROM`; Cloudflare Email Routing yalnız GELEN
   posta) + `contact@report.gg` MX. Auth e-postaları ve contact formu buna bağlı.
@@ -88,7 +87,7 @@ Next.js 16 (frontend :3000)  ──GraphQL──▶  Go backend
 ```
 
 Domain: **report.gg** (public) · **kontrol.report.gg** (admin) · **member.report.gg** (üyelik).
-Sunucu: Hetzner CX23 `root@49.12.198.104`, önünde Cloudflare. Ayrıntı: `backend/CLAUDE.md`.
+Sunucu: Hetzner CX33 `root@49.12.198.104`, önünde Cloudflare. Ayrıntı: `backend/CLAUDE.md`.
 
 **Değişmez üç kural:** istek yolunda Riot çağrısı yok · admin hariç her sayfa
 sunucu-öncelikli · sorgu gövdeleri yalnız `gqlOps.server.ts`'te.

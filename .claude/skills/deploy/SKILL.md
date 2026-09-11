@@ -1,9 +1,9 @@
 ---
 name: deploy
-description: report.gg'yi canlıya alma (Hetzner CX23). "deploy et", "canlıya çıkar", "yayınla" istendiğinde kullan.
+description: report.gg'yi canlıya alma (Hetzner CX33). "deploy et", "canlıya çıkar", "yayınla" istendiğinde kullan.
 ---
 
-# report.gg deploy
+# report.gg deploy (sunucu: CX33, 11 Eyl 2026)
 
 ## ⚠️ Kullanıcı kararı: otomatik deploy YOK
 Her değişiklik canlıya çıkmaz. Deploy **yalnız kullanıcı açıkça istediğinde**
