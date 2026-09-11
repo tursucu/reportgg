@@ -45,7 +45,7 @@ benchmark, faz analizi, Recap, reklamsız), SEO yüzeyi asla paywall'a girmez.
   Kalan ABD trafiği gerçek dizinleyiciler (Applebot/Amazon/Semrush/Meta/Claude-SearchBot).
 - **Sunucu 11 Eyl'den beri CX33** (4 vCPU / 8 GB / 76 GB; CX53 stoksuzdu). Log rotasyonu açık ·
   WT cache 4 GB · `CRAWL_PLATFORMS=kr,euw1,na1,tr1` · `CRAWL_BACKFILL_PER_CYCLE=200` (deploy edildi) ·
-  `WORKERS_PER_REGION=2`. 15 platform için CX53 (cache 12 GB) beklenir; 6 Eyl'de 15 platform CX23'ü
+  `WORKERS_PER_REGION=1` (2 → load 11, CPU darboğazı). 15 platform için CX53 (16 vCPU) beklenir; 6 Eyl'de 15 platform CX23'ü
   boğmuştu (load 30). Global veri ~0,6-1,5 GB/gün → yılda 250-500 GB, saklama politikası gerekecek.
   Ayrıntı: `.claude/skills/deploy/SKILL.md`.
 - Giden SMTP sağlayıcısı (`SMTP_*` + `MAIL_FROM`; Cloudflare Email Routing yalnız GELEN
