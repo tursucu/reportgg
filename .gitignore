@@ -20,3 +20,6 @@ frontend/out/
 
 # Claude Code yerel izinler (kişisel)
 .claude/settings.local.json
+
+# Tasarım handoff zip (repo dışında ../design_handoff_reportgg_last/ olarak açılır)
+design_handoff_reportgg_last.zip
