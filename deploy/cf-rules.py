@@ -8,6 +8,7 @@ Kurar (tekrar çalıştırmak güvenli; aynı açıklamalı kural varsa atlar):
                     Challenge (blok değil — SG gerçek bir LoL bölgesi).
   3. Rate limit   : footer sayfalarına (/terms /privacy /cookies /about)
                     IP başına 10 sn'de 20+ istek → block (Free: 10 sn).
+  3b-3d. WAF: .env/.git tarayıcıları block · ShapBot/AionBot block · /member,/auth'ta bot block
   4. Bot Fight Mode açık (token'da Bot Management:Edit yoksa atlanır).
 
 Kullanım:
@@ -105,6 +106,42 @@ ensure_rule("http_ratelimit", {
         "requests_per_period": 20,
         "mitigation_timeout": 10,
     },
+    "enabled": True,
+})
+
+print("3b) WAF — .env/.git/config tarayıcıları (günde ~300 404, saf saldırı taraması)")
+ensure_rule("http_request_firewall_custom", {
+    "description": "rgg: env/git tarayici block",
+    "expression": (
+        '(http.request.uri.path contains "/.env"'
+        ' or http.request.uri.path contains "/.git"'
+        ' or http.request.uri.path contains "/.idea"'
+        ' or http.request.uri.path contains "/wp-"'
+        ' or http.request.uri.path contains "/phpmyadmin"'
+        ' or http.request.uri.path eq "/key.json"'
+        ' or http.request.uri.path contains "/proc/self")'
+    ),
+    "action": "block",
+    "enabled": True,
+})
+
+print("3c) WAF — agresif tanınmayan crawler'lar (ShapBot: günde 1.700 404)")
+ensure_rule("http_request_firewall_custom", {
+    "description": "rgg: bilinmeyen agresif crawler block",
+    "expression": '(http.user_agent contains "ShapBot" or http.user_agent contains "AionBot")',
+    "action": "block",
+    "enabled": True,
+})
+
+print("3d) WAF — /member ve /auth yollarına doğrulanmamış bot girmesin (meta-webindexer günde 7.8k login isteği)")
+ensure_rule("http_request_firewall_custom", {
+    "description": "rgg: member/auth yollarinda bot block",
+    "expression": (
+        '((starts_with(http.request.uri.path, "/member") or starts_with(http.request.uri.path, "/auth/"))'
+        ' and (http.user_agent contains "bot" or http.user_agent contains "Bot"'
+        ' or http.user_agent contains "crawler" or http.user_agent contains "indexer"))'
+    ),
+    "action": "block",
     "enabled": True,
 })
 
