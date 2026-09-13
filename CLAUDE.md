@@ -57,6 +57,15 @@ benchmark, faz analizi, Recap, reklamsız), SEO yüzeyi asla paywall'a girmez.
 **Deploy:** otomatik YOK (kullanıcı kararı; `deploy.yml` `DEPLOY_ENABLED` ile kapalı ve
 öyle kalır) — `./deploy-manual.sh`. Prod Riot anahtarı `.env.example`'da placeholder (2026-07-11).
 
+**14 Eyl turu CANLIDA (commit e472dc7 + 51049b1):** kontrol paneli → Kullanıcılar (liste, arama,
+sayaçlar, Abone kartı) + Trafik (aylık gerçek ziyaretçi, 30 gün grafik, Cloudflare karşılaştırması —
+`CF_ANALYTICS_TOKEN` sunucuda, salt okuma). Ziyaretçi sayımı artık ÇEREZSİZ (`/events` `hit`,
+SHA-256(günlük tuz|IP|UA) → Redis HLL, bot UA sayılmaz); onaylı `pageview` oturumları ayrı katman.
+Veri olmayan vs çiftleri 404 yerine 307 → `/counters`. Açık: `/api/events` rate limit'siz (sayaç
+şişirilebilir — CF rate limit düşün) · `cf-rules.py`'daki 3 yeni WAF kuralı (ShapBot, .env tarayıcı,
+member/auth bot) kullanıcı token'ıyla koşulmayı bekliyor · konsolda `<button>` yok (erişilebilirlik,
+miras) · dil değişince `/tr/admin`'de Nav/Footer/GA guard'ları tutmuyor (miras).
+
 **Ölçülen gerçekler (29 Ağu):** gerçek insan ~300-700 sayfa/gün · 3 günde Google referer
 **3** — organik arama sıfır; dizin, soft-404 deploy'una bağlı · 10k$/ay: reklamla ~32-39 ay,
 abonelikle ~18-22 ay.
