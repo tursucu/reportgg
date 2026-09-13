@@ -207,6 +207,21 @@ func (r *adminResolver) LadderSize(ctx context.Context, obj *custom.AdminModel) 
 	return int(n), err
 }
 
+// UserStats is the resolver for the userStats field.
+func (r *adminResolver) UserStats(ctx context.Context, obj *custom.AdminModel) (*model.UserStats, error) {
+	return r.Resolver.adminUserStats(ctx)
+}
+
+// Users is the resolver for the users field.
+func (r *adminResolver) Users(ctx context.Context, obj *custom.AdminModel, limit int, offset int, search *string) (*model.UserPage, error) {
+	return r.Resolver.adminUsers(ctx, limit, offset, search)
+}
+
+// Traffic is the resolver for the traffic field.
+func (r *adminResolver) Traffic(ctx context.Context, obj *custom.AdminModel, days int) (*model.TrafficReport, error) {
+	return r.Resolver.adminTraffic(ctx, days)
+}
+
 // Register is the resolver for the register field.
 func (r *mutationResolver) Register(ctx context.Context, email string, password string) (*model.AuthPayload, error) {
 	return r.Resolver.register(ctx, email, password)

@@ -148,6 +148,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("analytics: %v", err)
 	}
+	// Cloudflare karşılaştırması: token varsa admin traffic sorgusu edge
+	// sayılarını da getirir (1 sa cache; kullanıcı istek yolunda ASLA).
+	an.SetCloudflare(cfg.CFAnalyticsToken, cfg.CFZoneTag, cfg.CFAccountTag)
+	if cfg.CFAnalyticsToken == "" {
+		log.Println("analytics: CF_ANALYTICS_TOKEN yok — Cloudflare karşılaştırması kapalı (kendi sayımımız çalışıyor)")
+	}
+
 	adsSvc := ads.New(store.Database())
 	blogSvc := blog.New(store.Database()) // panelden yönetilen editoryal içerik
 

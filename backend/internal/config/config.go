@@ -77,6 +77,13 @@ type Config struct {
 	TimelineMaxBacklog int
 	// Disk bekçisi eşiği (%%; DISK_GUARD_PCT, default 85; hysteresis -5).
 	DiskGuardPct float64
+
+	// Cloudflare Analytics karşılaştırması (admin traffic sorgusu). Token
+	// boşsa panel yalnız kendi çerezsiz sayımımızı gösterir (cfAvailable=false).
+	// İzinler: Zone Analytics:Read + Account Analytics:Read (zone report.gg).
+	CFAnalyticsToken string
+	CFZoneTag        string
+	CFAccountTag     string
 }
 
 // Load reads configuration from the environment, optionally seeding it from a
@@ -129,6 +136,10 @@ func Load() Config {
 		TimelineDays:       atoiDefault(envDefault("TL_WINDOW_DAYS", "28"), 28),
 		TimelineMaxBacklog: atoiDefault(envDefault("TL_MAX_BACKLOG", "5000"), 5000),
 		DiskGuardPct:       parseFloat(envDefault("DISK_GUARD_PCT", "85"), 85),
+
+		CFAnalyticsToken: os.Getenv("CF_ANALYTICS_TOKEN"),
+		CFZoneTag:        envDefault("CF_ZONE_TAG", "4cf7daab5c691501bdc5886427e35416"),
+		CFAccountTag:     envDefault("CF_ACCOUNT_TAG", "dec779e88b475d1c889940d3d7d14569"),
 	}
 }
 

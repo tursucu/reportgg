@@ -22,16 +22,25 @@ import (
 // signalled within the last 2 minutes (Redis sorted set). Durable session
 // stats live in MongoDB: one doc per session (first/last seen, pageviews) and
 // one counter doc per (path, day).
+//
+// 2026-09-14 EKLEME — onaysız sayım: `hit` olayı sessionId taşımaz, ziyaretçi
+// ayrımı günlük-tuzlu IP+UA özetiyle (HyperLogLog) yapılır. Ayrıntı ve gizlilik
+// gerekçesi: visitors.go. Onaylı beacon (pageview/heartbeat) aynen sürer;
+// panelde iki kolon yan yana durur.
 type Analytics struct {
 	rdb      *redis.Client
 	sessions *mongo.Collection
 	pages    *mongo.Collection
+	daily    *mongo.Collection // web_daily: {_id: "YYYY-MM-DD", pageviews, visitors}
+
+	salt saltCache // günlük ziyaretçi tuzu (visitors.go)
+	cf   cfConfig  // Cloudflare karşılaştırması (cloudflare.go)
 }
 
 const (
-	liveKey    = "reportgg:live"    // ZSET sessionId → last-seen unix
-	liveWindow = 2 * time.Minute    // "on the site now" horizon
-	maxBody    = 1024               // event payloads are tiny; reject bigger
+	liveKey    = "reportgg:live" // ZSET sessionId → last-seen unix
+	liveWindow = 2 * time.Minute // "on the site now" horizon
+	maxBody    = 1024            // event payloads are tiny; reject bigger
 )
 
 func New(redisAddr string, db *mongo.Database) (*Analytics, error) {
@@ -39,6 +48,7 @@ func New(redisAddr string, db *mongo.Database) (*Analytics, error) {
 		rdb:      redis.NewClient(&redis.Options{Addr: redisAddr}),
 		sessions: db.Collection("web_sessions"),
 		pages:    db.Collection("web_pageviews"),
+		daily:    db.Collection("web_daily"),
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -58,7 +68,7 @@ func New(redisAddr string, db *mongo.Database) (*Analytics, error) {
 
 type event struct {
 	SessionID string `json:"sessionId"`
-	Type      string `json:"type"` // pageview | heartbeat
+	Type      string `json:"type"` // pageview | heartbeat | hit
 	Path      string `json:"path"`
 }
 
@@ -72,12 +82,29 @@ func (a *Analytics) Handler() http.Handler {
 		}
 		var ev event
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&ev); err != nil ||
-			ev.SessionID == "" || len(ev.SessionID) > 64 || len(ev.Path) > 200 {
+			len(ev.Path) > 200 {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancel()
+
+		// `hit`: çerezsiz/onaysız sayım — sessionId YOKTUR (bilerek).
+		if ev.Type == "hit" {
+			if ev.Path == "" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			a.recordHit(ctx, r, ev.Path)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+
+		// Onaylı beacon: sessionId zorunlu (davranış değişmedi).
+		if ev.SessionID == "" || len(ev.SessionID) > 64 {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		a.record(ctx, ev)
 		w.WriteHeader(http.StatusNoContent)
 	})

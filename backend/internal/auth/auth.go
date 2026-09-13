@@ -84,6 +84,10 @@ type User struct {
 	TagLine   string    `bson:"tagLine,omitempty"`
 	ClaimedAt time.Time `bson:"claimedAt,omitempty"`
 
+	// HasPassword: BSON'a YAZILMAZ. Admin okuma yolu (admin.go) şifre özetini
+	// çağırana hiç vermeden "şifresi var mı" bilgisini taşımak için doldurur.
+	HasPassword bool `bson:"-"`
+
 	CreatedAt   time.Time `bson:"createdAt"`
 	UpdatedAt   time.Time `bson:"updatedAt"`
 	LastLoginAt time.Time `bson:"lastLoginAt,omitempty"`

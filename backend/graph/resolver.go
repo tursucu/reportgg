@@ -1737,3 +1737,95 @@ func (r *Resolver) releaseAccount(ctx context.Context) (*model.AuthPayload, erro
 	}
 	return &model.AuthPayload{Me: r.meModel(ctx, fresh)}, nil
 }
+
+// --- admin: üyelik + trafik (gövdeler burada; schema.resolvers.go ince sarmalayıcı) ---
+
+// adminUserStats backs Admin.userStats.
+func (r *Resolver) adminUserStats(ctx context.Context) (*model.UserStats, error) {
+	if r.Auth == nil {
+		return &model.UserStats{}, nil // üyelik servisi kapalıysa panel boş sayaç görür
+	}
+	s, err := r.Auth.UserStats(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &model.UserStats{
+		Total: s.Total, Last24h: s.Last24h, Last7d: s.Last7d, Last30d: s.Last30d,
+		Verified: s.Verified, Claimed: s.Claimed, Premium: s.Premium,
+	}, nil
+}
+
+// adminUsers backs Admin.users. Şifre özeti servis katmanında boşaltılır
+// (auth.ListUsers); GraphQL modelinde böyle bir alan hiç yok.
+func (r *Resolver) adminUsers(ctx context.Context, limit, offset int, search *string) (*model.UserPage, error) {
+	if r.Auth == nil {
+		return &model.UserPage{Items: []*model.AdminUser{}}, nil
+	}
+	users, total, err := r.Auth.ListUsers(ctx, limit, offset, deref(search))
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*model.AdminUser, len(users))
+	for i := range users {
+		u := &users[i]
+		row := &model.AdminUser{
+			ID:            u.ID,
+			Email:         u.Email,
+			Plan:          u.Plan,
+			EmailVerified: u.EmailVerified,
+			Provider:      u.Provider(),
+			CreatedAt:     u.CreatedAt.UTC().Format(time.RFC3339),
+		}
+		if row.Plan == "" {
+			row.Plan = "free"
+		}
+		if u.Name != "" {
+			row.Name = &u.Name
+		}
+		if u.GameName != "" {
+			row.GameName = &u.GameName
+			row.TagLine = &u.TagLine
+			row.Region = &u.Region
+		}
+		if !u.LastLoginAt.IsZero() {
+			ts := u.LastLoginAt.UTC().Format(time.RFC3339)
+			row.LastLoginAt = &ts
+		}
+		items[i] = row
+	}
+	return &model.UserPage{Items: items, Total: total}, nil
+}
+
+// adminTraffic backs Admin.traffic: kendi çerezsiz sayımımız + Cloudflare
+// karşılaştırması. CF çağrısı yalnız buradan tetiklenir (1 sa cache) ve
+// başarısız olsa bile kendi verimiz döner.
+func (r *Resolver) adminTraffic(ctx context.Context, days int) (*model.TrafficReport, error) {
+	rep, err := r.An.Traffic(ctx, days)
+	if err != nil {
+		return nil, err
+	}
+	out := &model.TrafficReport{
+		Days:           make([]*model.TrafficDay, len(rep.Days)),
+		MonthVisitors:  rep.MonthVisitors,
+		MonthPageviews: rep.MonthPageviews,
+		CfAvailable:    rep.CFAvailable,
+	}
+	if rep.CFError != "" {
+		msg := rep.CFError
+		out.CfError = &msg
+	}
+	for i := range rep.Days {
+		d := rep.Days[i]
+		out.Days[i] = &model.TrafficDay{
+			Date:           d.Date,
+			Visitors:       d.Visitors,
+			Pageviews:      d.Pageviews,
+			Sessions:       d.Sessions,
+			CfRequests:     d.CFRequests,
+			CfUniques:      d.CFUniques,
+			CfRumPageloads: d.CFRumPageloads,
+			CfRumVisits:    d.CFRumVisits,
+		}
+	}
+	return out, nil
+}

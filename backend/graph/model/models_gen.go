@@ -50,6 +50,22 @@ type AdSlotInput struct {
 	EndsAt   *string `json:"endsAt,omitempty"`
 }
 
+// Panel kullanıcı satırı — şifre özeti ASLA taşınmaz.
+type AdminUser struct {
+	ID            string  `json:"id"`
+	Email         string  `json:"email"`
+	Name          *string `json:"name,omitempty"`
+	Plan          string  `json:"plan"`
+	EmailVerified bool    `json:"emailVerified"`
+	// google | password | both
+	Provider    string  `json:"provider"`
+	GameName    *string `json:"gameName,omitempty"`
+	TagLine     *string `json:"tagLine,omitempty"`
+	Region      *string `json:"region,omitempty"`
+	CreatedAt   string  `json:"createdAt"`
+	LastLoginAt *string `json:"lastLoginAt,omitempty"`
+}
+
 type AnalyticsSummary struct {
 	Sessions        int     `json:"sessions"`
 	Pageviews       int     `json:"pageviews"`
@@ -697,4 +713,48 @@ type TeamObjectives struct {
 	BaronKills     int  `json:"baronKills"`
 	DragonKills    int  `json:"dragonKills"`
 	HeraldKills    int  `json:"heraldKills"`
+}
+
+// Bir günün trafiği. visitors/pageviews bizim çerezsiz sayımımız, sessions
+// onaylı beacon oturumları, cf* Cloudflare'in gördüğü.
+type TrafficDay struct {
+	Date           string `json:"date"`
+	Visitors       int    `json:"visitors"`
+	Pageviews      int    `json:"pageviews"`
+	Sessions       int    `json:"sessions"`
+	CfRequests     *int   `json:"cfRequests,omitempty"`
+	CfUniques      *int   `json:"cfUniques,omitempty"`
+	CfRumPageloads *int   `json:"cfRumPageloads,omitempty"`
+	CfRumVisits    *int   `json:"cfRumVisits,omitempty"`
+}
+
+// Trafik raporu: kendi ölçümümüz her koşulda döner; Cloudflare kolonları
+// token yoksa/hata varsa null kalır (cfAvailable=false + cfError).
+type TrafficReport struct {
+	Days []*TrafficDay `json:"days"`
+	// Son 30 günün BENZERSİZ ziyaretçisi (gün HLL'lerinin birleşimi, toplamı değil).
+	MonthVisitors  int     `json:"monthVisitors"`
+	MonthPageviews int     `json:"monthPageviews"`
+	CfAvailable    bool    `json:"cfAvailable"`
+	CfError        *string `json:"cfError,omitempty"`
+}
+
+type UserPage struct {
+	Items []*AdminUser `json:"items"`
+	// Filtre uygulanmış toplam eşleşme (sayfalama için).
+	Total int `json:"total"`
+}
+
+// Üyelik sayaç şeridi (users koleksiyonu).
+type UserStats struct {
+	Total   int `json:"total"`
+	Last24h int `json:"last24h"`
+	Last7d  int `json:"last7d"`
+	Last30d int `json:"last30d"`
+	// E-postası doğrulanmış hesap sayısı.
+	Verified int `json:"verified"`
+	// Riot hesabını simge doğrulamasıyla sahiplenmiş kullanıcı sayısı.
+	Claimed int `json:"claimed"`
+	// plan = premium olanlar (Paddle sonrası dolar).
+	Premium int `json:"premium"`
 }

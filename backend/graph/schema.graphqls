@@ -500,6 +500,72 @@ type Admin {
   registrationLog(limit: Int! = 50): [Discovery!]!
   """Takip edilen toplam ladder oyuncusu sayısı."""
   ladderSize: Int!
+  """Üyelik sayaçları: toplam/yeni/doğrulanmış/hesap sahiplenmiş/premium."""
+  userStats: UserStats!
+  """Kayıtlı kullanıcılar, en yeniden eskiye. search: e-posta veya oyun adı."""
+  users(limit: Int! = 50, offset: Int! = 0, search: String): UserPage!
+  """Gerçek trafik: kendi çerezsiz sayımımız + Cloudflare karşılaştırması."""
+  traffic(days: Int! = 30): TrafficReport!
+}
+
+"""Üyelik sayaç şeridi (users koleksiyonu)."""
+type UserStats {
+  total: Int!
+  last24h: Int!
+  last7d: Int!
+  last30d: Int!
+  """E-postası doğrulanmış hesap sayısı."""
+  verified: Int!
+  """Riot hesabını simge doğrulamasıyla sahiplenmiş kullanıcı sayısı."""
+  claimed: Int!
+  """plan = premium olanlar (Paddle sonrası dolar)."""
+  premium: Int!
+}
+
+"""Panel kullanıcı satırı — şifre özeti ASLA taşınmaz."""
+type AdminUser {
+  id: ID!
+  email: String!
+  name: String
+  plan: String!
+  emailVerified: Boolean!
+  """google | password | both"""
+  provider: String!
+  gameName: String
+  tagLine: String
+  region: String
+  createdAt: String!
+  lastLoginAt: String
+}
+
+type UserPage {
+  items: [AdminUser!]!
+  """Filtre uygulanmış toplam eşleşme (sayfalama için)."""
+  total: Int!
+}
+
+"""Trafik raporu: kendi ölçümümüz her koşulda döner; Cloudflare kolonları
+token yoksa/hata varsa null kalır (cfAvailable=false + cfError)."""
+type TrafficReport {
+  days: [TrafficDay!]!
+  """Son 30 günün BENZERSİZ ziyaretçisi (gün HLL'lerinin birleşimi, toplamı değil)."""
+  monthVisitors: Int!
+  monthPageviews: Int!
+  cfAvailable: Boolean!
+  cfError: String
+}
+
+"""Bir günün trafiği. visitors/pageviews bizim çerezsiz sayımımız, sessions
+onaylı beacon oturumları, cf* Cloudflare'in gördüğü."""
+type TrafficDay {
+  date: String!
+  visitors: Int!
+  pageviews: Int!
+  sessions: Int!
+  cfRequests: Int
+  cfUniques: Int
+  cfRumPageloads: Int
+  cfRumVisits: Int
 }
 
 type QueueStats {

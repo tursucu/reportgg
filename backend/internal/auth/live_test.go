@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
@@ -346,5 +347,127 @@ func TestLiveClaimExpiry(t *testing.T) {
 	}
 	if _, err := s.CompleteClaim(ctx, u.ID, 2); err != ErrNoClaim {
 		t.Fatalf("süresi geçmiş meydan okuma doğrulandı: %v", err)
+	}
+}
+
+// TestLiveAdminUserList: kontrol panelinin Kullanıcılar sekmesi — sayfalama,
+// arama, sayaçlar ve "şifre özeti dışarı çıkmaz" güvencesi.
+func TestLiveAdminUserList(t *testing.T) {
+	s, _, done := liveService(t)
+	defer done()
+	ctx := context.Background()
+
+	// createdAt DESC sırasını deterministik yapmak için saati ilerletiyoruz.
+	base := time.Now().UTC().Add(-72 * time.Hour)
+	mk := func(email string, offset time.Duration) *User {
+		s.now = func() time.Time { return base.Add(offset) }
+		u, _, err := s.Register(ctx, email, "sifre-1234567", "1.1.1.1", "ua")
+		if err != nil {
+			t.Fatalf("register %s: %v", email, err)
+		}
+		return u
+	}
+	old := mk("eski@report.gg", 0)            // 72 sa önce
+	mid := mk("orta@report.gg", 48*time.Hour) // 24 sa önce
+	fresh := mk("taze@report.gg", 71*time.Hour+30*time.Minute)
+	s.now = time.Now
+
+	// Google-only kullanıcı (provider ayrımı) + premium + doğrulanmış + claim
+	gu, _, err := s.LoginWithGoogle(ctx, GoogleIdentity{
+		Sub: "g-1", Email: "google@report.gg", EmailVerified: true, Name: "Google Kullanıcı",
+	}, "2.2.2.2", "ua")
+	if err != nil {
+		t.Fatalf("google login: %v", err)
+	}
+	if _, err := s.users.UpdateByID(ctx, mid.ID, bson.M{"$set": bson.M{
+		"plan": "premium", "emailVerified": true,
+		"puuid": "puuid-panel", "region": "tr1", "gameName": "Sihirdar", "tagLine": "TR1",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
+	// --- sayaçlar ---
+	st, err := s.UserStats(ctx)
+	if err != nil {
+		t.Fatalf("UserStats: %v", err)
+	}
+	if st.Total != 4 {
+		t.Errorf("total=%d, beklenen 4", st.Total)
+	}
+	if st.Premium != 1 {
+		t.Errorf("premium=%d, beklenen 1", st.Premium)
+	}
+	if st.Claimed != 1 {
+		t.Errorf("claimed=%d, beklenen 1", st.Claimed)
+	}
+	if st.Verified != 2 { // google (doğrulanmış gelir) + elle set edilen
+		t.Errorf("verified=%d, beklenen 2", st.Verified)
+	}
+	if st.Last30d != 4 || st.Last7d != 4 {
+		t.Errorf("last7d=%d last30d=%d, beklenen 4/4", st.Last7d, st.Last30d)
+	}
+	// 24 saat penceresi: eski (72sa) hariç → google (şimdi) + taze (0.5sa) + orta (24sa sınırda)
+	if st.Last24h < 2 {
+		t.Errorf("last24h=%d, en az 2 beklenir", st.Last24h)
+	}
+
+	// --- sıralama + sayfalama ---
+	page, total, err := s.ListUsers(ctx, 2, 0, "")
+	if err != nil {
+		t.Fatalf("ListUsers: %v", err)
+	}
+	if total != 4 {
+		t.Errorf("total=%d, beklenen 4", total)
+	}
+	if len(page) != 2 {
+		t.Fatalf("limit 2 iken %d satır geldi", len(page))
+	}
+	if page[0].Email != "google@report.gg" || page[1].Email != fresh.Email {
+		t.Errorf("createdAt DESC bozuk: %s, %s", page[0].Email, page[1].Email)
+	}
+	next, _, err := s.ListUsers(ctx, 2, 2, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(next) != 2 || next[1].Email != old.Email {
+		t.Errorf("offset sayfası bozuk: %+v", next)
+	}
+
+	// --- şifre özeti dışarı çıkmaz, provider doğru ---
+	for _, u := range append(page, next...) {
+		if u.PassHash != "" {
+			t.Fatalf("%s için şifre özeti döndü", u.Email)
+		}
+	}
+	if got := page[0].Provider(); got != "google" {
+		t.Errorf("google kullanıcı provider=%q", got)
+	}
+	if got := page[1].Provider(); got != "password" {
+		t.Errorf("şifreli kullanıcı provider=%q", got)
+	}
+	if _, err := s.users.UpdateByID(ctx, gu.ID, bson.M{"$set": bson.M{"passHash": "x"}}); err != nil {
+		t.Fatal(err)
+	}
+	both, _, err := s.ListUsers(ctx, 1, 0, "google@")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(both) != 1 || both[0].Provider() != "both" {
+		t.Errorf("google+şifre provider ayrımı bozuk: %+v", both)
+	}
+
+	// --- arama: e-posta ve oyun adı, büyük/küçük duyarsız, regex kaçışlı ---
+	byName, total, err := s.ListUsers(ctx, 50, 0, "sihirdar")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || len(byName) != 1 || byName[0].Email != "orta@report.gg" {
+		t.Errorf("gameName araması bozuk: total=%d rows=%d", total, len(byName))
+	}
+	if _, total, _ = s.ListUsers(ctx, 50, 0, "REPORT.GG"); total != 4 {
+		t.Errorf("e-posta araması büyük/küçük duyarsız olmalı, total=%d", total)
+	}
+	if _, total, _ = s.ListUsers(ctx, 50, 0, ".*"); total != 0 {
+		t.Errorf("regex metakarakteri kaçışlı olmalı (.* hiçbir şeyle eşleşmemeli), total=%d", total)
 	}
 }
