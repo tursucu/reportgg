@@ -118,3 +118,62 @@ export interface AdSlotInput {
   startsAt?: string | null;
   endsAt?: string | null;
 }
+
+// --- Members & traffic (kontrol paneli "Kullanıcılar" + "Trafik" bölümleri) ---
+
+/** admin.userStats — kayıt hunisi + abone sayısı (Paddle bağlanana dek premium=0). */
+export interface AdminUserStats {
+  total: number;
+  last24h: number;
+  last7d: number;
+  last30d: number;
+  /** E-postası doğrulanmış hesap sayısı. */
+  verified: number;
+  /** Simge doğrulamasıyla Riot hesabı sahiplenmiş üye sayısı. */
+  claimed: number;
+  /** Ücretli plandaki üye sayısı (abone). */
+  premium: number;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string | null;
+  plan: string;
+  emailVerified: boolean;
+  /** google | password | both */
+  provider: string;
+  gameName: string | null;
+  tagLine: string | null;
+  region: string | null;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface AdminUsersPage {
+  items: AdminUser[];
+  total: number;
+}
+
+/**
+ * Günlük trafik satırı. `cf*` alanları CF_ANALYTICS_TOKEN sunucuda yokken
+ * null döner (traffic.cfAvailable=false) — UI o kolonları "—" gösterir.
+ */
+export interface TrafficDay {
+  date: string;
+  visitors: number;
+  pageviews: number;
+  sessions: number;
+  cfRequests: number | null;
+  cfUniques: number | null;
+  cfRumPageloads: number | null;
+  cfRumVisits: number | null;
+}
+
+export interface TrafficReport {
+  days: TrafficDay[];
+  monthVisitors: number;
+  monthPageviews: number;
+  cfAvailable: boolean;
+  cfError: string | null;
+}

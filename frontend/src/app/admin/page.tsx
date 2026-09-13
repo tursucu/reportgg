@@ -13,6 +13,8 @@ import {
   AdminAuthError,
   adminGql,
   type AdminAdSlot,
+  type AdminUsersPage,
+  type AdminUserStats,
   type AdSlotInput,
   type AnalyticsSummary,
   type CrawlerPlatformStatus,
@@ -20,8 +22,11 @@ import {
   type ErrorGroup,
   type PageCount,
   type QueueStats,
+  type TrafficReport,
 } from "@/lib/adminApi";
 import BlogSection, { type BlogPostRow } from "./BlogSection";
+import UsersSection from "./UsersSection";
+import TrafficSection from "./TrafficSection";
 import type { Summoner } from "@/lib/graphql";
 import { profileIcon } from "@/lib/ddragon";
 import { usePrefs } from "@/lib/prefs";
@@ -105,6 +110,29 @@ const ADS_QUERY = `query{admin{
 const BLOG_LIST_QUERY = `query{admin{
   liveVisitors
   blogPosts{slug title description date updated tags minutes cover blocks published updatedAt}
+  ${BADGE_FIELD}
+}}`;
+
+// Üyelik + trafik bölümleri (backend sözleşmesi: admin.userStats / users /
+// traffic — alan adları rgg-backend'le birebir).
+const USERS_LIMIT = 50;
+
+const USERS_QUERY = `query($limit:Int!,$offset:Int!,$search:String){admin{
+  liveVisitors
+  userStats{total last24h last7d last30d verified claimed premium}
+  users(limit:$limit,offset:$offset,search:$search){
+    items{id email name plan emailVerified provider gameName tagLine region createdAt lastLoginAt}
+    total
+  }
+  ${BADGE_FIELD}
+}}`;
+
+const TRAFFIC_QUERY = `query($days:Int!){admin{
+  liveVisitors
+  traffic(days:$days){
+    days{date visitors pageviews sessions cfRequests cfUniques cfRumPageloads cfRumVisits}
+    monthVisitors monthPageviews cfAvailable cfError
+  }
   ${BADGE_FIELD}
 }}`;
 
@@ -223,7 +251,15 @@ interface CrawlerData {
   rateLimits: RateLimitStatus[];
 }
 
-type Page = "dash" | "crawler" | "errors" | "ads" | "blog" | "players";
+type Page =
+  | "dash"
+  | "users"
+  | "traffic"
+  | "crawler"
+  | "errors"
+  | "ads"
+  | "blog"
+  | "players";
 type BusyState = "idle" | "busy" | "done";
 
 const EMPTY_AD_FORM = {
@@ -245,6 +281,11 @@ const NAV_ICONS: Record<Page, string> = {
   // blog: sayfa + satırlar (kalem ucu sağ üstte)
   blog: "M3 1.5h7l3 3v10H3v-13zm1.8 4.2h6v1.2h-6V5.7zm0 3h6v1.2h-6V8.7zm0 3h4v1.2h-4v-1.2z",
   players: "M8 2a3 3 0 110 6 3 3 0 010-6zM2 14c0-3 2.7-4.5 6-4.5s6 1.5 6 4.5H2z",
+  // users: iki kişi (üyeler) — players'ın tek kişilik ikonundan ayrışır
+  users:
+    "M6 2.4a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM1 14c0-2.6 2.2-4 5-4s5 1.4 5 4H1zM11.7 3.6a2 2 0 110 4 2 2 0 010-4zM11.4 9.2c2 .1 3.6 1.2 3.6 3.6h-2.4c0-1.4-.4-2.6-1.2-3.6z",
+  // traffic: sütun grafiği
+  traffic: "M1.6 11h2.6v4H1.6zM6.2 7h2.6v8H6.2zM10.8 3h2.6v12h-2.6zM1 1.4h1.4v13.8H1z",
 };
 
 export default function AdminPage() {
@@ -278,6 +319,14 @@ export default function AdminPage() {
   const [errGroups, setErrGroups] = useState<ErrorGroup[] | null>(null);
   const [slots, setSlots] = useState<AdminAdSlot[] | null>(null);
   const [playersList, setPlayersList] = useState<Summoner[] | null>(null);
+  const [userStats, setUserStats] = useState<AdminUserStats | null>(null);
+  const [usersPage, setUsersPage] = useState<AdminUsersPage | null>(null);
+  // Arama: kutu anında yazılır, sorgu 300 ms sonra gider (debounce).
+  const [userInput, setUserInput] = useState("");
+  const [userSearch, setUserSearch] = useState("");
+  const [userOffset, setUserOffset] = useState(0);
+  const [trafficDays, setTrafficDays] = useState(30);
+  const [traffic, setTraffic] = useState<TrafficReport | null>(null);
   const [blogPosts, setBlogPosts] = useState<BlogPostRow[] | null>(null);
 
   // interactions
@@ -322,6 +371,12 @@ export default function AdminPage() {
     setSlots(null);
     setPlayersList(null);
     setBlogPosts(null);
+    setUserStats(null);
+    setUsersPage(null);
+    setUserInput("");
+    setUserSearch("");
+    setUserOffset(0);
+    setTraffic(null);
   }, []);
 
   /** Auth errors drop back to login; anything else raises the offline banner. */
@@ -361,6 +416,30 @@ export default function AdminPage() {
           queueStats: d.admin.queueStats,
           systemStatus: d.admin.systemStatus,
         });
+        setLiveVisitors(d.admin.liveVisitors);
+        applyBadge(d.admin.recent);
+      } else if (page === "users") {
+        const d = await adminGql<{
+          admin: {
+            liveVisitors: number;
+            userStats: AdminUserStats;
+            users: AdminUsersPage;
+            recent: RecentStamp[];
+          };
+        }>(USERS_QUERY, {
+          limit: USERS_LIMIT,
+          offset: userOffset,
+          search: userSearch.trim() || null,
+        });
+        setUserStats(d.admin.userStats);
+        setUsersPage(d.admin.users);
+        setLiveVisitors(d.admin.liveVisitors);
+        applyBadge(d.admin.recent);
+      } else if (page === "traffic") {
+        const d = await adminGql<{
+          admin: { liveVisitors: number; traffic: TrafficReport; recent: RecentStamp[] };
+        }>(TRAFFIC_QUERY, { days: trafficDays });
+        setTraffic(d.admin.traffic);
         setLiveVisitors(d.admin.liveVisitors);
         applyBadge(d.admin.recent);
       } else if (page === "crawler") {
@@ -416,7 +495,16 @@ export default function AdminPage() {
     } catch (e) {
       handleErr(e);
     }
-  }, [page, days, errDays, applyBadge, handleErr]);
+  }, [page, days, errDays, userSearch, userOffset, trafficDays, applyBadge, handleErr]);
+
+  // 300 ms debounce: her tuşta sorgu atmaz, sayfalama başa döner.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setUserSearch(userInput);
+      setUserOffset(0);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [userInput]);
 
   // 10s polling for the active section + sidebar; immediate on section/filter change
   useEffect(() => {
@@ -721,6 +809,8 @@ export default function AdminPage() {
 
   const navItems: [Page, string][] = [
     ["dash", L.navDash],
+    ["users", L.navUsers],
+    ["traffic", L.navTraffic],
     ["crawler", L.navCrawler],
     ["errors", L.navErrors],
     ["ads", L.navAds],
@@ -730,6 +820,8 @@ export default function AdminPage() {
 
   const titles: Record<Page, [string, string]> = {
     dash: [L.dashTitle, L.dashSub],
+    users: [L.usersTitle, L.usersSub],
+    traffic: [L.trafficTitle, L.trafficSub],
     crawler: [L.crawlerTitle, L.crawlerSub],
     errors: [L.errorsTitle, L.errorsSub],
     ads: [L.adsTitle, L.adsSub],
@@ -739,6 +831,8 @@ export default function AdminPage() {
 
   const loading =
     (page === "dash" && !dash) ||
+    (page === "users" && (!userStats || !usersPage)) ||
+    (page === "traffic" && !traffic) ||
     (page === "crawler" && !crawler) ||
     (page === "errors" && !errGroups) ||
     (page === "ads" && !slots) ||
@@ -1300,6 +1394,58 @@ export default function AdminPage() {
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* ==== USERS ==== */}
+        {!loading && page === "users" && userStats && usersPage && (
+          <UsersSection
+            stats={userStats}
+            page={usersPage}
+            search={userInput}
+            onSearch={setUserInput}
+            offset={userOffset}
+            limit={USERS_LIMIT}
+            onOffset={setUserOffset}
+            V={V}
+            L={L}
+            fmtN={fmtN}
+            mono={MONO}
+            serif={SERIF}
+            secLabel={sectionLabelStyle}
+            headStyle={tableHeadStyle}
+            ago={(iso) => fmtAgo(nowTs - parseTs(iso), L)}
+            full={fmtDateTime}
+          />
+        )}
+
+        {/* ==== TRAFFIC ==== */}
+        {!loading && page === "traffic" && traffic && (
+          <div>
+            <div style={{ display: "flex", gap: 6, marginBottom: 16 }}>
+              {[
+                [7, L.d7],
+                [30, L.d30],
+              ].map(([d, label]) =>
+                dayTab(
+                  d as number,
+                  trafficDays === d,
+                  () => setTrafficDays(d as number),
+                  label as string,
+                ),
+              )}
+            </div>
+            <TrafficSection
+              data={traffic}
+              days={trafficDays}
+              V={V}
+              L={L}
+              fmtN={fmtN}
+              mono={MONO}
+              serif={SERIF}
+              secLabel={sectionLabelStyle}
+              headStyle={tableHeadStyle}
+            />
           </div>
         )}
 

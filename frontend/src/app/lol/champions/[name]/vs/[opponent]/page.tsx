@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, permanentRedirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { canonicalChampion } from "../../slug";
 import VsClient from "./VsClient";
 import { fetchDetail } from "../../detail";
@@ -14,15 +14,25 @@ import type { MatchupStat } from "@/lib/champstats";
 // Veri ana şampiyon sayfasıyla aynı championDetail fetch'ini paylaşır (cache).
 //
 // ÖRNEKLEM EŞİKLERİ (2026-08-19, AdSense "şablon sayfa" reddine cevap):
-//   maç < MIN_VS_GAMES        → sayfa YOK, gerçek 404 (HTTP durumu da 404;
-//                               bu ağaçta loading.tsx kaldırıldı, bkz.
-//                               components/RouteSpinner.tsx)
+//   maç < MIN_VS_GAMES        → sayfa YOK. İki şampiyon da GEÇERLİYSE
+//                               /counters'a 307 (aşağıdaki nota bak);
+//                               şampiyon adı bilinmiyorsa gerçek 404.
 //   MIN_VS_GAMES ≤ maç < 50   → sayfa var, ama noindex (iç linklerden
 //                               gezilebilir, arama sonuçlarına girmez)
 //   maç ≥ 50                  → indekslenir; sitemap envanteri de bu eşiği
 //                               kullanır (matchupPairs, min 50)
 // Önceki hal: rows.length > 0 yeterliydi — 1 maçlık "Ahri vs Rammus" sayfası
 // açılıyor, veri hiç yokken de HTTP 200 + gövdede 404 UI dönüyordu.
+
+// ⚠️ VERİ OLMAYAN GEÇERLİ ÇİFT = 307 → /counters (2026-09-14).
+// Google, soft-404 döneminde (6 Eyl öncesi) binlerce /vs/ URL'ini indeksledi;
+// gerçek 404'e geçtikten sonra Cloudflare'de günde ~7.000 404'ün insan
+// kaynaklı kısmı tamamen bu sayfalardı (Volibear/vs/Sejuani 36, Vladimir/vs/
+// Smolder 23…) ve GA'da en çok görünen başlık "404 · report.gg" oldu.
+// İki şampiyon da gerçekse ziyaretçinin niyeti bellidir: eşleşme bilgisi.
+// Onu ölü uca değil, aynı şampiyonun counters yüzeyine yönlendiriyoruz
+// (301 DEĞİL: örneklem birikince bu URL tekrar kendi sayfası olacak).
+// Sitemap bu çiftleri hiç listelemiyor (matchupPairs min 50 maç) — dokunulmadı.
 
 /** Sayfanın var olması için gereken en az maç (iki şampiyonun tüm rolleri). */
 export const MIN_VS_GAMES = 20;
@@ -72,8 +82,12 @@ export async function generateMetadata({
   const [cn, co] = await Promise.all([canonicalChampion(name), canonicalChampion(opponent)]);
   if (!cn || !co) return { title: "404 · report.gg", robots: { index: false, follow: true } };
   const { champId, oppId, data, rows, games } = await loadVs(name, opponent);
+  // Next 16 metadata'yı STREAM ettiğinden sayfa gövdesindeki redirect()
+  // yanıt durumunu değiştiremiyor (aynı tuzak soft-404'te yaşandı).
+  // generateMetadata metadata akışından ÖNCE koşar; 307'yi burada atmak
+  // gerçek HTTP yönlendirmesi üretir.
   if (!data?.championDetail || games < MIN_VS_GAMES) {
-    return { title: "404 · report.gg", robots: { index: false, follow: true } };
+    redirect(`/lol/champions/${cn}/counters`);
   }
   const patch = data?.championDetail?.patch ?? "";
   const total = games;
@@ -121,7 +135,10 @@ export default async function Page({
   if (cName !== decodeURIComponent(name) || cOpp !== decodeURIComponent(opponent))
     permanentRedirect(`/lol/champions/${cName}/vs/${cOpp}`);
   const { champId, oppId, data, rows, games } = await loadVs(name, opponent);
-  if (!data?.championDetail || games < MIN_VS_GAMES) notFound();
+  // Örneklem eşiğin altındaysa counters'a 307 (gerekçe dosya başında).
+  if (!data?.championDetail || games < MIN_VS_GAMES) {
+    redirect(`/lol/champions/${cName}/counters`);
+  }
 
   const detail = data.championDetail;
   const stats = data.championStats?.items ?? [];
